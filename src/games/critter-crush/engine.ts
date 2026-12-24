@@ -49,6 +49,8 @@ interface Particle {
   color: string;
   life: number;
   maxLife: number;
+  isStar?: boolean;
+  rot?: number;
 }
 
 interface BeamEffect {
@@ -56,6 +58,25 @@ interface BeamEffect {
   y1: number;
   x2: number;
   y2: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  jagged?: boolean;
+}
+
+interface ShockwaveEffect {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface RocketWave {
+  cx: number;
+  cy: number;
+  dir: 'h' | 'v';
   color: string;
   life: number;
   maxLife: number;
@@ -125,6 +146,9 @@ export class CritterCrushEngine {
   private gpCursor: { r: number; c: number } | null = null;
   private particles: Particle[] = [];
   private beams: BeamEffect[] = [];
+  private shockwaves: ShockwaveEffect[] = [];
+  private rockets: RocketWave[] = [];
+  private boardShakeAmt = 0;
   private texts: FloatText[] = [];
 
   // DOM & canvas
@@ -333,6 +357,9 @@ export class CritterCrushEngine {
     this.hintPair = null;
     this.particles = [];
     this.beams = [];
+    this.shockwaves = [];
+    this.rockets = [];
+    this.boardShakeAmt = 0;
     this.texts = [];
 
     // Setup jelly & level objectives
@@ -906,26 +933,39 @@ export class CritterCrushEngine {
         const targetType = a.power === 'rainbow' ? b.type : a.type;
         const originR = a.power === 'rainbow' ? r2 : r1;
         const originC = a.power === 'rainbow' ? c2 : c1;
+        const ox = (originC + 0.5) * this.cellPx;
+        const oy = (originR + 0.5) * this.cellPx;
+        this.boardShakeAmt = Math.max(this.boardShakeAmt, 9);
+        this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 3.2, color: '#facc15', life: 0, maxLife: 0.45 });
         for (let r = 0; r < GRID; r++) {
           for (let c = 0; c < GRID; c++) {
             if (this.board[r][c]?.type === targetType) {
               toClear.add(`${r},${c}`);
+              const tx = (c + 0.5) * this.cellPx;
+              const ty = (r + 0.5) * this.cellPx;
               this.beams.push({
-                x1: (originC + 0.5) * this.cellPx,
-                y1: (originR + 0.5) * this.cellPx,
-                x2: (c + 0.5) * this.cellPx,
-                y2: (r + 0.5) * this.cellPx,
-                color: '#facc15',
+                x1: ox,
+                y1: oy,
+                x2: tx,
+                y2: ty,
+                color: '#fde047',
                 life: 0,
-                maxLife: 0.35,
+                maxLife: 0.42,
+                jagged: true,
               });
+              this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 0.85, color: '#38bdf8', life: 0, maxLife: 0.32 });
             }
           }
         }
       } else {
         // Double power-up combo!
+        const cx = (c2 + 0.5) * this.cellPx;
+        const cy = (r2 + 0.5) * this.cellPx;
         const rad = a.power === 'bomb' && b.power === 'bomb' ? 2 : 1;
+        this.boardShakeAmt = Math.max(this.boardShakeAmt, rad === 2 ? 10 : 8);
         if (a.power === 'bomb' || b.power === 'bomb') {
+          this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 1.4), color: '#fb923c', life: 0, maxLife: 0.42 });
+          this.spawnBurst(cx, cy, '#fde047', 20, true);
           for (let dr = -rad; dr <= rad; dr++) {
             for (let dc = -rad; dc <= rad; dc++) {
               const rr = r2 + dr;
@@ -935,6 +975,8 @@ export class CritterCrushEngine {
           }
         }
         if (a.power === 'row' || a.power === 'col' || b.power === 'row' || b.power === 'col') {
+          this.rockets.push({ cx, cy, dir: 'h', color: '#fde047', life: 0, maxLife: 0.36 });
+          this.rockets.push({ cx, cy, dir: 'v', color: '#38bdf8', life: 0, maxLife: 0.36 });
           for (let i = 0; i < GRID; i++) {
             toClear.add(`${r2},${i}`);
             toClear.add(`${i},${c2}`);
@@ -1081,16 +1123,12 @@ export class CritterCrushEngine {
       if (!p || p.power === 'none') continue;
 
       this.audio.powerBlast();
+      const ox = (c + 0.5) * this.cellPx;
+      const oy = (r + 0.5) * this.cellPx;
       if (p.power === 'row') {
-        this.beams.push({
-          x1: 0,
-          y1: (r + 0.5) * this.cellPx,
-          x2: this.boardPx,
-          y2: (r + 0.5) * this.cellPx,
-          color: '#ffffff',
-          life: 0,
-          maxLife: 0.28,
-        });
+        this.boardShakeAmt = Math.max(this.boardShakeAmt, 5);
+        this.rockets.push({ cx: ox, cy: oy, dir: 'h', color: '#fde047', life: 0, maxLife: 0.34 });
+        this.spawnBurst(ox, oy, '#fde047', 12, true);
         for (let k = 0; k < GRID; k++) {
           const nk = `${r},${k}`;
           if (!toClear.has(nk)) {
@@ -1099,15 +1137,9 @@ export class CritterCrushEngine {
           }
         }
       } else if (p.power === 'col') {
-        this.beams.push({
-          x1: (c + 0.5) * this.cellPx,
-          y1: 0,
-          x2: (c + 0.5) * this.cellPx,
-          y2: this.boardPx,
-          color: '#ffffff',
-          life: 0,
-          maxLife: 0.28,
-        });
+        this.boardShakeAmt = Math.max(this.boardShakeAmt, 5);
+        this.rockets.push({ cx: ox, cy: oy, dir: 'v', color: '#38bdf8', life: 0, maxLife: 0.34 });
+        this.spawnBurst(ox, oy, '#38bdf8', 12, true);
         for (let k = 0; k < GRID; k++) {
           const nk = `${k},${c}`;
           if (!toClear.has(nk)) {
@@ -1116,6 +1148,9 @@ export class CritterCrushEngine {
           }
         }
       } else if (p.power === 'bomb') {
+        this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
+        this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.3, color: '#fb923c', life: 0, maxLife: 0.4 });
+        this.spawnBurst(ox, oy, '#fde047', 18, true);
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             const rr = r + dr;
@@ -1294,6 +1329,11 @@ export class CritterCrushEngine {
     this.hammerArmed = false;
     if (this.freeHammers > 0) this.freeHammers -= 1;
     this.combo = 1;
+    const ox = (c + 0.5) * this.cellPx;
+    const oy = (r + 0.5) * this.cellPx;
+    this.boardShakeAmt = Math.max(this.boardShakeAmt, 5.5);
+    this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 1.4, color: '#fde047', life: 0, maxLife: 0.34 });
+    this.spawnBurst(ox, oy, '#fde047', 12, true);
     this.audio.powerBlast();
     this.clearCellsAndCascade(new Set([`${r},${c}`]), null);
   }
@@ -1324,19 +1364,21 @@ export class CritterCrushEngine {
     this.startLevel(this.currentLevel + 1);
   }
 
-  private spawnBurst(x: number, y: number, color: string, count: number): void {
+  private spawnBurst(x: number, y: number, color: string, count: number, stars = false): void {
     for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = 65 + Math.random() * 130;
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.45;
+      const spd = (stars ? 95 : 65) + Math.random() * (stars ? 165 : 130);
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 30,
-        r: 3 + Math.random() * 3.5,
-        color,
+        vy: Math.sin(a) * spd - 35,
+        r: (stars ? 5 : 3.2) + Math.random() * 3.8,
+        color: stars && i % 2 === 0 ? '#ffffff' : color,
         life: 0,
-        maxLife: 0.42 + Math.random() * 0.2,
+        maxLife: (stars ? 0.52 : 0.42) + Math.random() * 0.22,
+        isStar: stars || i % 3 === 0,
+        rot: Math.random() * Math.PI,
       });
     }
   }
@@ -1431,18 +1473,30 @@ export class CritterCrushEngine {
       }
     }
 
-    // Particles, beams & floating text
+    // Particles, beams, shockwaves, rockets & shake
+    if (this.boardShakeAmt > 0) {
+      this.boardShakeAmt = Math.max(0, this.boardShakeAmt - dt * 32);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
       p.vy += 320 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (p.rot !== undefined) p.rot += dt * 7;
       if (p.life >= p.maxLife) this.particles.splice(i, 1);
     }
     for (let i = this.beams.length - 1; i >= 0; i--) {
       this.beams[i].life += dt;
       if (this.beams[i].life >= this.beams[i].maxLife) this.beams.splice(i, 1);
+    }
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      this.shockwaves[i].life += dt;
+      if (this.shockwaves[i].life >= this.shockwaves[i].maxLife) this.shockwaves.splice(i, 1);
+    }
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      this.rockets[i].life += dt;
+      if (this.rockets[i].life >= this.rockets[i].maxLife) this.rockets.splice(i, 1);
     }
     for (let i = this.texts.length - 1; i >= 0; i--) {
       this.texts[i].life += dt;
@@ -1470,6 +1524,14 @@ export class CritterCrushEngine {
     const cs = this.cellPx;
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
+
+    ctx.save();
+    if (this.boardShakeAmt > 0.2) {
+      ctx.translate(
+        (Math.random() - 0.5) * this.boardShakeAmt,
+        (Math.random() - 0.5) * this.boardShakeAmt,
+      );
+    }
 
     // Board frame
     ctx.fillStyle = theme.boardBg;
@@ -1535,30 +1597,127 @@ export class CritterCrushEngine {
       }
     }
 
-    // Beams
-    for (const b of this.beams) {
-      const alpha = Math.max(0, 1 - b.life / b.maxLife);
+    // Expanding Shockwave Rings (Bomb / Rainbow / Hammer blasts!)
+    for (const sw of this.shockwaves) {
+      const t = sw.life / sw.maxLife;
+      const ease = 1 - Math.pow(1 - t, 3);
+      const rad = Math.max(4, sw.maxR * ease);
+      const alpha = Math.max(0, 1 - t);
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 10 * alpha;
-      ctx.lineCap = 'round';
+      ctx.globalAlpha = alpha * 0.42;
+      const fillGrad = ctx.createRadialGradient(sw.x, sw.y, rad * 0.15, sw.x, sw.y, rad);
+      fillGrad.addColorStop(0, '#ffffff');
+      fillGrad.addColorStop(0.55, sw.color);
+      fillGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = fillGrad;
       ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
+      ctx.arc(sw.x, sw.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, 8 * (1 - t));
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, rad, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Particles
+    // Twin Plasma Rocket Waves (Row / Column blasters!)
+    for (const rk of this.rockets) {
+      const t = rk.life / rk.maxLife;
+      const alpha = Math.max(0, 1 - t);
+      const dist = this.boardPx * t * 1.15;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      // Wide glowing energy corridor
+      ctx.strokeStyle = rk.color;
+      ctx.lineWidth = Math.max(6, this.cellPx * 0.56 * (1 - t * 0.6));
+      ctx.beginPath();
+      if (rk.dir === 'h') {
+        ctx.moveTo(Math.max(0, rk.cx - dist), rk.cy);
+        ctx.lineTo(Math.min(this.boardPx, rk.cx + dist), rk.cy);
+      } else {
+        ctx.moveTo(rk.cx, Math.max(0, rk.cy - dist));
+        ctx.lineTo(rk.cx, Math.min(this.boardPx, rk.cy + dist));
+      }
+      ctx.stroke();
+
+      // White-hot inner laser core
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(3, this.cellPx * 0.22 * (1 - t * 0.5));
+      ctx.stroke();
+
+      // Bright flying comet tips shooting both ways!
+      for (const sign of [-1, 1]) {
+        const tx = rk.dir === 'h' ? rk.cx + sign * dist : rk.cx;
+        const ty = rk.dir === 'v' ? rk.cy + sign * dist : rk.cy;
+        if (tx >= 0 && tx <= this.boardPx && ty >= 0 && ty <= this.boardPx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(tx, ty, Math.max(4, this.cellPx * 0.22 * alpha), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Crackling Electric Lightning Beams (Rainbow Color Bomb!)
+    for (const b of this.beams) {
+      const alpha = Math.max(0, 1 - b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const drawBolt = (width: number, color: string) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        if (b.jagged) {
+          const segs = 5;
+          for (let i = 1; i < segs; i++) {
+            const frac = i / segs;
+            const mx = b.x1 + (b.x2 - b.x1) * frac + (Math.random() - 0.5) * 16;
+            const my = b.y1 + (b.y2 - b.y1) * frac + (Math.random() - 0.5) * 16;
+            ctx.lineTo(mx, my);
+          }
+        }
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+      };
+
+      drawBolt(10 * alpha, b.color);
+      drawBolt(4 * alpha, '#ffffff');
+      ctx.restore();
+    }
+
+    // Spinning Star Confetti & Juice Particles
     for (const p of this.particles) {
       const alpha = Math.max(0, 1 - p.life / p.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.isStar) {
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot ?? 0);
+        const rr = p.r * (0.6 + 0.6 * alpha);
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5;
+          const rad = i % 2 === 0 ? rr : rr * 0.45;
+          if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1587,6 +1746,8 @@ export class CritterCrushEngine {
       ctx.stroke();
       ctx.restore();
     }
+
+    ctx.restore();
   }
 
   destroy(): void {

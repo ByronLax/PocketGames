@@ -825,38 +825,41 @@ export class FlowConnectEngine {
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // Board background
-    ctx.fillStyle = isDark ? '#111827' : '#ffffff';
+    // Sleek recessed board backdrop
+    ctx.fillStyle = isDark ? '#0d1323' : '#f1f5f9';
     ctx.beginPath();
     ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
     ctx.fill();
 
-    // Subtle tinted cell fills for drawn paths
-    for (const pair of this.level.pairs) {
-      const path = this.paths.get(pair.id);
-      if (!path) continue;
-      ctx.fillStyle = `${pair.color}${isDark ? '24' : '1f'}`;
-      for (const p of path) {
-        ctx.fillRect(p.c * cell + 1, p.r * cell + 1, cell - 2, cell - 2);
+    // Soft rounded recessed grid tiles
+    const pad = Math.max(2.5, cell * 0.055);
+    const tileR = Math.max(6, cell * 0.16);
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.52)' : 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(c * cell + pad, r * cell + pad, cell - pad * 2, cell - pad * 2, tileR);
+        ctx.fill();
+        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
     }
 
-    // Grid lines
-    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(100, 116, 139, 0.18)';
-    ctx.lineWidth = 1.5;
-    for (let i = 1; i < n; i++) {
-      const pos = i * cell;
-      ctx.beginPath();
-      ctx.moveTo(pos, 0);
-      ctx.lineTo(pos, this.boardPx);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, pos);
-      ctx.lineTo(this.boardPx, pos);
-      ctx.stroke();
+    // Subtle tinted tile glow for drawn paths
+    for (const pair of this.level.pairs) {
+      const path = this.paths.get(pair.id);
+      if (!path) continue;
+      ctx.fillStyle = `${pair.color}${isDark ? '22' : '1d'}`;
+      for (const p of path) {
+        ctx.beginPath();
+        ctx.roundRect(p.c * cell + pad, p.r * cell + pad, cell - pad * 2, cell - pad * 2, tileR);
+        ctx.fill();
+      }
     }
 
-    // Glowing pipes
+    // Refined glowing neon glass pipes
+    const pipeW = Math.max(8, cell * 0.22);
     for (const pair of this.level.pairs) {
       const path = this.paths.get(pair.id);
       if (!path || path.length < 2) continue;
@@ -864,13 +867,24 @@ export class FlowConnectEngine {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = pair.color;
-      ctx.lineWidth = Math.max(10, cell * 0.34);
+
+      // Soft outer glow
       if (isDark) {
-        ctx.shadowColor = pair.color;
-        ctx.shadowBlur = 12;
+        ctx.strokeStyle = `${pair.color}55`;
+        ctx.lineWidth = pipeW * 1.55;
+        ctx.beginPath();
+        path.forEach((p, idx) => {
+          const cx = (p.c + 0.5) * cell;
+          const cy = (p.r + 0.5) * cell;
+          if (idx === 0) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        });
+        ctx.stroke();
       }
 
+      // Crisp main tube
+      ctx.strokeStyle = pair.color;
+      ctx.lineWidth = pipeW;
       ctx.beginPath();
       path.forEach((p, idx) => {
         const cx = (p.c + 0.5) * cell;
@@ -880,44 +894,74 @@ export class FlowConnectEngine {
       });
       ctx.stroke();
 
-      // Inner specular highlight along pipe
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.lineWidth = Math.max(3, cell * 0.1);
+      // Delicate inner glass specular highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = Math.max(2, pipeW * 0.26);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Endpoint dots
-    const dotR = cell * 0.33;
+    // Sleek jewel-like endpoint nodes (refined proportion + outer glowing ring!)
+    const dotR = cell * 0.235;
+    const ringR = cell * 0.305;
     for (const pair of this.level.pairs) {
+      const connected = this.isPairComplete(pair.id);
       for (const ep of [pair.start, pair.end]) {
         const cx = (ep.c + 0.5) * cell;
         const cy = (ep.r + 0.5) * cell;
 
         ctx.save();
+        // Outer halo ring (subtle when open, glowing crisp when connected!)
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.fillStyle = `${pair.color}${connected ? '2e' : '14'}`;
+        ctx.fill();
+        ctx.strokeStyle = `${pair.color}${connected ? 'cc' : '55'}`;
+        ctx.lineWidth = connected ? 2 : 1.5;
+        ctx.stroke();
+
+        // 3D glossy jewel orb
         if (isDark) {
           ctx.shadowColor = pair.color;
-          ctx.shadowBlur = 14;
+          ctx.shadowBlur = connected ? 14 : 9;
         }
-        ctx.fillStyle = pair.color;
+        const grad = ctx.createRadialGradient(
+          cx - dotR * 0.32,
+          cy - dotR * 0.34,
+          dotR * 0.12,
+          cx,
+          cy,
+          dotR,
+        );
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.24, pair.color);
+        grad.addColorStop(1, pair.color);
+        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Gloss highlight
+        // Subtle crisp rim
         ctx.shadowBlur = 0;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Delicate specular pearl highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
         ctx.beginPath();
-        ctx.ellipse(cx - dotR * 0.28, cy - dotR * 0.3, dotR * 0.3, dotR * 0.16, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(cx - dotR * 0.28, cy - dotR * 0.32, dotR * 0.24, dotR * 0.13, -0.55, 0, Math.PI * 2);
         ctx.fill();
 
         if (this.save.showLabels) {
           ctx.fillStyle = '#ffffff';
-          ctx.font = `900 ${Math.max(12, Math.floor(dotR * 0.95))}px Nunito, sans-serif`;
+          ctx.font = `900 ${Math.max(11, Math.floor(dotR * 1.05))}px Nunito, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(pair.label, cx, cy + 1);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.strokeText(pair.label, cx, cy + 0.5);
+          ctx.fillText(pair.label, cx, cy + 0.5);
         }
         ctx.restore();
       }
@@ -929,7 +973,7 @@ export class FlowConnectEngine {
       const gy = this.gpCursor.r * cell + 3;
       ctx.save();
       ctx.strokeStyle = this.activePairId !== null ? '#facc15' : '#38bdf8';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3;
       ctx.shadowColor = ctx.strokeStyle;
       ctx.shadowBlur = 10;
       ctx.beginPath();
