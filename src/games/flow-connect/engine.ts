@@ -75,6 +75,9 @@ export class FlowConnectEngine {
   private cellPx = 64;
 
   // Lifecycle
+  private rafId: number | null = null;
+  private animPhase = 0;
+  private lastTs = 0;
   private toastTimer: number | null = null;
   private unsubAd: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
@@ -96,6 +99,7 @@ export class FlowConnectEngine {
     this.container.appendChild(this.rootEl);
 
     this.rootEl.addEventListener('pointerdown', this.handleFirstUnlock, { passive: true });
+    window.addEventListener('keydown', this.onKeyDown);
 
     this.unsubAd = this.sdk.onAdLifecycle?.({
       onPause: () => this.audio.suspend(),
@@ -172,6 +176,37 @@ export class FlowConnectEngine {
     this.audio.unlock();
   };
 
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this.modal !== 'none' && this.modal !== 'win') {
+      this.modal = 'none';
+      this.renderModalOnly();
+    }
+  };
+
+  private startIdleLoop(): void {
+    this.stopIdleLoop();
+    this.lastTs = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
+      this.lastTs = now;
+      this.animPhase += dt;
+      if (this.view === 'play') {
+        this.draw();
+        this.rafId = window.requestAnimationFrame(tick);
+      } else {
+        this.rafId = null;
+      }
+    };
+    this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private stopIdleLoop(): void {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
   private loadSave(): SaveData {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -246,6 +281,7 @@ export class FlowConnectEngine {
   }
 
   private render(): void {
+    this.stopIdleLoop();
     if (this.resizeObs) {
       this.resizeObs.disconnect();
       this.resizeObs = null;
@@ -257,6 +293,7 @@ export class FlowConnectEngine {
       this.renderHome();
     } else {
       this.renderPlay();
+      this.startIdleLoop();
     }
     this.renderModalOnly();
   }
@@ -573,13 +610,22 @@ export class FlowConnectEngine {
         <button class="fc-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
+      backdrop.classList.add('is-win');
       const stars = this.moves <= this.level.pairs.length ? 3 : this.moves <= this.level.pairs.length + 3 ? 2 : 1;
+      const confettiColors = ['#38bdf8', '#f43f5e', '#facc15', '#4ade80', '#c084fc'];
+      const confettiHtml = Array.from({ length: 18 }, (_, i) => {
+        const left = 6 + ((i * 37) % 88);
+        const delay = (i % 6) * 0.08;
+        const col = confettiColors[i % confettiColors.length];
+        return `<span class="fc-confetti" style="left:${left}%;background:${col};animation-delay:${delay}s;"></span>`;
+      }).join('');
       card.innerHTML = `
-        <div class="fc-modal-head">
-          <h2 class="fc-modal-title">Level ${this.level.level} Cleared!</h2>
+        <div class="fc-confetti-wrap" aria-hidden="true">${confettiHtml}</div>
+        <div class="fc-modal-head" style="justify-content:center;text-align:center;">
+          <h2 class="fc-modal-title" style="width:100%;text-align:center;">🎉 Level ${this.level.level} Cleared!</h2>
         </div>
-        <div style="text-align:center;font-size:2rem;letter-spacing:6px;color:#facc15;">${'★'.repeat(stars)}<span style="opacity:0.28;">${'★'.repeat(3 - stars)}</span></div>
-        <p style="margin:0;text-align:center;font-weight:700;color:var(--fc-muted);">Perfect 100% pipe flow in ${this.moves} moves!</p>
+        <div style="text-align:center;font-size:2.15rem;letter-spacing:6px;color:#facc15;text-shadow:0 3px 10px rgba(250,204,21,0.45);">${'★'.repeat(stars)}<span style="opacity:0.28;">${'★'.repeat(3 - stars)}</span></div>
+        <p style="margin:0;text-align:center;font-weight:800;color:var(--fc-muted);">Perfect 100% pipe flow in ${this.moves} moves!</p>
         <button class="fc-btn-primary" data-act="next">Next Level →</button>
         <button class="fc-btn-secondary" data-act="go-home">Back to Home</button>
       `;
@@ -957,14 +1003,34 @@ export class FlowConnectEngine {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
       ctx.lineWidth = Math.max(2, pipeW * 0.26);
       ctx.stroke();
+
+      // Traveling light-energy pulse along completed glowing pipes!
+      if (this.isPairComplete(pair.id) && path.length >= 2) {
+        const segCount = path.length - 1;
+        const posF = ((this.animPhase * 1.4 + pair.id * 0.37) % 1) * segCount;
+        const segIdx = Math.min(segCount - 1, Math.floor(posF));
+        const segT = posF - segIdx;
+        const a = path[segIdx];
+        const b = path[segIdx + 1];
+        const px = ((a.c + 0.5) + (b.c - a.c) * segT) * cell;
+        const py = ((a.r + 0.5) + (b.r - a.r) * segT) * cell;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(3, pipeW * 0.34), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
       ctx.restore();
     }
 
-    // Sleek jewel-like endpoint nodes (refined proportion + outer glowing ring!)
+    // Sleek jewel-like endpoint nodes (refined proportion + outer breathing glowing ring!)
     const dotR = cell * 0.235;
-    const ringR = cell * 0.305;
     for (const pair of this.level.pairs) {
       const connected = this.isPairComplete(pair.id);
+      const breathe = connected ? 1 + 0.08 * Math.sin(this.animPhase * 4.5 + pair.id) : 1;
+      const ringR = cell * 0.305 * breathe;
       for (const ep of [pair.start, pair.end]) {
         const cx = (ep.c + 0.5) * cell;
         const cy = (ep.r + 0.5) * cell;
@@ -1043,6 +1109,8 @@ export class FlowConnectEngine {
   }
 
   destroy(): void {
+    this.stopIdleLoop();
+    window.removeEventListener('keydown', this.onKeyDown);
     if (this.toastTimer !== null) {
       window.clearTimeout(this.toastTimer);
       this.toastTimer = null;

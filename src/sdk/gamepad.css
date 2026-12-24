@@ -11,26 +11,27 @@
 
 .pg-gp-hud {
   position: fixed;
-  right: 14px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
   z-index: 9999;
-  padding: 8px 14px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.9);
   border: 1.5px solid rgba(56, 189, 248, 0.55);
   color: #f8fafc;
   font-family: var(--pg-font-body, 'Nunito', system-ui, sans-serif);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 800;
   letter-spacing: 0.01em;
+  white-space: nowrap;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
   pointer-events: none;
   opacity: 0;
-  transform: translateY(8px);
+  transform: translate(-50%, -8px);
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .pg-gp-hud.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate(-50%, 0);
 }

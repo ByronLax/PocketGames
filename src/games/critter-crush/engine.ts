@@ -459,7 +459,7 @@ export class CritterCrushEngine {
         <canvas class="cc-preview-canvas" width="420" height="184" data-ref="preview"></canvas>
         <h1 class="cc-title">Critter Crush</h1>
         <p class="cc-subtitle">Match adorable animated animals, candies, ocean pals &amp; gems with explosive power-ups!</p>
-        <button class="cc-theme-chip" data-act="themes">Theme: <strong>${theme.name}</strong> ▾</button>
+        <div class="cc-theme-chip">Level ${this.save.unlockedLevel} • ${this.save.clearedLevels.length} Cleared • ${theme.name}</div>
       </div>
 
       <div class="cc-home-actions">
@@ -1265,11 +1265,14 @@ export class CritterCrushEngine {
         this.combo >= 4
           ? 'UNSTOPPABLE!'
           : this.combo === 3
-            ? 'AWESOME!'
+            ? 'MEGA CRUSH!'
             : this.combo === 2
               ? 'SWEET!'
-              : `+${gained}`;
-      this.texts.push({ x: avgX, y: avgY, text: callout, color: '#ffffff', life: 0, maxLife: 0.78 });
+              : clearedCount >= 4
+                ? `SUPER +${gained}!`
+                : `+${gained}`;
+      const col = this.combo >= 2 || clearedCount >= 4 ? '#fde047' : '#ffffff';
+      this.texts.push({ x: avgX, y: avgY, text: callout, color: col, life: 0, maxLife: 0.92 });
     }
 
     // Apply gravity and refill columns smoothly
@@ -1334,19 +1337,39 @@ export class CritterCrushEngine {
         if (p && p.power === 'none') types.push(p.type);
       }
     }
-    for (let i = types.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = types[i];
-      types[i] = types[j];
-      types[j] = tmp;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      for (let i = types.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = types[i];
+        types[i] = types[j];
+        types[j] = tmp;
+      }
+      let idx = 0;
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const p = this.board[r][c];
+          if (p && p.power === 'none') {
+            p.type = types[idx++];
+            p.yOffset = -0.35;
+          }
+        }
+      }
+      if (this.findMatchGroups().length === 0 && this.findAnyValidMove()) {
+        return;
+      }
     }
-    let idx = 0;
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
-        if (p && p.power === 'none') {
-          p.type = types[idx++];
-          p.yOffset = -0.35;
+        if (!p || p.power !== 'none') continue;
+        let guard = 0;
+        while (
+          guard < 12 &&
+          ((c >= 2 && this.board[r][c - 1]?.type === p.type && this.board[r][c - 2]?.type === p.type) ||
+            (r >= 2 && this.board[r - 1][c]?.type === p.type && this.board[r - 2][c]?.type === p.type))
+        ) {
+          p.type = (p.type + 1) % this.typeCount;
+          guard++;
         }
       }
     }
@@ -1457,12 +1480,18 @@ export class CritterCrushEngine {
   private update(dt: number): void {
     if (this.view !== 'play') return;
 
-    // Smooth gravity fall
+    // Smooth gravity fall with landing elastic bounce
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
-        if (p && p.yOffset < 0) {
-          p.yOffset = Math.min(0, p.yOffset + dt * 15);
+        if (!p) continue;
+        if (p.yOffset < 0) {
+          p.yOffset = Math.min(0, p.yOffset + dt * 15.5);
+          if (p.yOffset === 0) {
+            p.scale = 1.14;
+          }
+        } else if (p.scale > 1) {
+          p.scale = Math.max(1, p.scale - dt * 1.4);
         }
       }
     }
@@ -1651,21 +1680,25 @@ export class CritterCrushEngine {
         let cx = (c + 0.5) * cs;
         let cy = (r + 0.5 + p.yOffset) * cs;
 
+        let drawScale = p.scale;
         if (this.swapAnim) {
           const t = this.swapAnim.reverting
             ? Math.sin(this.swapAnim.progress * Math.PI) * 0.5
             : this.swapAnim.progress;
+          const hop = Math.sin(this.swapAnim.progress * Math.PI) * 0.16;
           if (r === this.swapAnim.r1 && c === this.swapAnim.c1) {
             cx += (this.swapAnim.c2 - this.swapAnim.c1) * cs * t;
             cy += (this.swapAnim.r2 - this.swapAnim.r1) * cs * t;
+            drawScale *= 1 + hop;
           } else if (r === this.swapAnim.r2 && c === this.swapAnim.c2) {
             cx += (this.swapAnim.c1 - this.swapAnim.c2) * cs * t;
             cy += (this.swapAnim.r1 - this.swapAnim.r2) * cs * t;
+            drawScale *= 1 - hop * 0.45;
           }
         }
 
         const isSel = Boolean(this.selected && this.selected.r === r && this.selected.c === c);
-        drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.45, this.timeSec, p.phase, p.scale, isSel);
+        drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.45, this.timeSec, p.phase, drawScale, isSel);
       }
     }
 
@@ -1798,9 +1831,9 @@ export class CritterCrushEngine {
       const alpha = Math.max(0, 1 - t.life / t.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = '800 18px Fredoka, Nunito, sans-serif';
+      ctx.font = '800 21px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
       ctx.strokeStyle = 'rgba(20, 16, 36, 0.72)';
       ctx.strokeText(t.text, t.x, t.y);
       ctx.fillStyle = t.color;

@@ -1,3 +1,5 @@
+export type BgmStyle = 'bouncy' | 'lofi' | 'synthwave' | 'dreamy' | 'funky' | 'zen';
+
 export interface BgmPalette {
   chords: number[][];
   cutoff: number;
@@ -12,8 +14,8 @@ export const COZY_PALETTES: Record<string, BgmPalette> = {
       [233.08, 293.66, 349.23, 440.0],
       [130.81, 196.0, 220.0, 261.63],
     ],
-    cutoff: 780,
-    arp: [440.0, 523.25, 587.33, 523.25],
+    cutoff: 880,
+    arp: [440.0, 523.25, 587.33, 659.25],
   },
   pastel: {
     chords: [
@@ -22,7 +24,7 @@ export const COZY_PALETTES: Record<string, BgmPalette> = {
       [130.81, 196.0, 246.94, 329.63],
       [146.83, 220.0, 246.94, 293.66],
     ],
-    cutoff: 940,
+    cutoff: 1020,
     arp: [587.33, 739.99, 659.25, 587.33],
   },
   neon: {
@@ -32,7 +34,7 @@ export const COZY_PALETTES: Record<string, BgmPalette> = {
       [196.0, 246.94, 293.66, 369.99],
       [220.0, 277.18, 329.63, 369.99],
     ],
-    cutoff: 660,
+    cutoff: 760,
     arp: [440.0, 554.37, 587.33, 493.88],
   },
   ocean: {
@@ -42,9 +44,18 @@ export const COZY_PALETTES: Record<string, BgmPalette> = {
       [207.65, 261.63, 311.13, 392.0],
       [233.08, 293.66, 349.23, 392.0],
     ],
-    cutoff: 600,
+    cutoff: 680,
     arp: [311.13, 392.0, 466.16, 523.25],
   },
+};
+
+const STYLE_INTERVAL_MS: Record<BgmStyle, number> = {
+  bouncy: 268,    // ~112 BPM 8th notes
+  lofi: 375,      // ~80 BPM 8th notes
+  synthwave: 242, // ~124 BPM 8th notes
+  dreamy: 326,    // ~92 BPM waltz 8th notes
+  funky: 278,     // ~108 BPM 8th notes
+  zen: 440,       // ~68 BPM peaceful harp
 };
 
 export class ArcadeAudio {
@@ -56,15 +67,23 @@ export class ArcadeAudio {
   private sfxVolume = 0.85;
   private bgmVolume = 0.4;
   private paletteKey = 'sunny';
+  private style: BgmStyle = 'lofi';
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private disposed = false;
 
-  constructor(muted: boolean, sfxVolume: number, bgmVolume: number, paletteKey = 'sunny') {
+  constructor(
+    muted: boolean,
+    sfxVolume: number,
+    bgmVolume: number,
+    paletteKey = 'sunny',
+    style: BgmStyle = 'lofi',
+  ) {
     this.muted = muted;
     this.sfxVolume = Math.max(0, Math.min(1, sfxVolume));
     this.bgmVolume = Math.max(0, Math.min(1, bgmVolume));
-    this.paletteKey = paletteKey;
+    this.paletteKey = COZY_PALETTES[paletteKey] ? paletteKey : 'sunny';
+    this.style = style;
   }
 
   private ensureContext(): AudioContext | null {
@@ -91,7 +110,7 @@ export class ArcadeAudio {
     const now = this.ctx.currentTime;
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.03);
     this.sfxGain.gain.setTargetAtTime(this.sfxVolume, now, 0.03);
-    this.bgmGain.gain.setTargetAtTime(this.bgmVolume * 0.22, now, 0.06);
+    this.bgmGain.gain.setTargetAtTime(this.bgmVolume * 0.24, now, 0.06);
   }
 
   unlock(): void {
@@ -103,6 +122,16 @@ export class ArcadeAudio {
 
   setPalette(key: string): void {
     this.paletteKey = COZY_PALETTES[key] ? key : 'sunny';
+  }
+
+  setStyle(style: BgmStyle): void {
+    if (this.style === style) return;
+    this.style = style;
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+      this.startBgm();
+    }
   }
 
   setMuted(muted: boolean): void {
@@ -128,15 +157,40 @@ export class ArcadeAudio {
     if (this.ctx && this.ctx.state === 'suspended' && !this.disposed) void this.ctx.resume();
   }
 
+  private playVoice(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    type: OscillatorType,
+    start: number,
+    attack: number,
+    dur: number,
+    peak: number,
+  ): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(40, freq), start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(start);
+    osc.stop(start + dur + 0.04);
+  }
+
   private startBgm(): void {
     if (this.bgmTimer !== null || this.disposed) return;
-    const playBar = () => {
+    const intervalMs = STYLE_INTERVAL_MS[this.style] ?? 320;
+
+    const tickStep = () => {
       if (this.disposed || this.muted || this.bgmVolume <= 0.001) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
+
       const pal = COZY_PALETTES[this.paletteKey] ?? COZY_PALETTES.sunny;
-      const chord = pal.chords[this.bgmStep % pal.chords.length];
-      const sparkle = pal.arp[this.bgmStep % pal.arp.length];
+      const step = this.bgmStep;
       this.bgmStep += 1;
       const now = ctx.currentTime;
 
@@ -145,35 +199,126 @@ export class ArcadeAudio {
       flt.frequency.setValueAtTime(pal.cutoff, now);
       flt.connect(this.bgmGain);
 
-      chord.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        const start = now + i * 0.055;
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(i === 0 ? 0.22 : 0.12, start + 0.34);
-        gain.gain.exponentialRampToValueAtTime(0.0008, start + 2.95);
-        osc.connect(gain);
-        gain.connect(flt);
-        osc.start(start);
-        osc.stop(start + 3.05);
-      });
+      if (this.style === 'bouncy') {
+        // Bubble Pop: 112 BPM playful marimba/kalimba bounce
+        const bar = Math.floor(step / 8) % pal.chords.length;
+        const sub = step % 8;
+        const chord = pal.chords[bar];
+        flt.frequency.setValueAtTime(pal.cutoff * 1.35, now);
 
-      const bell = ctx.createOscillator();
-      const bellGain = ctx.createGain();
-      bell.type = 'sine';
-      bell.frequency.setValueAtTime(sparkle, now + 1.4);
-      bellGain.gain.setValueAtTime(0.0001, now + 1.4);
-      bellGain.gain.linearRampToValueAtTime(0.08, now + 1.48);
-      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.75);
-      bell.connect(bellGain);
-      bellGain.connect(flt);
-      bell.start(now + 1.4);
-      bell.stop(now + 2.85);
+        if (sub === 0 || sub === 4) {
+          this.playVoice(ctx, flt, chord[0] * 0.5, 'sine', now, 0.012, 0.28, 0.24);
+        }
+        if (sub === 0) {
+          chord.slice(1).forEach((f, i) => {
+            this.playVoice(ctx, flt, f, 'triangle', now + i * 0.02, 0.02, 0.48, 0.08);
+          });
+        }
+        const hopMap: Record<number, number> = { 0: 0, 2: 2, 3: 1, 5: 3, 6: 2, 7: 1 };
+        if (hopMap[sub] !== undefined) {
+          const note = pal.arp[(hopMap[sub] + bar) % pal.arp.length];
+          this.playVoice(ctx, flt, note, 'triangle', now, 0.008, 0.19, 0.14);
+        }
+      } else if (this.style === 'lofi') {
+        // 2048 Merge: 80 BPM cozy warm lo-fi Rhodes chillhop
+        const bar = Math.floor(step / 8) % pal.chords.length;
+        const sub = step % 8;
+        const chord = pal.chords[bar];
+        flt.frequency.setValueAtTime(pal.cutoff * 0.9, now);
+
+        if (sub === 0) {
+          chord.forEach((f, i) => {
+            this.playVoice(ctx, flt, f, i === 0 ? 'sine' : 'triangle', now + i * 0.035, 0.08, 2.4, i === 0 ? 0.2 : 0.1);
+          });
+        }
+        if (sub === 0 || sub === 5) {
+          this.playVoice(ctx, flt, chord[0] * 0.5, 'sine', now, 0.03, 0.55, 0.2);
+        }
+        if (sub === 2 || sub === 4 || sub === 7) {
+          const note = pal.arp[(sub + bar) % pal.arp.length];
+          this.playVoice(ctx, flt, note, 'sine', now, 0.025, 0.45, 0.09);
+        }
+      } else if (this.style === 'synthwave') {
+        // Brick Breaker: 124 BPM retro-arcade pulsing synthwave bass + arpeggio
+        const bar = Math.floor(step / 8) % pal.chords.length;
+        const sub = step % 8;
+        const chord = pal.chords[bar];
+        flt.frequency.setValueAtTime(pal.cutoff * 1.45, now);
+
+        // Driving 8th-note octave bassline
+        const bassFreq = sub % 2 === 0 ? chord[0] * 0.5 : chord[0];
+        this.playVoice(ctx, flt, bassFreq, 'sawtooth', now, 0.006, 0.17, 0.13);
+
+        // Shimmering neon arpeggio
+        const arpNote = chord[sub % chord.length] * 2;
+        this.playVoice(ctx, flt, arpNote, 'triangle', now, 0.01, 0.18, 0.095);
+
+        if (sub === 0) {
+          this.playVoice(ctx, flt, pal.arp[bar % pal.arp.length], 'sine', now, 0.04, 0.9, 0.08);
+        }
+      } else if (this.style === 'dreamy') {
+        // Stack Tower: 92 BPM floating celesta/music-box waltz (3/4 feel)
+        const bar = Math.floor(step / 6) % pal.chords.length;
+        const sub = step % 6;
+        const chord = pal.chords[bar];
+        flt.frequency.setValueAtTime(pal.cutoff * 1.5, now);
+
+        if (sub === 0) {
+          this.playVoice(ctx, flt, chord[0] * 0.5, 'sine', now, 0.05, 1.5, 0.18);
+          this.playVoice(ctx, flt, pal.arp[bar % pal.arp.length] * 1.5, 'sine', now, 0.012, 0.72, 0.085);
+        } else if (sub === 2 || sub === 4) {
+          chord.slice(1, 3).forEach((f) => {
+            this.playVoice(ctx, flt, f * 1.5, 'sine', now, 0.02, 0.55, 0.065);
+          });
+        } else if (sub === 3 || sub === 5) {
+          const sparkle = pal.arp[(bar + sub) % pal.arp.length] * 2;
+          this.playVoice(ctx, flt, sparkle, 'sine', now, 0.008, 0.42, 0.055);
+        }
+      } else if (this.style === 'funky') {
+        // Parking Jam: 108 BPM playful jazzy walking bass + Rhodes stabs
+        const bar = Math.floor(step / 8) % pal.chords.length;
+        const sub = step % 8;
+        const chord = pal.chords[bar];
+        flt.frequency.setValueAtTime(pal.cutoff * 1.25, now);
+
+        // Walking bass on quarter beats
+        if (sub % 2 === 0) {
+          const walkMult = [0.5, 0.5625, 0.625, 0.75][(sub / 2) % 4];
+          this.playVoice(ctx, flt, chord[0] * walkMult, 'triangle', now, 0.01, 0.34, 0.22);
+        }
+        // Crisp syncopated Rhodes stabs
+        if (sub === 0 || sub === 3 || sub === 6) {
+          chord.slice(1).forEach((f) => {
+            this.playVoice(ctx, flt, f, 'triangle', now, 0.01, 0.22, 0.09);
+          });
+        }
+        if (sub === 5) {
+          this.playVoice(ctx, flt, pal.arp[bar % pal.arp.length], 'sine', now, 0.01, 0.2, 0.1);
+        }
+      } else {
+        // Word Swipe ('zen'): 68 BPM peaceful harp/flute pentatonic arpeggio
+        const bar = Math.floor(step / 8) % pal.chords.length;
+        const sub = step % 8;
+        const chord = pal.chords[bar];
+        flt.frequency.setValueAtTime(pal.cutoff * 1.05, now);
+
+        if (sub === 0) {
+          chord.slice(0, 3).forEach((f, i) => {
+            this.playVoice(ctx, flt, f, 'sine', now + i * 0.06, 0.24, 3.0, i === 0 ? 0.16 : 0.08);
+          });
+        }
+        if (sub === 0 || sub === 2 || sub === 4 || sub === 6) {
+          const harpNote = chord[(sub / 2) % chord.length] * 2;
+          this.playVoice(ctx, flt, harpNote, 'sine', now, 0.015, 0.85, 0.075);
+        }
+        if (sub === 5) {
+          this.playVoice(ctx, flt, pal.arp[bar % pal.arp.length], 'triangle', now, 0.08, 1.1, 0.065);
+        }
+      }
     };
-    playBar();
-    this.bgmTimer = window.setInterval(playBar, 2950);
+
+    tickStep();
+    this.bgmTimer = window.setInterval(tickStep, intervalMs);
   }
 
   private withSfx(fn: (ctx: AudioContext, dest: GainNode, now: number) => void): void {

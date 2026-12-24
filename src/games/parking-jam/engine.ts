@@ -8,10 +8,10 @@ type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'win';
 
 const STORAGE_KEY = 'pocketgames.parking-jam.v1';
 
-const THEMES: { id: ThemeId; name: string; palette: string }[] = [
-  { id: 'toy-city', name: 'Toy City', palette: 'sunny' },
-  { id: 'harbor', name: 'Harbor Boats', palette: 'ocean' },
-  { id: 'night-drive', name: 'Night Drive', palette: 'neon' },
+const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
+  { id: 'toy-city', name: 'Toy City', palette: 'sunny', swatches: ['#bae6fd', '#f43f5e', '#4ade80'] },
+  { id: 'harbor', name: 'Harbor Boats', palette: 'ocean', swatches: ['#38bdf8', '#0284c7', '#f59e0b'] },
+  { id: 'night-drive', name: 'Night Drive', palette: 'neon', swatches: ['#1e1b4b', '#38bdf8', '#818cf8'] },
 ];
 
 interface Car {
@@ -24,13 +24,23 @@ interface Car {
   hero?: boolean;
 }
 
+interface DustPuff {
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+}
+
+// Every level below is hand-verified & BFS-solvable!
 const LEVELS: Car[][] = [
+  // Level 1: 4 cars — warm-up
   [
     { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
     { id: 1, r: 1, c: 2, len: 3, dir: 'v', color: '#38bdf8' },
     { id: 2, r: 0, c: 3, len: 2, dir: 'h', color: '#4ade80' },
     { id: 3, r: 4, c: 1, len: 2, dir: 'h', color: '#facc15' },
   ],
+  // Level 2: 5 cars
   [
     { id: 0, r: 2, c: 1, len: 2, dir: 'h', color: '#f43f5e', hero: true },
     { id: 1, r: 0, c: 3, len: 3, dir: 'v', color: '#38bdf8' },
@@ -38,23 +48,26 @@ const LEVELS: Car[][] = [
     { id: 3, r: 0, c: 0, len: 2, dir: 'v', color: '#4ade80' },
     { id: 4, r: 4, c: 4, len: 2, dir: 'v', color: '#fb923c' },
   ],
+  // Level 3: 6 cars — fixed & verified solvable (orange left -> green down -> yellow left -> blue down -> hero out!)
   [
     { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
     { id: 1, r: 0, c: 2, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 2, r: 3, c: 0, len: 3, dir: 'h', color: '#facc15' },
+    { id: 2, r: 3, c: 1, len: 2, dir: 'h', color: '#facc15' },
     { id: 3, r: 1, c: 4, len: 3, dir: 'v', color: '#4ade80' },
     { id: 4, r: 0, c: 3, len: 2, dir: 'h', color: '#c084fc' },
-    { id: 5, r: 5, c: 2, len: 3, dir: 'h', color: '#fb923c' },
+    { id: 5, r: 4, c: 3, len: 2, dir: 'h', color: '#fb923c' },
   ],
+  // Level 4: 7 cars — fixed & verified solvable (yellow left -> teal right -> blue down -> teal left -> purple down -> hero out!)
   [
     { id: 0, r: 2, c: 1, len: 2, dir: 'h', color: '#f43f5e', hero: true },
     { id: 1, r: 0, c: 0, len: 3, dir: 'v', color: '#4ade80' },
     { id: 2, r: 0, c: 3, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 3, r: 3, c: 1, len: 3, dir: 'h', color: '#facc15' },
+    { id: 3, r: 3, c: 2, len: 2, dir: 'h', color: '#facc15' },
     { id: 4, r: 1, c: 5, len: 3, dir: 'v', color: '#c084fc' },
     { id: 5, r: 4, c: 0, len: 2, dir: 'v', color: '#fb923c' },
-    { id: 6, r: 5, c: 2, len: 3, dir: 'h', color: '#2dd4bf' },
+    { id: 6, r: 5, c: 3, len: 2, dir: 'h', color: '#2dd4bf' },
   ],
+  // Level 5: 7 cars — verified solvable (purple left -> yellow down -> green right -> blue up -> hero out!)
   [
     { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
     { id: 1, r: 1, c: 2, len: 2, dir: 'v', color: '#38bdf8' },
@@ -63,6 +76,17 @@ const LEVELS: Car[][] = [
     { id: 4, r: 3, c: 1, len: 3, dir: 'h', color: '#c084fc' },
     { id: 5, r: 3, c: 5, len: 3, dir: 'v', color: '#fb923c' },
     { id: 6, r: 4, c: 2, len: 2, dir: 'v', color: '#2dd4bf' },
+  ],
+  // Level 6: 8 cars — clever double-unlock (teal right -> orange down -> yellow left -> blue down -> purple left -> green up -> hero out!)
+  [
+    { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
+    { id: 1, r: 0, c: 2, len: 3, dir: 'v', color: '#38bdf8' },
+    { id: 2, r: 3, c: 1, len: 2, dir: 'h', color: '#facc15' },
+    { id: 3, r: 2, c: 4, len: 2, dir: 'v', color: '#4ade80' },
+    { id: 4, r: 0, c: 3, len: 2, dir: 'h', color: '#c084fc' },
+    { id: 5, r: 1, c: 5, len: 3, dir: 'v', color: '#fb923c' },
+    { id: 6, r: 5, c: 2, len: 2, dir: 'h', color: '#2dd4bf' },
+    { id: 7, r: 4, c: 0, len: 2, dir: 'v', color: '#f472b6' },
   ],
 ];
 
@@ -90,8 +114,23 @@ export class ParkingJamEngine {
   private cars: Car[] = [];
   private history: Car[][] = [];
   private moves = 0;
-  private dragCar: { id: number; startX: number; startY: number; origR: number; origC: number } | null = null;
+  private dragCar: {
+    id: number;
+    startX: number;
+    startY: number;
+    origR: number;
+    origC: number;
+    minPos: number;
+    maxPos: number;
+    floatPos: number;
+    hitBound: boolean;
+  } | null = null;
+  private puffs: DustPuff[] = [];
+  private exitZoom = 0;
+  private exitRaf: number | null = null;
   private selectedCarIdx = 0;
+  private bumpCarId: number | null = null;
+  private bumpTimer: number | null = null;
 
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -109,7 +148,7 @@ export class ParkingJamEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'sunny';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal);
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'funky');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'pj-root';
@@ -191,14 +230,39 @@ export class ParkingJamEngine {
   }
 
   private startLevel(): void {
+    if (this.exitRaf !== null) {
+      window.cancelAnimationFrame(this.exitRaf);
+      this.exitRaf = null;
+    }
     const template = LEVELS[(this.save.level - 1) % LEVELS.length];
     this.cars = template.map((c) => ({ ...c }));
     this.history = [];
+    this.puffs = [];
+    this.exitZoom = 0;
     this.moves = 0;
     this.selectedCarIdx = 0;
     this.view = 'play';
     this.modal = 'none';
     this.render();
+  }
+
+  private getSlideBounds(car: Car): { min: number; max: number } {
+    const base = car.dir === 'h' ? car.c : car.r;
+    let min = base;
+    while (
+      min > 0 &&
+      this.canPlaceCar(car, car.dir === 'v' ? min - 1 : car.r, car.dir === 'h' ? min - 1 : car.c)
+    ) {
+      min--;
+    }
+    let max = base;
+    while (
+      max + car.len < 6 &&
+      this.canPlaceCar(car, car.dir === 'v' ? max + 1 : car.r, car.dir === 'h' ? max + 1 : car.c)
+    ) {
+      max++;
+    }
+    return { min, max };
   }
 
   private isOccupied(r: number, c: number, ignoreId: number): boolean {
@@ -223,11 +287,24 @@ export class ParkingJamEngine {
     return true;
   }
 
+  private triggerBump(carId: number): void {
+    this.bumpCarId = carId;
+    if (this.bumpTimer !== null) window.clearTimeout(this.bumpTimer);
+    this.draw();
+    this.bumpTimer = window.setTimeout(() => {
+      this.bumpCarId = null;
+      this.bumpTimer = null;
+      this.draw();
+    }, 140);
+  }
+
   private nudgeCar(car: Car, dr: number, dc: number): void {
     const nr = car.r + dr;
     const nc = car.c + dc;
     if (!this.canPlaceCar(car, nr, nc)) {
       this.audio.tone(240, 200, 0.08, 'sawtooth', 0.14);
+      this.sdk.vibrate?.('light');
+      this.triggerBump(car.id);
       return;
     }
     this.history.push(this.cars.map((x) => ({ ...x })));
@@ -243,14 +320,39 @@ export class ParkingJamEngine {
 
   private checkWin(): void {
     const hero = this.cars.find((c) => c.hero);
-    if (hero && hero.c + hero.len === 6) {
+    if (hero && hero.c + hero.len === 6 && this.exitRaf === null) {
       this.audio.fanfare();
       this.sdk.vibrate?.('success');
       this.save.level += 1;
       this.persist();
       this.sdk.reportScore(this.save.level);
-      this.modal = 'win';
-      this.renderModal();
+
+      // Smooth celebratory Hero Zoom-Out animation through the EXIT gate!
+      let last = performance.now();
+      const stepZoom = (now: number) => {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        this.exitZoom = Math.min(1, this.exitZoom + dt * 3.2);
+        this.puffs.push({
+          x: (hero.c + this.exitZoom * 2.4) * this.cellPx + 8,
+          y: (hero.r + 0.5) * this.cellPx + (Math.random() - 0.5) * 10,
+          r: 5 + Math.random() * 4,
+          life: 0.9,
+        });
+        for (let i = this.puffs.length - 1; i >= 0; i--) {
+          this.puffs[i].life -= dt * 2.4;
+          if (this.puffs[i].life <= 0) this.puffs.splice(i, 1);
+        }
+        this.draw();
+        if (this.exitZoom < 1) {
+          this.exitRaf = window.requestAnimationFrame(stepZoom);
+        } else {
+          this.exitRaf = null;
+          this.modal = 'win';
+          this.renderModal();
+        }
+      };
+      this.exitRaf = window.requestAnimationFrame(stepZoom);
     }
   }
 
@@ -312,7 +414,10 @@ export class ParkingJamEngine {
             <div style="font-family:var(--pg-font-display,'Fredoka',sans-serif);font-size:1.25rem;">Level ${this.save.level}</div>
             <div style="font-size:0.8rem;font-weight:800;color:var(--pj-muted);" data-ref="moves">Moves ${this.moves}</div>
           </div>
-          <button class="pj-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <div style="display:flex;gap:6px;">
+            <button class="pj-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="pj-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          </div>
         </div>
         <div class="pj-board-wrap"><canvas class="pj-canvas" data-ref="canvas"></canvas></div>
         <div class="pj-dock">
@@ -333,6 +438,9 @@ export class ParkingJamEngine {
         if (act === 'home') {
           this.view = 'home';
           this.render();
+        } else if (act === 'themes') {
+          this.modal = 'themes';
+          this.renderModal();
         } else if (act === 'settings') {
           this.modal = 'settings';
           this.renderModal();
@@ -371,9 +479,20 @@ export class ParkingJamEngine {
             }
             return false;
           });
-          if (hit) {
+          if (hit && this.exitRaf === null) {
             this.history.push(this.cars.map((x) => ({ ...x })));
-            this.dragCar = { id: hit.id, startX: e.clientX, startY: e.clientY, origR: hit.r, origC: hit.c };
+            const bounds = this.getSlideBounds(hit);
+            this.dragCar = {
+              id: hit.id,
+              startX: e.clientX,
+              startY: e.clientY,
+              origR: hit.r,
+              origC: hit.c,
+              minPos: bounds.min,
+              maxPos: bounds.max,
+              floatPos: hit.dir === 'h' ? hit.c : hit.r,
+              hitBound: false,
+            };
             this.canvas?.setPointerCapture?.(e.pointerId);
           }
         });
@@ -381,29 +500,62 @@ export class ParkingJamEngine {
           if (!this.dragCar) return;
           const car = this.cars.find((x) => x.id === this.dragCar!.id);
           if (!car) return;
-          if (car.dir === 'h') {
-            const delta = Math.round((e.clientX - this.dragCar.startX) / this.cellPx);
-            const targetC = this.dragCar.origC + delta;
-            const step = targetC > car.c ? 1 : -1;
-            while (car.c !== targetC && this.canPlaceCar(car, car.r, car.c + step)) {
-              car.c += step;
-              this.audio.tone(340, 420, 0.04, 'triangle', 0.12);
-            }
-          } else {
-            const delta = Math.round((e.clientY - this.dragCar.startY) / this.cellPx);
-            const targetR = this.dragCar.origR + delta;
-            const step = targetR > car.r ? 1 : -1;
-            while (car.r !== targetR && this.canPlaceCar(car, car.r + step, car.c)) {
-              car.r += step;
-              this.audio.tone(340, 420, 0.04, 'triangle', 0.12);
-            }
+          const rawDelta =
+            car.dir === 'h'
+              ? (e.clientX - this.dragCar.startX) / this.cellPx
+              : (e.clientY - this.dragCar.startY) / this.cellPx;
+          const orig = car.dir === 'h' ? this.dragCar.origC : this.dragCar.origR;
+          const desired = orig + rawDelta;
+          const clamped = Math.max(this.dragCar.minPos, Math.min(this.dragCar.maxPos, desired));
+          const atBound = Math.abs(desired - clamped) > 0.14;
+          if (atBound && !this.dragCar.hitBound) {
+            this.dragCar.hitBound = true;
+            this.audio.tone(220, 180, 0.06, 'sawtooth', 0.11);
+            this.triggerBump(car.id);
+          } else if (!atBound) {
+            this.dragCar.hitBound = false;
+          }
+
+          if (Math.abs(clamped - this.dragCar.floatPos) > 0.12) {
+            const px =
+              car.dir === 'h'
+                ? (clamped + (clamped > this.dragCar.floatPos ? 0 : car.len)) * this.cellPx
+                : (car.c + 0.5) * this.cellPx;
+            const py =
+              car.dir === 'v'
+                ? (clamped + (clamped > this.dragCar.floatPos ? 0 : car.len)) * this.cellPx
+                : (car.r + 0.5) * this.cellPx;
+            this.puffs.push({ x: px, y: py, r: 4 + Math.random() * 3, life: 0.75 });
+            if (this.puffs.length > 14) this.puffs.shift();
+          }
+
+          this.dragCar.floatPos = clamped;
+          const snapped = Math.round(clamped);
+          if (car.dir === 'h' && car.c !== snapped) {
+            car.c = snapped;
+            this.audio.tone(340, 420, 0.04, 'triangle', 0.11);
+          } else if (car.dir === 'v' && car.r !== snapped) {
+            car.r = snapped;
+            this.audio.tone(340, 420, 0.04, 'triangle', 0.11);
+          }
+          for (let i = this.puffs.length - 1; i >= 0; i--) {
+            this.puffs[i].life -= 0.06;
+            if (this.puffs[i].life <= 0) this.puffs.splice(i, 1);
           }
           this.draw();
         });
         this.canvas.addEventListener('pointerup', () => {
           if (!this.dragCar) return;
           const car = this.cars.find((x) => x.id === this.dragCar!.id);
-          if (car && (car.r !== this.dragCar.origR || car.c !== this.dragCar.origC)) {
+          const dc = this.dragCar;
+          this.dragCar = null;
+          this.puffs = [];
+          if (car) {
+            if (car.dir === 'h') car.c = Math.round(dc.floatPos);
+            else car.r = Math.round(dc.floatPos);
+          }
+          this.draw();
+          if (car && (car.r !== dc.origR || car.c !== dc.origC)) {
             this.moves += 1;
             if (this.movesEl) this.movesEl.textContent = `Moves ${this.moves}`;
             this.sdk.vibrate?.('light');
@@ -411,7 +563,6 @@ export class ParkingJamEngine {
           } else {
             this.history.pop();
           }
-          this.dragCar = null;
         });
 
         const wrap = this.canvas.parentElement;
@@ -438,7 +589,7 @@ export class ParkingJamEngine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="pj-modal-head"><h2 class="pj-modal-title">Themes</h2><button class="pj-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="pj-btn-sec" style="border:${this.save.theme === t.id ? '2px solid var(--pj-accent)' : 'none'}" data-tid="${t.id}">${t.name}</button>`).join('')}
+        ${THEMES.map((t) => `<button class="pj-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--pj-accent)' : '1.5px solid var(--pj-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -532,28 +683,46 @@ export class ParkingJamEngine {
     const cs = this.cellPx;
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // Asphalt lot
-    ctx.fillStyle = this.save.theme === 'harbor' ? '#0e7490' : '#334155';
+    // Sidewalk curb outer frame
+    ctx.fillStyle = this.save.theme === 'harbor' ? '#0891b2' : '#94a3b8';
     ctx.beginPath();
-    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 18);
+    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
     ctx.fill();
 
-    // Parking slot lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 1.5;
+    // Recessed asphalt lot
+    ctx.fillStyle = this.save.theme === 'harbor' ? '#0e7490' : '#334155';
+    ctx.beginPath();
+    ctx.roundRect(5, 5, this.boardPx - 10, this.boardPx - 10, 15);
+    ctx.fill();
+
+    // Painted asphalt lane dashes
+    ctx.save();
+    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1.6;
     for (let i = 1; i < 6; i++) {
       ctx.beginPath();
-      ctx.moveTo(i * cs, 4);
-      ctx.lineTo(i * cs, this.boardPx - 4);
-      ctx.moveTo(4, i * cs);
-      ctx.lineTo(this.boardPx - 4, i * cs);
+      ctx.moveTo(i * cs, 8);
+      ctx.lineTo(i * cs, this.boardPx - 8);
+      ctx.moveTo(8, i * cs);
+      ctx.lineTo(this.boardPx - 8, i * cs);
       ctx.stroke();
     }
+    ctx.restore();
 
-    // Clear EXIT gate badge on Row 2 right edge
+    // Striped yellow-black EXIT barrier arch on Row 2 right edge
+    const exitY = 2 * cs + 4;
+    const exitH = cs - 8;
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(this.boardPx - 7, exitY - 6, 7, 6);
+    ctx.fillRect(this.boardPx - 7, exitY + exitH, 7, 6);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(this.boardPx - 7, exitY - 3, 7, 3);
+    ctx.fillRect(this.boardPx - 7, exitY + exitH + 3, 7, 3);
+
     ctx.fillStyle = '#22c55e';
     ctx.beginPath();
-    ctx.roundRect(this.boardPx - 24, 2 * cs + 5, 24, cs - 10, [8, 0, 0, 8]);
+    ctx.roundRect(this.boardPx - 24, exitY, 24, exitH, [8, 0, 0, 8]);
     ctx.fill();
     ctx.save();
     ctx.translate(this.boardPx - 12, 2.5 * cs);
@@ -565,21 +734,63 @@ export class ParkingJamEngine {
     ctx.fillText('EXIT', 0, 0);
     ctx.restore();
 
-    // Draw glossy top-down vehicles with windshields & headlights!
-    for (const car of this.cars) {
-      const x = car.c * cs + 5;
-      const y = car.r * cs + 5;
-      const w = (car.dir === 'h' ? car.len : 1) * cs - 10;
-      const h = (car.dir === 'v' ? car.len : 1) * cs - 10;
+    // Exhaust / tire dust puffs
+    for (const pf of this.puffs) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pf.life * 0.55);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    // Draw cute 3D toy vehicles with smooth pixel drag, wheels, roof shine, windshields & headlights!
+    for (const car of this.cars) {
+      const isDragged = this.dragCar?.id === car.id;
+      const drawC =
+        isDragged && car.dir === 'h'
+          ? this.dragCar!.floatPos
+          : car.hero && this.exitZoom > 0
+            ? car.c + this.exitZoom * 2.5
+            : car.c;
+      const drawR = isDragged && car.dir === 'v' ? this.dragCar!.floatPos : car.r;
+      const bump = this.bumpCarId === car.id ? 3.5 : 0;
+      const x = drawC * cs + 6 + (car.dir === 'h' ? bump : 0);
+      const y = drawR * cs + 6 + (car.dir === 'v' ? bump : 0);
+      const w = (car.dir === 'h' ? car.len : 1) * cs - 12;
+      const h = (car.dir === 'v' ? car.len : 1) * cs - 12;
+
+      // Rubber wheels peeking out
+      ctx.fillStyle = '#0f172a';
+      if (car.dir === 'h') {
+        ctx.fillRect(x + 8, y - 2.5, 11, 4);
+        ctx.fillRect(x + w - 19, y - 2.5, 11, 4);
+        ctx.fillRect(x + 8, y + h - 1.5, 11, 4);
+        ctx.fillRect(x + w - 19, y + h - 1.5, 11, 4);
+      } else {
+        ctx.fillRect(x - 2.5, y + 8, 4, 11);
+        ctx.fillRect(x - 2.5, y + h - 19, 4, 11);
+        ctx.fillRect(x + w - 1.5, y + 8, 4, 11);
+        ctx.fillRect(x + w - 1.5, y + h - 19, 4, 11);
+      }
+
+      // Ground drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.beginPath();
       ctx.roundRect(x, y + 4, w, h, 12);
       ctx.fill();
 
+      // Car body
       ctx.fillStyle = car.color;
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, 12);
+      ctx.fill();
+
+      // Glossy top rim
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 2, w - 6, 5, 4);
       ctx.fill();
 
       // Cabin roof & front windshield tint
@@ -587,18 +798,24 @@ export class ParkingJamEngine {
       ctx.beginPath();
       ctx.roundRect(x + 8, y + 8, w - 16, h - 16, 6);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
       if (car.dir === 'h') {
         ctx.fillRect(x + w - 14, y + 10, 5, h - 20);
-        // Yellow headlights on right front
+        // Yellow headlights on right front + red brake lights on left rear
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(x + w - 4, y + 7, 4, 6);
         ctx.fillRect(x + w - 4, y + h - 13, 4, 6);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x, y + 7, 3, 6);
+        ctx.fillRect(x, y + h - 13, 3, 6);
       } else {
         ctx.fillRect(x + 10, y + h - 14, w - 20, 5);
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(x + 7, y + h - 4, 6, 4);
         ctx.fillRect(x + w - 13, y + h - 4, 6, 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x + 7, y, 6, 3);
+        ctx.fillRect(x + w - 13, y, 6, 3);
       }
 
       if (car.hero) {
@@ -612,6 +829,8 @@ export class ParkingJamEngine {
   }
 
   destroy(): void {
+    if (this.exitRaf !== null) window.cancelAnimationFrame(this.exitRaf);
+    if (this.bumpTimer !== null) window.clearTimeout(this.bumpTimer);
     this.resizeObs?.disconnect();
     this.rootEl.removeEventListener('pointerdown', this.onUnlock);
     this.unsubAd?.();

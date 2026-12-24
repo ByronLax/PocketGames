@@ -24,7 +24,7 @@ function defaultQuests(): DailyQuest[] {
     { id: 'q-ws', slug: 'water-sort', title: 'Play & advance in Water Sort', done: false },
     { id: 'q-cc', slug: 'critter-crush', title: 'Clear a Critter Crush level', done: false },
     { id: 'q-bb', slug: 'block-blast', title: 'Score 500+ in Block Blast', done: false },
-    { id: 'q-any', slug: 'any', title: 'Try Fruit Merge, Tile Match, or Flow Connect', done: false },
+    { id: 'q-any', slug: 'any', title: 'Play any other arcade puzzle', done: false },
   ];
 }
 
@@ -91,7 +91,9 @@ export function recordDailyActivity(slug: string, score: number): void {
       changed = true;
     } else if (
       q.slug === 'any' &&
-      (slug === 'fruit-merge' || slug === 'tile-match' || slug === 'flow-connect') &&
+      slug !== 'water-sort' &&
+      slug !== 'critter-crush' &&
+      slug !== 'block-blast' &&
       score >= 1
     ) {
       q.done = true;

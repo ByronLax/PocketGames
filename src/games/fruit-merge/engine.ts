@@ -42,6 +42,7 @@ interface FruitBody {
   angle: number;
   va: number;
   scale: number;
+  squash: number;
   bornAt: number;
   aboveTime: number;
 }
@@ -359,7 +360,7 @@ export class FruitMergeEngine {
         <button class="fm-play-cta" data-act="play">${SVG_PLAY}<span>PLAY NOW</span></button>
         <div class="fm-home-grid">
           <button class="fm-secondary-btn" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
-          <button class="fm-secondary-btn" data-act="settings">${SVG_SETTINGS}<span>Sound</span></button>
+          <button class="fm-secondary-btn" data-act="evo">${SVG_POP}<span>Fruits</span></button>
           <button class="fm-secondary-btn" data-act="how">${SVG_HELP}<span>How to Play</span></button>
         </div>
       </div>
@@ -379,6 +380,9 @@ export class FruitMergeEngine {
         this.renderModalOnly();
       } else if (act === 'settings') {
         this.modal = 'settings';
+        this.renderModalOnly();
+      } else if (act === 'evo') {
+        this.modal = 'evo';
         this.renderModalOnly();
       } else if (act === 'how') {
         this.modal = 'how';
@@ -762,6 +766,7 @@ export class FruitMergeEngine {
       angle: 0,
       va: (Math.random() - 0.5) * 0.8,
       scale: 1,
+      squash: -0.14,
       bornAt: performance.now(),
       aboveTime: 0,
     });
@@ -968,6 +973,7 @@ export class FruitMergeEngine {
         if (b.scale > 1) {
           b.scale = Math.max(1, b.scale - sdt * 2.2);
         }
+        b.squash *= Math.pow(0.06, sdt);
 
         // Jar walls & floor
         if (b.x - b.r < this.jarLeft) {
@@ -978,7 +984,10 @@ export class FruitMergeEngine {
           b.vx = -Math.abs(b.vx) * 0.25;
         }
         if (b.y + b.r > this.jarBottom) {
-          if (b.vy > 210 && step === 0) this.audio.bounce(b.vy / 650);
+          if (b.vy > 180 && step === 0) {
+            this.audio.bounce(b.vy / 650);
+            b.squash = Math.min(0.24, b.vy / 1500);
+          }
           b.y = this.jarBottom - b.r;
           b.vy = -Math.abs(b.vy) * 0.16;
           b.vx *= 0.88;
@@ -1033,6 +1042,11 @@ export class FruitMergeEngine {
             const rvy = b.vy - a.vy;
             const velAlongNormal = rvx * nx + rvy * ny;
             if (velAlongNormal < 0) {
+              if (-velAlongNormal > 150 && step === 0) {
+                const jello = Math.min(0.2, -velAlongNormal / 1600);
+                a.squash = Math.max(a.squash, jello);
+                b.squash = Math.max(b.squash, jello);
+              }
               const restitution = 0.14;
               const jImp = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
               a.vx -= (jImp * nx) / massA;
@@ -1070,7 +1084,8 @@ export class FruitMergeEngine {
           r: spec.radius,
           angle: 0,
           va: 0,
-          scale: 1.24,
+          scale: 1.26,
+          squash: 0.24,
           bornAt: now,
           aboveTime: 0,
         });
@@ -1199,9 +1214,11 @@ export class FruitMergeEngine {
       this.drawFruit(ctx, clampedAim, this.jarTop - 22, spec.radius, spec, 0, 1);
     }
 
-    // Active fruits
+    // Active fruits with jelly squash-and-stretch + danger expressions
     for (const b of this.bodies) {
-      this.drawFruit(ctx, b.x, b.y, b.r, FRUITS[b.tier], b.angle, b.scale);
+      const isNervous = now - b.bornAt > 950 && b.y - b.r < this.dangerY + 24;
+      const isBlinking = !isNervous && ((Math.floor(now / 140) + b.id * 7) % 29 === 0);
+      this.drawFruit(ctx, b.x, b.y, b.r, FRUITS[b.tier], b.angle, b.scale, b.squash, isNervous, isBlinking);
       if (b.aboveTime > 0.35) {
         const ratio = Math.min(1, b.aboveTime / 2.2);
         ctx.save();
@@ -1252,11 +1269,14 @@ export class FruitMergeEngine {
     spec: FruitSpec,
     angle: number,
     scale: number,
+    squash = 0,
+    nervous = false,
+    blinking = false,
   ): void {
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(scale * (1 + squash), scale * (1 - squash * 0.78));
     ctx.rotate(angle);
-    ctx.scale(scale, scale);
 
     // Body radial gradient
     const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.12, 0, 0, r);
@@ -1295,22 +1315,72 @@ export class FruitMergeEngine {
     ctx.ellipse(r * 0.14, -r * 0.92, r * 0.24, r * 0.12, -0.35, 0, Math.PI * 2);
     ctx.fill();
 
-    // Kawaii smiling face
+    // Kawaii expressive face (calm, blinking, or nervous near danger line!)
     const eyeX = r * 0.28;
     const eyeY = -r * 0.04;
     const eyeR = Math.max(1.8, r * 0.085);
-    ctx.fillStyle = '#24192b';
-    ctx.beginPath();
-    ctx.arc(-eyeX, eyeY, eyeR, 0, Math.PI * 2);
-    ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
-    ctx.fill();
 
-    // Eye catchlights
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(-eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.34, 0, Math.PI * 2);
-    ctx.arc(eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.34, 0, Math.PI * 2);
-    ctx.fill();
+    if (nervous) {
+      // Cute > < squinting worried eyes + wavy mouth + sweat drop
+      ctx.strokeStyle = '#24192b';
+      ctx.lineWidth = Math.max(1.5, r * 0.065);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-eyeX - eyeR, eyeY - eyeR * 0.7);
+      ctx.lineTo(-eyeX + eyeR * 0.5, eyeY);
+      ctx.lineTo(-eyeX - eyeR, eyeY + eyeR * 0.7);
+      ctx.moveTo(eyeX + eyeR, eyeY - eyeR * 0.7);
+      ctx.lineTo(eyeX - eyeR * 0.5, eyeY);
+      ctx.lineTo(eyeX + eyeR, eyeY + eyeR * 0.7);
+      ctx.stroke();
+
+      // Little surprised 'o' mouth
+      ctx.beginPath();
+      ctx.arc(0, eyeY + r * 0.2, Math.max(1.8, r * 0.085), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Blue sweat droplet
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(r * 0.54, -r * 0.24, Math.max(2, r * 0.09), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (blinking) {
+      ctx.strokeStyle = '#24192b';
+      ctx.lineWidth = Math.max(1.5, r * 0.06);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-eyeX, eyeY + eyeR * 0.3, eyeR, Math.PI + 0.25, -0.25);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY + eyeR * 0.3, eyeR, Math.PI + 0.25, -0.25);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, eyeY + r * 0.1, r * 0.15, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#24192b';
+      ctx.beginPath();
+      ctx.arc(-eyeX, eyeY, eyeR, 0, Math.PI * 2);
+      ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye catchlights
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.34, 0, Math.PI * 2);
+      ctx.arc(eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Little smile
+      ctx.strokeStyle = '#24192b';
+      ctx.lineWidth = Math.max(1.4, r * 0.06);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, eyeY + r * 0.1, r * 0.15, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
 
     // Rosy cheeks
     ctx.fillStyle = 'rgba(255, 110, 140, 0.38)';
@@ -1318,14 +1388,6 @@ export class FruitMergeEngine {
     ctx.ellipse(-eyeX * 1.45, eyeY + r * 0.16, r * 0.13, r * 0.075, 0, 0, Math.PI * 2);
     ctx.ellipse(eyeX * 1.45, eyeY + r * 0.16, r * 0.13, r * 0.075, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Little smile
-    ctx.strokeStyle = '#24192b';
-    ctx.lineWidth = Math.max(1.4, r * 0.06);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, eyeY + r * 0.1, r * 0.15, 0.2, Math.PI - 0.2);
-    ctx.stroke();
 
     ctx.restore();
   }

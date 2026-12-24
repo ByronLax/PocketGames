@@ -86,10 +86,23 @@ interface TrayTile {
   id: number;
   typeId: number;
   fromBoardId: number;
+  startX: number;
+  startY: number;
   x: number;
   y: number;
   targetX: number;
   targetY: number;
+  flightT: number; // 0..1 arced flight progress
+  bounceScale: number;
+}
+
+interface ClearingTile {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  typeId: number;
+  progress: number; // 0..1 match-3 elastic pop
 }
 
 interface PopParticle {
@@ -134,6 +147,7 @@ export class TileMatchEngine {
 
   private tiles: BoardTile[] = [];
   private tray: TrayTile[] = [];
+  private clearingTiles: ClearingTile[] = [];
   private undoStack: Array<{ boardId: number; trayId: number }> = [];
   private particles: PopParticle[] = [];
   private combo = 0;
@@ -513,6 +527,8 @@ export class TileMatchEngine {
     this.stageEl.className = 'tm-stage';
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'tm-canvas';
+    this.canvas.setAttribute('role', 'application');
+    this.canvas.setAttribute('aria-label', 'Tile Match layered puzzle board');
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('Could not init 2D context for Tile Match');
     this.ctx = ctx;
@@ -615,6 +631,7 @@ export class TileMatchEngine {
     this.currentLevel = Math.max(1, level);
     this.playState = 'playing';
     this.tray = [];
+    this.clearingTiles = [];
     this.undoStack = [];
     this.particles = [];
     this.combo = 0;
@@ -714,26 +731,28 @@ export class TileMatchEngine {
   }
 
   private computeLayout(): void {
-    const padX = 14;
-    const trayH = 68;
-    const trayW = Math.min(this.width - padX * 2, 410);
+    const padX = 12;
+    const trayH = 72;
+    const trayW = Math.min(this.width - padX * 2, 416);
+    const totalContentMaxH = 520;
+    const extraVert = Math.max(0, this.height - totalContentMaxH);
     this.trayRect = {
       x: (this.width - trayW) / 2,
-      y: this.height - trayH - 10,
+      y: this.height - trayH - Math.max(12, extraVert * 0.28),
       w: trayW,
       h: trayH,
     };
 
-    const availW = Math.min(this.width - padX * 2, 380);
-    const availH = Math.max(180, this.trayRect.y - 24);
-    this.tileW = Math.max(42, Math.min(62, availW / 5.4, availH / 4.8));
+    const availW = Math.min(this.width - padX * 2, 396);
+    const availH = Math.max(180, this.trayRect.y - 20);
+    this.tileW = Math.max(44, Math.min(68, availW / 5.2, availH / 4.5));
     this.tileH = Math.round(this.tileW * 1.14);
 
     // Board spans gx 0..8 (5 tiles wide) and gy 0..6 (4 tiles tall)
     const boardW = 5 * this.tileW;
     const boardH = 4 * this.tileH;
     this.boardOriginX = (this.width - boardW) / 2;
-    this.boardOriginY = Math.max(12, (this.trayRect.y - boardH) / 2 - 4);
+    this.boardOriginY = Math.max(14, (this.trayRect.y - boardH) / 2 + 4);
     this.recomputeTrayTargets();
   }
 
@@ -799,10 +818,14 @@ export class TileMatchEngine {
       id: Date.now() + Math.random(),
       typeId: tile.typeId,
       fromBoardId: tile.id,
+      startX,
+      startY,
       x: startX,
       y: startY,
       targetX: startX,
       targetY: startY,
+      flightT: 0,
+      bounceScale: 1,
     };
 
     // Group next to matching tile in tray (classic Tile Master UX!)
@@ -842,8 +865,20 @@ export class TileMatchEngine {
         this.combo++;
         this.audio.playMatch(this.combo);
         this.sdk.vibrate?.('medium');
+        const slotW = (this.trayRect.w - 16) / TRAY_CAPACITY;
+        const drawW = Math.min(slotW - 4, this.tileW * 0.84);
+        const drawH = drawW * 1.12;
         for (const item of removedItems) {
-          this.spawnBurst(item.targetX + 20, item.targetY + 22, '#34d399', 8);
+          this.clearingTiles.push({
+            x: item.targetX,
+            y: item.targetY,
+            w: drawW,
+            h: drawH,
+            typeId: item.typeId,
+            progress: 0,
+          });
+          this.spawnBurst(item.targetX + drawW / 2, item.targetY + drawH / 2, '#34d399', 10);
+          this.spawnBurst(item.targetX + drawW / 2, item.targetY + drawH / 2, '#fde047', 6);
         }
         this.recomputeTrayTargets();
         this.syncControls();
@@ -1259,8 +1294,25 @@ export class TileMatchEngine {
 
     if (this.viewMode === 'play') {
       for (const item of this.tray) {
-        item.x += (item.targetX - item.x) * Math.min(1, dt / 65);
-        item.y += (item.targetY - item.y) * Math.min(1, dt / 65);
+        if (item.flightT < 1) {
+          item.flightT = Math.min(1, item.flightT + dt / 210);
+          const t = item.flightT;
+          const ease = 1 - Math.pow(1 - t, 3);
+          const arcLift = Math.sin(t * Math.PI) * 32;
+          item.x = item.startX + (item.targetX - item.startX) * ease;
+          item.y = item.startY + (item.targetY - item.startY) * ease - arcLift;
+          item.bounceScale = t > 0.78 ? 1 + Math.sin(((t - 0.78) / 0.22) * Math.PI) * 0.16 : 1 + Math.sin(t * Math.PI) * 0.08;
+        } else {
+          item.x += (item.targetX - item.x) * Math.min(1, dt / 65);
+          item.y += (item.targetY - item.y) * Math.min(1, dt / 65);
+          item.bounceScale += (1 - item.bounceScale) * Math.min(1, dt / 80);
+        }
+      }
+      for (let i = this.clearingTiles.length - 1; i >= 0; i--) {
+        this.clearingTiles[i].progress += dt / 240;
+        if (this.clearingTiles[i].progress >= 1) {
+          this.clearingTiles.splice(i, 1);
+        }
       }
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
@@ -1342,11 +1394,31 @@ export class TileMatchEngine {
     }
     ctx.restore();
 
-    // Draw tray tiles
+    // Draw tray tiles with elastic flight/landing bounce
     const drawW = Math.min(slotW - 4, this.tileW * 0.84);
     const drawH = drawW * 1.12;
     for (const item of this.tray) {
-      this.drawTile(ctx, item.x, item.y, drawW, drawH, item.typeId, false);
+      ctx.save();
+      const cx = item.x + drawW / 2;
+      const cy = item.y + drawH / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(item.bounceScale, item.bounceScale);
+      this.drawTile(ctx, -drawW / 2, -drawH / 2, drawW, drawH, item.typeId, false);
+      ctx.restore();
+    }
+
+    // Draw celebratory match-3 scale-pop clearing tiles
+    for (const ct of this.clearingTiles) {
+      const p = ct.progress;
+      const scale = p < 0.45 ? 1 + (p / 0.45) * 0.28 : Math.max(0, 1.28 * (1 - (p - 0.45) / 0.55));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
+      ctx.translate(ct.x + ct.w / 2, ct.y + ct.h / 2);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 16;
+      this.drawTile(ctx, -ct.w / 2, -ct.h / 2, ct.w, ct.h, ct.typeId, false);
+      ctx.restore();
     }
 
     // Particles

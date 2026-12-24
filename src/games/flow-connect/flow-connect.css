@@ -296,7 +296,36 @@
   z-index: 30;
 }
 
+.fc-modal-backdrop.is-win {
+  background: rgba(10, 12, 24, 0.28);
+  backdrop-filter: blur(2px);
+}
+
+.fc-confetti-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  pointer-events: none;
+}
+
+.fc-confetti {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: fc-confetti-fall 1.6s ease-out infinite;
+}
+
+@keyframes fc-confetti-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(240px) rotate(320deg); opacity: 0; }
+}
+
 .fc-modal {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   max-width: 350px;
   background: var(--fc-card);

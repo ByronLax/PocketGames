@@ -1,11 +1,32 @@
 import { useMemo, useState } from 'react';
 import { GAMES } from '../games/registry';
+import { getDailyState } from '../sdk/dailyQuests';
 import {
   getBestScoreForGame,
   getGlobalMuted,
   setGlobalMuted,
   type GameRegistryEntry,
 } from '../sdk/gameSdk';
+
+const LAST_PLAYED_KEY = 'pocketgames.shell.lastPlayed';
+
+function readLastPlayedSlug(): string | null {
+  try {
+    const s = window.localStorage.getItem(LAST_PLAYED_KEY);
+    if (s && GAMES.some((g) => g.slug === s)) return s;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function writeLastPlayedSlug(slug: string): void {
+  try {
+    window.localStorage.setItem(LAST_PLAYED_KEY, slug);
+  } catch {
+    // ignore
+  }
+}
 
 interface WebsiteHomeViewProps {
   onSelectGame: (slug: string) => void;
@@ -22,7 +43,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
             <stop offset="100%" stopColor="#fef9c3" />
           </linearGradient>
         </defs>
-        <rect width="240" height="128" rx="16" fill="url(#ws-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#ws-bg)" />
         {/* Rainbow arc */}
         <path
           d="M 28 106 A 92 78 0 0 1 212 106"
@@ -67,7 +88,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
             <stop offset="100%" stopColor="#fce7f3" />
           </linearGradient>
         </defs>
-        <rect width="240" height="128" rx="16" fill="url(#tm-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#tm-bg)" />
         <rect x="44" y="28" width="44" height="50" rx="11" fill="#cbd5e1" />
         <rect x="44" y="22" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
         <circle cx="66" cy="47" r="11" fill="#fb7185" />
@@ -96,7 +117,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
             <stop offset="100%" stopColor="#ffc2b4" />
           </linearGradient>
         </defs>
-        <rect width="240" height="128" rx="16" fill="url(#fm-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#fm-bg)" />
         <rect x="52" y="16" width="136" height="98" rx="16" fill="rgba(255,255,255,0.52)" stroke="#ffffff" strokeWidth="3" />
         <circle cx="116" cy="78" r="30" fill="#22c55e" stroke="#15803d" strokeWidth="2.5" />
         <circle cx="108" cy="75" r="2.5" fill="#1e293b" />
@@ -123,7 +144,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
             <stop offset="100%" stopColor="#090d1a" />
           </linearGradient>
         </defs>
-        <rect width="240" height="128" rx="16" fill="url(#fc-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#fc-bg)" />
         <g stroke="rgba(148,163,184,0.18)" strokeWidth="1.5">
           <line x1="60" y1="16" x2="60" y2="112" />
           <line x1="100" y1="16" x2="100" y2="112" />
@@ -155,7 +176,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
             <stop offset="100%" stopColor="#fce7f3" />
           </linearGradient>
         </defs>
-        <rect width="240" height="128" rx="16" fill="url(#cc-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#cc-bg)" />
         {/* Cute Cat */}
         <polygon points="44,44 48,22 62,36" fill="#fb923c" />
         <polygon points="88,44 84,22 70,36" fill="#fb923c" />
@@ -188,7 +209,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
         <defs><linearGradient id="bp-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#9be2ff" /><stop offset="100%" stopColor="#e9d8ff" /></linearGradient></defs>
-        <rect width="240" height="128" rx="16" fill="url(#bp-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#bp-bg)" />
         <circle cx="74" cy="36" r="18" fill="#ff4d6d" /><circle cx="112" cy="36" r="18" fill="#38bdf8" /><circle cx="150" cy="36" r="18" fill="#facc15" /><circle cx="131" cy="68" r="18" fill="#4ade80" /><circle cx="93" cy="68" r="18" fill="#c084fc" />
         <line x1="120" y1="114" x2="152" y2="82" stroke="#ffffff" strokeWidth="3" strokeDasharray="5 5" />
         <circle cx="120" cy="110" r="14" fill="#ff4d6d" stroke="#fff" strokeWidth="2.5" />
@@ -198,7 +219,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'merge-2048') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <rect width="240" height="128" rx="16" fill="#fde6c4" />
+        <rect width="240" height="128" rx="0" fill="#fde6c4" />
         <rect x="64" y="14" width="112" height="100" rx="14" fill="#bbada0" />
         <rect x="72" y="22" width="44" height="38" rx="8" fill="#fb923c" />
         <rect x="124" y="22" width="44" height="38" rx="8" fill="#f43f5e" />
@@ -211,7 +232,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'brick-breaker') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <rect width="240" height="128" rx="16" fill="#101428" />
+        <rect width="240" height="128" rx="0" fill="#101428" />
         <rect x="34" y="18" width="48" height="22" rx="6" fill="#f43f5e" />
         <rect x="96" y="18" width="48" height="22" rx="6" fill="#facc15" />
         <rect x="158" y="18" width="48" height="22" rx="6" fill="#38bdf8" />
@@ -225,7 +246,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
         <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bae6fd" /><stop offset="100%" stopColor="#fce7f3" /></linearGradient></defs>
-        <rect width="240" height="128" rx="16" fill="url(#st-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#st-bg)" />
         <rect x="56" y="88" width="128" height="20" rx="6" fill="#38bdf8" />
         <rect x="68" y="66" width="104" height="20" rx="6" fill="#a855f7" />
         <rect x="80" y="44" width="80" height="20" rx="6" fill="#ec4899" />
@@ -236,7 +257,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'parking-jam') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <rect width="240" height="128" rx="16" fill="#334155" />
+        <rect width="240" height="128" rx="0" fill="#334155" />
         <rect x="44" y="50" width="76" height="32" rx="10" fill="#f43f5e" />
         <rect x="134" y="18" width="32" height="72" rx="10" fill="#38bdf8" />
         <rect x="176" y="44" width="32" height="66" rx="10" fill="#facc15" />
@@ -248,7 +269,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
         <defs><linearGradient id="ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="100%" stopColor="#fef9c3" /></linearGradient></defs>
-        <rect width="240" height="128" rx="16" fill="url(#ws2-bg)" />
+        <rect width="240" height="128" rx="0" fill="url(#ws2-bg)" />
         <circle cx="120" cy="68" r="46" fill="rgba(255,255,255,0.85)" />
         <circle cx="120" cy="36" r="15" fill="#10b981" /><circle cx="152" cy="72" r="15" fill="#0ea5e9" /><circle cx="88" cy="72" r="15" fill="#f59e0b" />
         <text x="120" y="41" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">A</text>
@@ -267,7 +288,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
           <stop offset="100%" stopColor="#0f172a" />
         </linearGradient>
       </defs>
-      <rect width="240" height="128" rx="16" fill="url(#bb-bg)" />
+      <rect width="240" height="128" rx="0" fill="url(#bb-bg)" />
       {/* Mini 4x3 glossy block cluster */}
       <g transform="translate(56, 18)">
         <rect x="0" y="0" width="28" height="28" rx="7" fill="#f59e0b" />
@@ -315,8 +336,25 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
     'none' | 'privacy' | 'terms' | 'contact' | 'about'
   >('none');
 
-  const waterSortBest = getBestScoreForGame('water-sort');
-  const blockBlastBest = getBestScoreForGame('block-blast');
+  const daily = useMemo(() => getDailyState(), []);
+  const lastSlug = useMemo(() => readLastPlayedSlug(), []);
+  const primaryGame =
+    GAMES.find((g) => g.slug === lastSlug) ??
+    GAMES.find((g) => g.slug === 'water-sort') ??
+    GAMES[0];
+  const dayPickIdx = new Date().getDate() % GAMES.length;
+  const secondaryGame =
+    GAMES[dayPickIdx]?.slug !== primaryGame.slug
+      ? GAMES[dayPickIdx]
+      : GAMES.find((g) => g.slug !== primaryGame.slug) ?? GAMES[1];
+
+  const primaryBest = getBestScoreForGame(primaryGame.slug);
+  const completedQuests = daily.quests.filter((q) => q.done).length;
+
+  const launchGame = (slug: string) => {
+    writeLastPlayedSlug(slug);
+    onSelectGame(slug);
+  };
 
   const genres = useMemo(() => {
     const unique = Array.from(new Set(GAMES.map((g) => g.genre)));
@@ -406,9 +444,9 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
             <button
               type="button"
               className="pg-nav-play-btn"
-              onClick={() => onSelectGame('water-sort')}
+              onClick={() => launchGame(primaryGame.slug)}
             >
-              Play Now
+              {lastSlug ? 'Resume' : 'Play Now'}
             </button>
           </div>
         </div>
@@ -435,16 +473,16 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
               <button
                 type="button"
                 className="pg-cta-primary"
-                onClick={() => onSelectGame('water-sort')}
+                onClick={() => launchGame(primaryGame.slug)}
               >
-                ▶ Play Water Sort
+                ▶ {lastSlug ? `Continue ${primaryGame.title}` : `Play ${primaryGame.title}`}
               </button>
               <button
                 type="button"
                 className="pg-cta-secondary"
-                onClick={() => onSelectGame('block-blast')}
+                onClick={() => launchGame(secondaryGame.slug)}
               >
-                Play Block Blast
+                ✨ Daily Pick: {secondaryGame.title}
               </button>
             </div>
 
@@ -454,14 +492,18 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
                 <span>Instant Games</span>
               </div>
               <div className="pg-hero-stat">
-                <strong>{waterSortBest > 0 ? `Lvl ${waterSortBest}` : 'New'}</strong>
-                <span>Water Sort Best</span>
+                <strong>🔥 {daily.streak}</strong>
+                <span>Day Streak</span>
               </div>
               <div className="pg-hero-stat">
                 <strong>
-                  {blockBlastBest > 0 ? blockBlastBest.toLocaleString() : 'New'}
+                  {primaryBest > 0
+                    ? primaryGame.scoreUnit
+                      ? `${primaryGame.scoreUnit} ${primaryBest}`
+                      : primaryBest.toLocaleString()
+                    : 'Ready'}
                 </strong>
-                <span>Block Blast Best</span>
+                <span>{primaryGame.title} Best</span>
               </div>
             </div>
           </div>
@@ -478,6 +520,32 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
                 <span>Progress saves automatically</span>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Daily Quests & Streak Strip */}
+        <section className="pg-daily-strip" aria-label="Daily quests">
+          <div className="pg-daily-head">
+            <strong className="pg-daily-title">
+              🎯 Daily Quests ({completedQuests}/{daily.quests.length})
+            </strong>
+            <span className="pg-streak-pill">🔥 {daily.streak} Day Streak</span>
+          </div>
+          <div className="pg-daily-quests">
+            {daily.quests.map((q) => {
+              const targetSlug = q.slug === 'any' ? secondaryGame.slug : q.slug;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  className={`pg-quest-chip ${q.done ? 'is-done' : ''}`}
+                  onClick={() => launchGame(targetSlug)}
+                >
+                  <span>{q.done ? '✅' : '⭕'}</span>
+                  <span>{q.title}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -564,21 +632,18 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
                   >
                     <div
                       className="pg-card-clickable"
-                      onClick={() => onSelectGame(game.slug)}
+                      onClick={() => launchGame(game.slug)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          onSelectGame(game.slug);
+                          launchGame(game.slug);
                         }
                       }}
                     >
                       <div className="pg-card-media">
                         <GameCardArtwork game={game} />
-                        <span className="pg-best-badge">
-                          {game.badgeLabel ?? 'Best'}: <strong>{bestText}</strong>
-                        </span>
                       </div>
 
                       <div className="pg-card-body">
@@ -599,43 +664,32 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
                       </div>
 
                       <div className="pg-card-footer">
-                        {game.playStoreUrl ? (
-                          <a
-                            href={game.playStoreUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="pg-store-btn"
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label={`Get ${game.title} on Google Play`}
-                          >
-                            <svg
-                              className="pg-store-icon"
-                              viewBox="0 0 24 24"
-                              fill="currentColor"
-                              aria-hidden="true"
+                        <span className="pg-best-badge">
+                          {game.badgeLabel ?? 'Best'}: <strong>{bestText}</strong>
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {game.playStoreUrl && (
+                            <a
+                              href={game.playStoreUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="pg-store-btn"
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Get ${game.title} on Google Play`}
                             >
-                              <path d="M3.6 2.4c-.4.4-.6 1-.6 1.7v15.8c0 .7.2 1.3.6 1.7l.1.1 8.9-8.9v-.2L3.7 2.3l-.1.1zm11.9 11.9l-2.9-2.9v-.2l2.9-2.9.1.1 3.5 2c1 .6 1 1.5 0 2.1l-3.5 2-.1-.2zm-3 3l-8.9 5c.6.4 1.5.4 2.4-.1l9.5-5.4-3-2.9v3.4zm0-10.6V3.3l3-2.9-9.5 5.4c-.9-.5-1.8-.5-2.4-.1l8.9 5z" />
-                            </svg>
-                            <span>Google Play</span>
-                          </a>
-                        ) : (
-                          <span
-                            className="pg-store-btn is-soon"
-                            title="Android Play Store release coming soon"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <svg
-                              className="pg-store-icon"
-                              viewBox="0 0 24 24"
-                              fill="currentColor"
-                              aria-hidden="true"
-                            >
-                              <path d="M3.6 2.4c-.4.4-.6 1-.6 1.7v15.8c0 .7.2 1.3.6 1.7l.1.1 8.9-8.9v-.2L3.7 2.3l-.1.1zm11.9 11.9l-2.9-2.9v-.2l2.9-2.9.1.1 3.5 2c1 .6 1 1.5 0 2.1l-3.5 2-.1-.2zm-3 3l-8.9 5c.6.4 1.5.4 2.4-.1l9.5-5.4-3-2.9v3.4zm0-10.6V3.3l3-2.9-9.5 5.4c-.9-.5-1.8-.5-2.4-.1l8.9 5z" />
-                            </svg>
-                            <span>Play Store · Soon</span>
-                          </span>
-                        )}
-                        <span className="pg-play-cta">Play Now →</span>
+                              <svg
+                                className="pg-store-icon"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M3.6 2.4c-.4.4-.6 1-.6 1.7v15.8c0 .7.2 1.3.6 1.7l.1.1 8.9-8.9v-.2L3.7 2.3l-.1.1zm11.9 11.9l-2.9-2.9v-.2l2.9-2.9.1.1 3.5 2c1 .6 1 1.5 0 2.1l-3.5 2-.1-.2zm-3 3l-8.9 5c.6.4 1.5.4 2.4-.1l9.5-5.4-3-2.9v3.4zm0-10.6V3.3l3-2.9-9.5 5.4c-.9-.5-1.8-.5-2.4-.1l8.9 5z" />
+                              </svg>
+                              <span>Google Play</span>
+                            </a>
+                          )}
+                          <span className="pg-play-cta">Play Now →</span>
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -726,49 +780,19 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
 
           <div className="pg-footer-cols">
             <div className="pg-footer-col">
-              <h4>Games</h4>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => onSelectGame('water-sort')}
-              >
-                Water Sort
-              </button>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => onSelectGame('block-blast')}
-              >
-                Block Blast
-              </button>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => onSelectGame('tile-match')}
-              >
-                Tile Match
-              </button>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => onSelectGame('fruit-merge')}
-              >
-                Fruit Merge
-              </button>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => onSelectGame('flow-connect')}
-              >
-                Flow Connect
-              </button>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => onSelectGame('critter-crush')}
-              >
-                Critter Crush
-              </button>
+              <h4>All {GAMES.length} Games</h4>
+              <div className="pg-footer-games-grid">
+                {GAMES.map((g) => (
+                  <button
+                    key={g.slug}
+                    type="button"
+                    className="pg-footer-link"
+                    onClick={() => launchGame(g.slug)}
+                  >
+                    {g.title}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="pg-footer-col">
@@ -929,10 +953,12 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
             {infoModal === 'about' && (
               <div className="pg-info-text">
                 <p>
-                  PocketGames is an instant-play mobile puzzle arcade featuring
-                  Water Sort, Block Blast, Tile Match, Fruit Merge, and Flow
-                  Connect—built for smooth, distraction-free play on phones and
-                  desktops.
+                  PocketGames is an instant-play puzzle &amp; arcade collection
+                  featuring 12 handcrafted games—including Water Sort, Block
+                  Blast, Critter Crush, Bubble Pop, 2048 Merge, Brick Breaker,
+                  Stack Tower, Parking Jam, Word Swipe, Tile Match, Fruit Merge,
+                  and Flow Connect—built for smooth, distraction-free play on
+                  phones, desktops, and gamepads.
                 </p>
               </div>
             )}

@@ -8,26 +8,27 @@ type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'win';
 
 const STORAGE_KEY = 'pocketgames.word-swipe.v1';
 
-const THEMES: { id: ThemeId; name: string; palette: string }[] = [
-  { id: 'meadow', name: 'Meadow Breeze', palette: 'sunny' },
-  { id: 'sunset', name: 'Pastel Sunset', palette: 'pastel' },
-  { id: 'starlight', name: 'Starlight Calm', palette: 'neon' },
+const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
+  { id: 'meadow', name: 'Meadow Breeze', palette: 'sunny', swatches: ['#a7f3d0', '#10b981', '#0ea5e9'] },
+  { id: 'sunset', name: 'Pastel Sunset', palette: 'pastel', swatches: ['#fbcfe8', '#ec4899', '#f97316'] },
+  { id: 'starlight', name: 'Starlight Calm', palette: 'neon', swatches: ['#312e81', '#38bdf8', '#a855f7'] },
 ];
 
 interface WordPuzzle {
   letters: string[];
   words: string[];
+  bonus?: string[];
 }
 
 const PUZZLES: WordPuzzle[] = [
-  { letters: ['C', 'A', 'T', 'S'], words: ['CAT', 'ACT', 'SAT', 'CATS'] },
-  { letters: ['S', 'T', 'A', 'R'], words: ['ART', 'RAT', 'TAR', 'STAR'] },
-  { letters: ['P', 'L', 'A', 'Y'], words: ['PAL', 'LAP', 'LAY', 'PLAY'] },
-  { letters: ['S', 'M', 'I', 'L', 'E'], words: ['LIE', 'MILE', 'LIME', 'SLIM', 'SMILE'] },
-  { letters: ['D', 'R', 'E', 'A', 'M'], words: ['RED', 'EAR', 'READ', 'DEAR', 'DREAM'] },
-  { letters: ['H', 'E', 'A', 'R', 'T'], words: ['EAR', 'ART', 'HEAT', 'RATE', 'HEART'] },
-  { letters: ['C', 'L', 'O', 'U', 'D'], words: ['OLD', 'COLD', 'LOUD', 'CLOUD'] },
-  { letters: ['S', 'P', 'A', 'R', 'K'], words: ['ARK', 'PAR', 'PARK', 'SPARK'] },
+  { letters: ['C', 'A', 'T', 'S'], words: ['CAT', 'ACT', 'SAT', 'CATS'], bonus: ['CAST', 'SCAT', 'ACTS'] },
+  { letters: ['S', 'T', 'A', 'R'], words: ['ART', 'RAT', 'TAR', 'STAR'], bonus: ['ARTS', 'RATS', 'TARS'] },
+  { letters: ['P', 'L', 'A', 'Y'], words: ['PAL', 'LAP', 'LAY', 'PLAY'], bonus: ['PAY', 'YAP'] },
+  { letters: ['S', 'M', 'I', 'L', 'E'], words: ['LIE', 'MILE', 'LIME', 'SLIM', 'SMILE'], bonus: ['SLIME', 'MILES', 'LIMES', 'ELM', 'LIES'] },
+  { letters: ['D', 'R', 'E', 'A', 'M'], words: ['RED', 'EAR', 'READ', 'DEAR', 'DREAM'], bonus: ['DARE', 'MARE', 'MADE', 'DAME', 'ARM', 'ARE'] },
+  { letters: ['H', 'E', 'A', 'R', 'T'], words: ['EAR', 'ART', 'HEAT', 'RATE', 'HEART'], bonus: ['EARTH', 'HATE', 'HEAR', 'TEAR', 'HARE', 'EAT', 'HAT', 'TEA'] },
+  { letters: ['C', 'L', 'O', 'U', 'D'], words: ['OLD', 'COLD', 'LOUD', 'CLOUD'], bonus: ['COULD', 'CLOD', 'COD', 'DUO'] },
+  { letters: ['S', 'P', 'A', 'R', 'K'], words: ['ARK', 'PAR', 'PARK', 'SPARK'], bonus: ['PARKS', 'ARKS', 'ASK', 'RAP', 'SAP'] },
 ];
 
 interface SaveData {
@@ -54,9 +55,16 @@ export class WordSwipeEngine {
   private puzzle: WordPuzzle = PUZZLES[0];
   private letters: string[] = [];
   private foundWords = new Set<string>();
+  private bonusWords = new Set<string>();
   private selectedIndices: number[] = [];
   private swiping = false;
   private freeHints = 1;
+  private lastFoundWord = '';
+  private rejectedWord = '';
+  private rejectTimer: number | null = null;
+  private shakePreview = false;
+  private calloutText = '';
+  private calloutTimer: number | null = null;
 
   private unsubAd: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
@@ -66,7 +74,7 @@ export class WordSwipeEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'sunny';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal);
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'zen');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'ws2-root';
@@ -136,20 +144,84 @@ export class WordSwipeEngine {
     this.puzzle = PUZZLES[(this.save.level - 1) % PUZZLES.length];
     this.letters = [...this.puzzle.letters];
     this.foundWords = new Set();
+    this.bonusWords = new Set();
     this.selectedIndices = [];
     this.freeHints = 1;
+    this.lastFoundWord = '';
+    this.rejectedWord = '';
+    this.shakePreview = false;
+    this.calloutText = '';
     this.view = 'play';
     this.modal = 'none';
     this.render();
   }
 
+  private showCallout(msg: string): void {
+    this.calloutText = msg;
+    if (this.calloutTimer !== null) window.clearTimeout(this.calloutTimer);
+    this.calloutTimer = window.setTimeout(() => {
+      this.calloutText = '';
+      this.calloutTimer = null;
+      this.rootEl.querySelector('.ws2-callout')?.remove();
+    }, 1000);
+  }
+
+  private animateFlyingLetters(word: string, indices: number[]): void {
+    // Wait one microtask so target .ws2-letter-slot elements are rendered in DOM
+    const n = this.letters.length;
+    const wheelRect = this.rootEl.querySelector('[data-ref="wheel"]')?.getBoundingClientRect();
+    window.requestAnimationFrame(() => {
+      const wheelEl = this.rootEl.querySelector('[data-ref="wheel"]');
+      const wr = wheelEl?.getBoundingClientRect() ?? wheelRect;
+      const rowEl = this.rootEl.querySelector<HTMLElement>(`[data-word="${word}"]`);
+      const rootRect = this.rootEl.getBoundingClientRect();
+      if (!wr || !rowEl) return;
+
+      const slots = Array.from(rowEl.querySelectorAll<HTMLElement>('.ws2-letter-slot'));
+      indices.forEach((wheelIdx, k) => {
+        const slot = slots[k];
+        if (!slot) return;
+        const ang = (wheelIdx * Math.PI * 2) / n - Math.PI / 2;
+        const sx = wr.left - rootRect.left + 105 + Math.cos(ang) * 70;
+        const sy = wr.top - rootRect.top + 105 + Math.sin(ang) * 70;
+        const sr = slot.getBoundingClientRect();
+        const tx = sr.left - rootRect.left + sr.width / 2;
+        const ty = sr.top - rootRect.top + sr.height / 2;
+
+        const flyer = document.createElement('span');
+        flyer.className = 'ws2-flying-letter';
+        flyer.textContent = word[k] ?? '';
+        flyer.style.left = `${sx}px`;
+        flyer.style.top = `${sy}px`;
+        flyer.style.setProperty('--tx', `${tx - sx}px`);
+        flyer.style.setProperty('--ty', `${ty - sy}px`);
+        flyer.style.animationDelay = `${k * 45}ms`;
+        this.rootEl.appendChild(flyer);
+        window.setTimeout(() => flyer.remove(), 460 + k * 45);
+      });
+    });
+  }
+
   private submitWord(): void {
-    const word = this.selectedIndices.map((i) => this.letters[i]).join('');
+    const swipedIndices = [...this.selectedIndices];
+    const word = swipedIndices.map((i) => this.letters[i]).join('');
     this.selectedIndices = [];
+    this.lastFoundWord = '';
+    this.rejectedWord = '';
+    this.shakePreview = false;
+    if (this.rejectTimer !== null) {
+      window.clearTimeout(this.rejectTimer);
+      this.rejectTimer = null;
+    }
+
     if (this.puzzle.words.includes(word) && !this.foundWords.has(word)) {
       this.foundWords.add(word);
+      this.lastFoundWord = word;
+      const praise = ['NICE!', 'GREAT!', 'AWESOME!', 'BRILLIANT!'];
+      this.showCallout(praise[Math.min(praise.length - 1, word.length - 3)] ?? 'NICE!');
       this.audio.fanfare();
       this.sdk.vibrate?.('medium');
+      this.animateFlyingLetters(word, swipedIndices);
       if (this.foundWords.size >= this.puzzle.words.length) {
         this.save.level += 1;
         this.persist();
@@ -157,8 +229,27 @@ export class WordSwipeEngine {
         this.sdk.vibrate?.('success');
         this.modal = 'win';
       }
+    } else if (this.puzzle.bonus?.includes(word) && !this.bonusWords.has(word)) {
+      this.bonusWords.add(word);
+      this.showCallout(`★ BONUS: ${word}!`);
+      this.audio.noteStep(7);
+      this.sdk.vibrate?.('light');
     } else if (word.length >= 2) {
+      const already = this.foundWords.has(word) || this.bonusWords.has(word);
+      this.rejectedWord = already ? `${word} ✓` : word;
+      this.shakePreview = true;
       this.audio.tone(220, 170, 0.1, 'triangle', 0.16);
+      this.sdk.vibrate?.('light');
+      this.rejectTimer = window.setTimeout(() => {
+        this.rejectedWord = '';
+        this.shakePreview = false;
+        this.rejectTimer = null;
+        const p = this.rootEl.querySelector<HTMLElement>('[data-ref="preview"]');
+        if (p && !this.swiping) {
+          p.textContent = '';
+          p.classList.remove('is-shake', 'is-error');
+        }
+      }, 540);
     }
     this.render();
   }
@@ -248,22 +339,32 @@ export class WordSwipeEngine {
           ${this.puzzle.words
             .map((w) => {
               const found = this.foundWords.has(w);
-              return `<div class="ws2-word-row">${w
+              const just = found && w === this.lastFoundWord;
+              return `<div class="ws2-word-row" data-word="${w}">${w
                 .split('')
-                .map((ch) => `<span class="ws2-letter-slot ${found ? 'is-found' : ''}">${found ? ch : ''}</span>`)
+                .map((ch, idx) => `<span class="ws2-letter-slot ${found ? 'is-found' : ''} ${just ? 'is-just-found' : ''}" style="${just ? `animation-delay:${180 + idx * 55}ms;` : ''}">${found ? ch : ''}</span>`)
                 .join('')}</div>`;
             })
             .join('')}
         </div>
-        <div class="ws2-preview" data-ref="preview">${this.selectedIndices.map((i) => this.letters[i]).join('')}</div>
+        ${this.calloutText ? `<div class="ws2-callout">${this.calloutText}</div>` : ''}
+        <div class="ws2-preview ${this.shakePreview ? 'is-shake is-error' : ''}" data-ref="preview">${this.selectedIndices.length > 0 ? this.selectedIndices.map((i) => this.letters[i]).join('') : this.rejectedWord}</div>
         <div class="ws2-wheel-wrap" data-ref="wheel">
-          <svg width="210" height="210" style="position:absolute;inset:0;pointer-events:none;" data-ref="line-svg"><polyline data-ref="line" fill="none" stroke="var(--ws2-accent)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" points=""/></svg>
+          <svg width="210" height="210" style="position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 8px rgba(56,189,248,0.45));" data-ref="line-svg">
+            <defs>
+              <linearGradient id="ws2-ribbon" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--ws2-accent)"/>
+                <stop offset="100%" stop-color="var(--ws2-accent-2)"/>
+              </linearGradient>
+            </defs>
+            <polyline data-ref="line" fill="none" stroke="url(#ws2-ribbon)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" points=""/>
+          </svg>
           ${wheelNodes}
         </div>
         <div class="ws2-dock">
           <button class="ws2-dock-btn" data-act="shuffle">Shuffle</button>
           <button class="ws2-dock-btn" data-act="hint">Hint<span class="ws2-badge ${this.freeHints > 0 ? 'is-free' : 'is-ad'}">${this.freeHints > 0 ? 'FREE' : 'AD'}</span></button>
-          <div class="ws2-dock-btn" style="display:flex;align-items:center;justify-content:center;pointer-events:none;">${this.foundWords.size}/${this.puzzle.words.length} Words</div>
+          <div class="ws2-dock-btn" style="display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;"><span>${this.foundWords.size}/${this.puzzle.words.length}</span>${this.bonusWords.size > 0 ? `<span style="color:#f59e0b;">★${this.bonusWords.size}</span>` : '<span>Words</span>'}</div>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -299,6 +400,9 @@ export class WordSwipeEngine {
         const node = (e.target as HTMLElement).closest<HTMLElement>('[data-idx]');
         if (!node) return;
         this.swiping = true;
+        this.rejectedWord = '';
+        this.shakePreview = false;
+        previewEl?.classList.remove('is-shake', 'is-error');
         this.selectedIndices = [];
         pickNode(Number(node.dataset.idx));
       });
@@ -351,7 +455,7 @@ export class WordSwipeEngine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="ws2-modal-head"><h2 class="ws2-modal-title">Themes</h2><button class="ws2-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="ws2-btn-sec" style="border:${this.save.theme === t.id ? '2px solid var(--ws2-accent)' : 'none'}" data-tid="${t.id}">${t.name}</button>`).join('')}
+        ${THEMES.map((t) => `<button class="ws2-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--ws2-accent)' : '1.5px solid var(--ws2-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -423,6 +527,8 @@ export class WordSwipeEngine {
   }
 
   destroy(): void {
+    if (this.calloutTimer !== null) window.clearTimeout(this.calloutTimer);
+    if (this.rejectTimer !== null) window.clearTimeout(this.rejectTimer);
     window.removeEventListener('pointerup', this.onGlobalPointerUp);
     this.rootEl.removeEventListener('pointerdown', this.onUnlock);
     this.unsubAd?.();

@@ -458,17 +458,7 @@ export class BlockBlastEngine {
     this.homeSoundBtn.className = 'bb-icon-btn';
     this.homeSoundBtn.addEventListener('click', this.onToggleSound);
 
-    const settingsBtn = document.createElement('button');
-    settingsBtn.type = 'button';
-    settingsBtn.className = 'bb-icon-btn';
-    settingsBtn.innerHTML = BB_ICONS.settings;
-    settingsBtn.setAttribute('aria-label', 'Settings');
-    settingsBtn.addEventListener('click', () => {
-      this.audio.playTap();
-      this.openModal('settings');
-    });
-
-    right.append(bestBadge, this.homeSoundBtn, settingsBtn);
+    right.append(bestBadge, this.homeSoundBtn);
     top.append(hubBtn, right);
 
     // Hero Center
@@ -593,7 +583,18 @@ export class BlockBlastEngine {
     this.rerollBtn.appendChild(this.rerollBadgeEl);
     this.rerollBtn.addEventListener('click', this.onRerollClick);
 
-    left.append(homeBtn, this.rerollBtn);
+    const playThemesBtn = document.createElement('button');
+    playThemesBtn.type = 'button';
+    playThemesBtn.className = 'bb-icon-btn';
+    playThemesBtn.innerHTML = BB_ICONS.themes;
+    playThemesBtn.setAttribute('aria-label', 'Themes');
+    playThemesBtn.title = 'Themes & Block Styles';
+    playThemesBtn.addEventListener('click', () => {
+      this.audio.playTap();
+      this.openModal('themes');
+    });
+
+    left.append(homeBtn, playThemesBtn, this.rerollBtn);
 
     const center = document.createElement('div');
     center.className = 'bb-score-center';
@@ -1384,12 +1385,12 @@ export class BlockBlastEngine {
   }
 
   private computeLayout(): void {
-    const padX = Math.max(12, Math.min(28, this.width * 0.045));
-    const padTop = Math.max(8, this.height * 0.02);
-    const padBottom = Math.max(10, this.height * 0.02);
-    const gapBetween = Math.max(14, this.height * 0.032);
+    const padX = Math.max(8, Math.min(22, this.width * 0.026));
+    const padTop = Math.max(8, this.height * 0.018);
+    const padBottom = Math.max(10, this.height * 0.018);
+    const gapBetween = Math.max(16, Math.min(28, this.height * 0.036));
 
-    const dockH = Math.max(92, Math.min(132, this.height * 0.23));
+    const dockH = Math.max(104, Math.min(146, this.height * 0.24));
     const maxBoardW = this.width - padX * 2;
     const maxBoardH = this.height - padTop - padBottom - gapBetween - dockH;
     const boardSide = Math.max(160, Math.min(maxBoardW, maxBoardH, 460));
@@ -1773,13 +1774,14 @@ export class BlockBlastEngine {
         this.floatingTexts.push({
           x: centerX,
           y: centerY - 10,
-          text: this.streak > 1 ? `STREAK x${this.streak}!` : `+${gained}`,
-          subText: this.streak > 1 ? `+${gained}` : undefined,
+          text: this.streak > 1 ? `STREAK x${this.streak}!` : `LINE CLEAR!`,
+          subText: `+${gained}`,
           color: '#38bdf8',
           life: 0,
-          maxLife: 880,
-          scale: 1,
+          maxLife: 920,
+          scale: 1.05,
         });
+        this.triggerBoardShake(150, 3.4);
         this.audio.playClear(this.streak, this.selectedBlockStyle);
       }
     } else {
@@ -2263,9 +2265,10 @@ export class BlockBlastEngine {
         const color = this.grid[r][c];
         if (color) {
           const popP = popMap.get(`${r},${c}`);
-          const scale =
+          const baseScale =
             popP !== undefined ? 0.85 + Math.sin(popP * Math.PI) * 0.2 + popP * 0.15 : 1;
           const willClear = previewRowSet.has(r) || previewColSet.has(c);
+          const scale = willClear ? baseScale * (1 + 0.07 * clearPulse) : baseScale;
           this.drawGlossyBlock(
             cx,
             cy,
@@ -2273,7 +2276,7 @@ export class BlockBlastEngine {
             willClear && ghostPiece ? ghostPiece.color : color,
             1,
             scale,
-            willClear ? clearPulse : 0
+            willClear ? 0.6 + clearPulse * 0.4 : 0
           );
         } else {
           ctx.beginPath();
@@ -2289,20 +2292,30 @@ export class BlockBlastEngine {
 
     if (previewClear.rows.length > 0 || previewClear.cols.length > 0) {
       const glowColor = ghostPiece
-        ? getBlockColorDef(ghostPiece.color).glow
-        : 'rgba(251, 191, 36, 0.45)';
+        ? getBlockColorDef(ghostPiece.color).light
+        : '#fde047';
       ctx.save();
-      ctx.fillStyle = glowColor;
-      ctx.globalAlpha = 0.28 + clearPulse * 0.2;
       for (const r of previewClear.rows) {
+        ctx.globalAlpha = 0.24 + clearPulse * 0.24;
+        ctx.fillStyle = glowColor;
         ctx.beginPath();
-        ctx.roundRect(x + 1, y + r * cs + 1, w - 2, cs - 2, 8);
+        ctx.roundRect(x + 1, y + r * cs + 1, w - 2, cs - 2, 10);
         ctx.fill();
+        ctx.globalAlpha = 0.72 + clearPulse * 0.28;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
       }
       for (const c of previewClear.cols) {
+        ctx.globalAlpha = 0.24 + clearPulse * 0.24;
+        ctx.fillStyle = glowColor;
         ctx.beginPath();
-        ctx.roundRect(x + c * cs + 1, y + 1, cs - 2, h - 2, 8);
+        ctx.roundRect(x + c * cs + 1, y + 1, cs - 2, h - 2, 10);
         ctx.fill();
+        ctx.globalAlpha = 0.72 + clearPulse * 0.28;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
       }
       ctx.restore();
     }

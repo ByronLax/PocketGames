@@ -1156,8 +1156,8 @@ function drawStaticBottle(
 
   if (isSelected) {
     const lift = easeOutBack(state.selectAnimProgress);
-    const bob = Math.sin(state.timeSec * 4.2) * 2.2;
-    offsetY = -18 * lift + bob;
+    const bob = Math.sin(state.timeSec * 4.8) * 3.2;
+    offsetY = -26 * lift + bob;
   }
 
   if (state.shake && state.shake.tubeIndex === index) {
@@ -1207,14 +1207,15 @@ function drawStaticBottle(
   const isHintFrom = state.hintMove?.from === index;
   const isHintTo = state.hintMove?.to === index;
   if (isSelected || solved || isHintFrom || isHintTo) {
+    const glowPulse = 0.5 + 0.5 * Math.sin(state.timeSec * 6.5);
     ctx.shadowColor = isSelected
       ? isLightBg
-        ? 'rgba(14, 165, 233, 0.45)'
-        : 'rgba(56, 189, 248, 0.65)'
+        ? 'rgba(14, 165, 233, 0.72)'
+        : 'rgba(56, 189, 248, 0.92)'
       : isHintFrom || isHintTo
-        ? 'rgba(245, 158, 11, 0.72)'
-        : 'rgba(34, 197, 94, 0.42)';
-    ctx.shadowBlur = isSelected || isHintFrom || isHintTo ? 22 : 16;
+        ? 'rgba(245, 158, 11, 0.8)'
+        : 'rgba(34, 197, 94, 0.5)';
+    ctx.shadowBlur = isSelected ? 24 + glowPulse * 10 : isHintFrom || isHintTo ? 24 : 16;
   }
 
   // Bottle interior backdrop
@@ -1288,6 +1289,21 @@ function drawStaticBottle(
     solved ? (corkAnim ? corkAnim.progress : 1) : null,
     isLightBg
   );
+
+  // Pulsing rim halo on selected bottle
+  if (isSelected) {
+    const haloPulse = 0.55 + 0.45 * Math.sin(state.timeSec * 7.5);
+    const mouthW = getMouthWidth(state.bottleShape, w);
+    ctx.save();
+    ctx.strokeStyle = isLightBg
+      ? `rgba(2, 132, 199, ${0.55 + haloPulse * 0.4})`
+      : `rgba(125, 211, 252, ${0.6 + haloPulse * 0.4})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y, mouthW * 0.62 + haloPulse * 3, 5 + haloPulse * 1.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -1375,6 +1391,43 @@ function drawPouringBottle(
     ctx.moveTo(lipX - pourDir * 1, lipY);
     ctx.quadraticCurveTo(dstMouthX - 1, lipY + 12, dstMouthX - 1, streamEndY);
     ctx.stroke();
+
+    // Live splash droplets, foam crown & rising bubbles at landing surface!
+    const splashPhase = state.timeSec * 18;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(
+      dstMouthX,
+      streamEndY,
+      streamWidth * (1.15 + 0.25 * Math.sin(splashPhase)),
+      3.2,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    for (let d = 0; d < 5; d++) {
+      const cyc = (splashPhase * 0.35 + d * 0.21) % 1;
+      const spread = (d - 2) * (dstRect.w * 0.13);
+      const dx = dstMouthX + spread * cyc;
+      const dy = streamEndY - Math.sin(cyc * Math.PI) * (9 + (d % 2) * 5);
+      ctx.fillStyle = d % 2 === 0 ? liquidDef.light : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.8 + (1 - cyc) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Tiny rising effervescent bubbles inside the receiving liquid
+    for (let b = 0; b < 4; b++) {
+      const bCyc = (state.timeSec * 2.6 + b * 0.27) % 1;
+      const bx = dstMouthX + Math.sin(b * 2.3 + state.timeSec * 5) * (dstRect.w * 0.22);
+      const by = Math.min(dstRect.y + dstRect.h - 10, streamEndY + 18 * (1 - bCyc));
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.4 + (b % 2) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

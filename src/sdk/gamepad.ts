@@ -49,6 +49,13 @@ const MODAL_SELECTORS = [
   '.tm-modal-backdrop',
   '.fm-modal-backdrop',
   '.fc-modal-backdrop',
+  '.cc-modal-backdrop',
+  '.bp-modal-backdrop',
+  '.m2-modal-backdrop',
+  '.br-modal-backdrop',
+  '.st-modal-backdrop',
+  '.pj-modal-backdrop',
+  '.ws2-modal-backdrop',
 ];
 
 export function detectGamepadLayout(id: string): GamepadLayout {
@@ -218,7 +225,7 @@ class UniversalGamepadManager {
     this.hudHideTimer = window.setTimeout(() => {
       this.hudEl?.classList.remove('is-visible');
       this.hudHideTimer = null;
-    }, 3600);
+    }, 2200);
   }
 
   private poll = (now: number): void => {

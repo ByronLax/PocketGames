@@ -18,10 +18,10 @@ const COLORS = [
   { fill: '#c084fc', shade: '#6b21a8', hi: '#f3e8ff' },
 ];
 
-const THEMES: { id: ThemeId; name: string; palette: string }[] = [
-  { id: 'sky-pop', name: 'Sky Pop', palette: 'pastel' },
-  { id: 'ocean-bubble', name: 'Ocean Bubble', palette: 'ocean' },
-  { id: 'star-night', name: 'Starry Night', palette: 'neon' },
+const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
+  { id: 'sky-pop', name: 'Sky Pop', palette: 'pastel', swatches: ['#9be2ff', '#ec4899', '#8b5cf6'] },
+  { id: 'ocean-bubble', name: 'Ocean Bubble', palette: 'ocean', swatches: ['#38bdf8', '#0284c7', '#2dd4bf'] },
+  { id: 'star-night', name: 'Starry Night', palette: 'neon', swatches: ['#312e81', '#f43f5e', '#f59e0b'] },
 ];
 
 interface Shot {
@@ -39,6 +39,24 @@ interface DropBubble {
   vx: number;
   vy: number;
   color: number;
+}
+
+interface PopSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  r: number;
+  life: number;
+}
+
+interface FloatText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
 }
 
 interface SaveData {
@@ -73,6 +91,11 @@ export class BubblePopEngine {
   private aiming = false;
   private shot: Shot | null = null;
   private drops: DropBubble[] = [];
+  private sparks: PopSpark[] = [];
+  private popups: FloatText[] = [];
+  private wobble: number[][] = [];
+  private cannonRecoil = 0;
+  private animTime = 0;
   private freeFireball = 1;
   private fireballArmed = false;
 
@@ -99,7 +122,7 @@ export class BubblePopEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'pastel';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal);
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'bouncy');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'bp-root';
@@ -215,6 +238,10 @@ export class BubblePopEngine {
     this.shotsLeft = Math.max(22, 30 - Math.floor(this.save.level / 3));
     this.shot = null;
     this.drops = [];
+    this.sparks = [];
+    this.popups = [];
+    this.cannonRecoil = 0;
+    this.wobble = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0));
     this.freeFireball = 1;
     this.fireballArmed = false;
     this.aimAngle = -Math.PI / 2;
@@ -376,7 +403,7 @@ export class BubblePopEngine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="bp-modal-head"><h2 class="bp-modal-title">Themes</h2><button class="bp-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="bp-theme-opt ${this.save.theme === t.id ? 'active' : ''}" data-tid="${t.id}"><span>${t.name}</span><span>${this.save.theme === t.id ? '✓' : ''}</span></button>`).join('')}
+        ${THEMES.map((t) => `<button class="bp-theme-opt ${this.save.theme === t.id ? 'active' : ''}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;align-items:center;gap:6px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}${this.save.theme === t.id ? ' ✓' : ''}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -555,6 +582,7 @@ export class BubblePopEngine {
       fireball: this.fireballArmed,
     };
     this.fireballArmed = false;
+    this.cannonRecoil = 1;
     this.shotsLeft -= 1;
     if (this.shotsEl) this.shotsEl.textContent = String(this.shotsLeft);
     this.audio.tone(360, 620, 0.08, 'sine', 0.2);
@@ -590,25 +618,46 @@ export class BubblePopEngine {
           const p = this.cellCenter(r, c);
           if (Math.hypot(p.x - center.x, p.y - center.y) <= this.bubbleR * 4.4) {
             this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 140, vy: -80, color: this.grid[r][c] });
+            this.spawnPopSparks(p.x, p.y, '#fb923c', 5);
             this.grid[r][c] = -1;
             blasted++;
           }
         }
       }
-      this.score += blasted * 45;
+      const pts = blasted * 45;
+      this.score += pts;
+      if (pts > 0) this.popups.push({ x: center.x, y: center.y, text: `+${pts} 🔥`, color: '#fde047', life: 0.95 });
       this.audio.fanfare();
       this.sdk.vibrate?.('heavy');
     } else {
       this.grid[bestR][bestC] = s.color;
+      // Trigger neighbor impact ripple wobble!
+      if (this.wobble[bestR]) this.wobble[bestR][bestC] = 1;
+      for (const [nr, nc] of this.neighbors(bestR, bestC)) {
+        if (this.wobble[nr]) this.wobble[nr][nc] = Math.max(this.wobble[nr][nc] ?? 0, 0.85);
+      }
       // Flood-fill matching color
       const matched = this.findCluster(bestR, bestC, s.color);
       if (matched.length >= 3) {
+        let cx = 0;
+        let cy = 0;
         for (const [r, c] of matched) {
           const p = this.cellCenter(r, c);
+          cx += p.x;
+          cy += p.y;
           this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 100, vy: -60, color: this.grid[r][c] });
+          this.spawnPopSparks(p.x, p.y, COLORS[this.grid[r][c] % COLORS.length].fill, 5);
           this.grid[r][c] = -1;
         }
-        this.score += matched.length * 30;
+        const pts = matched.length * 30;
+        this.score += pts;
+        this.popups.push({
+          x: cx / matched.length,
+          y: cy / matched.length,
+          text: `+${pts}${matched.length >= 5 ? '!' : ''}`,
+          color: '#ffffff',
+          life: 0.9,
+        });
         this.audio.noteStep(Math.min(8, matched.length));
         this.sdk.vibrate?.('medium');
       }
@@ -633,15 +682,33 @@ export class BubblePopEngine {
         }
       }
     }
+    let dropBonus = 0;
+    let dropX = 0;
+    let dropY = 0;
+    let dropCount = 0;
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.grid[r][c] >= 0 && !anchored.has(`${r},${c}`)) {
           const p = this.cellCenter(r, c);
           this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 90, vy: 20, color: this.grid[r][c] });
+          this.spawnPopSparks(p.x, p.y, '#fef08a', 3);
           this.grid[r][c] = -1;
-          this.score += 50;
+          dropBonus += 50;
+          dropX += p.x;
+          dropY += p.y;
+          dropCount++;
         }
       }
+    }
+    if (dropBonus > 0 && dropCount > 0) {
+      this.score += dropBonus;
+      this.popups.push({
+        x: dropX / dropCount,
+        y: dropY / dropCount + 16,
+        text: `DROP +${dropBonus}!`,
+        color: '#4ade80',
+        life: 1.05,
+      });
     }
 
     if (this.score > this.save.bestScore) {
@@ -718,7 +785,34 @@ export class BubblePopEngine {
     }
   }
 
+  private spawnPopSparks(x: number, y: number, color: string, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const spd = 70 + Math.random() * 110;
+      this.sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        color,
+        r: 2.5 + Math.random() * 2.5,
+        life: 0.45,
+      });
+    }
+  }
+
   private update(dt: number): void {
+    this.animTime += dt;
+    if (this.cannonRecoil > 0) {
+      this.cannonRecoil = Math.max(0, this.cannonRecoil - dt * 6.5);
+    }
+    for (let r = 0; r < this.wobble.length; r++) {
+      for (let c = 0; c < this.wobble[r].length; c++) {
+        if (this.wobble[r][c] > 0) {
+          this.wobble[r][c] = Math.max(0, this.wobble[r][c] - dt * 3.4);
+        }
+      }
+    }
     const gp = this.sdk.getGamepadState?.();
     if (gp?.connected && Math.abs(gp.stickX) > 0.16 && this.modal === 'none') {
       this.aimAngle = Math.max(-Math.PI + 0.18, Math.min(-0.18, this.aimAngle + gp.stickX * 2.2 * dt));
@@ -762,6 +856,22 @@ export class BubblePopEngine {
       d.y += d.vy * dt;
       if (d.y > this.h + 40) this.drops.splice(i, 1);
     }
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.life -= dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 120 * dt;
+      if (sp.life <= 0) this.sparks.splice(i, 1);
+    }
+
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.life -= dt;
+      pop.y -= 42 * dt;
+      if (pop.life <= 0) this.popups.splice(i, 1);
+    }
   }
 
   private drawOrb(x: number, y: number, r: number, colorIdx: number, fireball = false): void {
@@ -798,21 +908,23 @@ export class BubblePopEngine {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
 
-    // Dotted bank-shot aim guide
+    // Full-length wall-bounce bank-shot aim guide + landing target ghost ring!
     if (!this.shot && this.modal === 'none') {
       ctx.save();
-      ctx.setLineDash([5, 7]);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-      ctx.lineWidth = 2.5;
+      const spec = COLORS[this.currentColor % COLORS.length];
+      ctx.setLineDash([6, 7]);
+      ctx.lineDashOffset = -this.animTime * 36;
+      ctx.strokeStyle = this.fireballArmed ? 'rgba(251, 146, 60, 0.9)' : 'rgba(255, 255, 255, 0.82)';
+      ctx.lineWidth = 2.6;
       let ax = this.w / 2;
       let ay = this.h - 32;
       let vx = Math.cos(this.aimAngle);
       let vy = Math.sin(this.aimAngle);
       ctx.beginPath();
       ctx.moveTo(ax, ay);
-      for (let step = 0; step < 34; step++) {
-        ax += vx * 12;
-        ay += vy * 12;
+      for (let step = 0; step < 120; step++) {
+        ax += vx * 8;
+        ay += vy * 8;
         if (ax < this.bubbleR) {
           ax = this.bubbleR;
           vx = -vx;
@@ -821,18 +933,44 @@ export class BubblePopEngine {
           vx = -vx;
         }
         ctx.lineTo(ax, ay);
-        if (ay < 20) break;
+        let collided = ay <= this.bubbleR + 10;
+        if (!collided) {
+          outerAim: for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              if (this.grid[r][c] < 0) continue;
+              const p = this.cellCenter(r, c);
+              if (Math.hypot(p.x - ax, p.y - ay) <= this.bubbleR * 1.85) {
+                collided = true;
+                break outerAim;
+              }
+            }
+          }
+        }
+        if (collided) break;
       }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Target landing ghost ring
+      const pulse = 0.7 + 0.3 * Math.sin(this.animTime * 7);
+      ctx.strokeStyle = this.fireballArmed ? '#f97316' : spec.fill;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.arc(ax, ay, this.bubbleR * (0.85 + 0.12 * pulse), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Grid bubbles
+    // Grid bubbles with neighbor impact wobble
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.grid[r][c] < 0) continue;
         const p = this.cellCenter(r, c);
-        this.drawOrb(p.x, p.y, this.bubbleR - 1, this.grid[r][c]);
+        const wob = this.wobble[r]?.[c] ?? 0;
+        const wobOff = wob > 0 ? Math.sin(wob * Math.PI * 3) * wob * 3.5 : 0;
+        const radScale = wob > 0 ? 1 + Math.sin(wob * Math.PI * 2) * 0.08 * wob : 1;
+        this.drawOrb(p.x, p.y - wobOff, (this.bubbleR - 1) * radScale, this.grid[r][c]);
       }
     }
 
@@ -846,18 +984,83 @@ export class BubblePopEngine {
       this.drawOrb(this.shot.x, this.shot.y, this.bubbleR - 1, this.shot.color, this.shot.fireball);
     }
 
-    // Shooter + Next bubble
-    if (this.fireballArmed) {
+    // Pop sparkles
+    for (const sp of this.sparks) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.78)';
-      ctx.lineWidth = 3;
+      ctx.globalAlpha = Math.max(0, sp.life / 0.45);
+      ctx.fillStyle = sp.color;
       ctx.beginPath();
-      ctx.arc(this.w / 2, this.h - 32, this.bubbleR + 7, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
-    this.drawOrb(this.w / 2, this.h - 32, this.bubbleR + 1, this.currentColor, this.fireballArmed);
-    this.drawOrb(this.w / 2 + this.bubbleR * 2.6, this.h - 24, this.bubbleR * 0.72, this.nextColor);
+
+    // Floating score popups
+    for (const pop of this.popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, pop.life * 1.4);
+      ctx.font = '800 16px Fredoka, Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+
+    // Rotating sleek bubble cannon with recoil kick
+    const sx = this.w / 2;
+    const sy = this.h - 32;
+    const kick = this.cannonRecoil * 9;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(this.aimAngle + Math.PI / 2);
+    ctx.translate(0, kick);
+    ctx.scale(1 + this.cannonRecoil * 0.1, 1 - this.cannonRecoil * 0.12);
+    const barrelGrad = ctx.createLinearGradient(-14, 0, 14, 0);
+    barrelGrad.addColorStop(0, '#334155');
+    barrelGrad.addColorStop(0.5, '#cbd5e1');
+    barrelGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = barrelGrad;
+    ctx.beginPath();
+    ctx.roundRect(-12, -this.bubbleR - 14, 24, this.bubbleR + 14, 8);
+    ctx.fill();
+    ctx.fillStyle = this.fireballArmed ? '#f97316' : '#38bdf8';
+    ctx.fillRect(-13, -this.bubbleR - 12, 26, 4);
+    ctx.restore();
+
+    // Cannon pedestal ring
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.strokeStyle = this.fireballArmed ? 'rgba(249, 115, 22, 0.9)' : 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(sx, sy, this.bubbleR + 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    this.drawOrb(sx, sy, this.bubbleR + 1, this.currentColor, this.fireballArmed);
+
+    // Explicit "NEXT" ring holder
+    const nx = sx + this.bubbleR * 2.9;
+    const ny = this.h - 24;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(nx, ny, this.bubbleR * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.font = '800 9px Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('NEXT', nx, ny - this.bubbleR * 1.15);
+    ctx.restore();
+    this.drawOrb(nx, ny, this.bubbleR * 0.72, this.nextColor);
   }
 
   destroy(): void {

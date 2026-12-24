@@ -10,10 +10,10 @@ const COLS = 7;
 const MAX_ROWS = 8;
 const STORAGE_KEY = 'pocketgames.brick-breaker.v1';
 
-const THEMES: { id: ThemeId; name: string; palette: string }[] = [
-  { id: 'neon-arcade', name: 'Neon Arcade', palette: 'neon' },
-  { id: 'candy-blocks', name: 'Candy Blocks', palette: 'pastel' },
-  { id: 'ocean-glow', name: 'Ocean Glow', palette: 'ocean' },
+const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
+  { id: 'neon-arcade', name: 'Neon Arcade', palette: 'neon', swatches: ['#261b54', '#38bdf8', '#f43f5e'] },
+  { id: 'candy-blocks', name: 'Candy Blocks', palette: 'pastel', swatches: ['#ffe4f3', '#ec4899', '#f59e0b'] },
+  { id: 'ocean-glow', name: 'Ocean Glow', palette: 'ocean', swatches: ['#0c4a6e', '#2dd4bf', '#38bdf8'] },
 ];
 
 interface Brick {
@@ -21,6 +21,7 @@ interface Brick {
   c: number;
   hp: number;
   maxHp: number;
+  hitFlash?: number;
 }
 
 interface BonusOrb {
@@ -33,6 +34,15 @@ interface Ball {
   y: number;
   vx: number;
   vy: number;
+  trail: { x: number; y: number }[];
+}
+
+interface FloatText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
 }
 
 interface Spark {
@@ -79,6 +89,7 @@ export class BrickBreakerEngine {
   private orbs: BonusOrb[] = [];
   private balls: Ball[] = [];
   private sparks: Spark[] = [];
+  private popups: FloatText[] = [];
   private hitPitch = 0;
   private freeClear = 1;
 
@@ -90,7 +101,9 @@ export class BrickBreakerEngine {
   private w = 320;
   private h = 420;
   private cellW = 44;
-  private cellH = 38;
+  private cellH = 32;
+  private maxRows = MAX_ROWS;
+  private animTime = 0;
 
   private rafId: number | null = null;
   private lastTs = 0;
@@ -105,7 +118,7 @@ export class BrickBreakerEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'neon';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal);
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'synthwave');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'br-root';
@@ -203,6 +216,7 @@ export class BrickBreakerEngine {
     this.orbs = [];
     this.balls = [];
     this.sparks = [];
+    this.popups = [];
     this.freeClear = 1;
     this.aimAngle = -Math.PI / 2;
     this.spawnWaveRow();
@@ -214,7 +228,7 @@ export class BrickBreakerEngine {
   private spawnWaveRow(): void {
     for (const b of this.bricks) b.r += 1;
     for (const o of this.orbs) o.r += 1;
-    this.orbs = this.orbs.filter((o) => o.r < MAX_ROWS);
+    this.orbs = this.orbs.filter((o) => o.r < this.maxRows);
 
     const hp = this.wave + Math.floor(this.wave * 0.6);
     const orbCol = Math.floor(Math.random() * COLS);
@@ -233,7 +247,7 @@ export class BrickBreakerEngine {
     }
     this.sdk.reportScore(this.wave);
 
-    if (this.bricks.some((b) => b.r >= MAX_ROWS)) {
+    if (this.bricks.some((b) => b.r >= this.maxRows)) {
       this.audio.fail();
       this.modal = 'gameover';
       this.renderModal();
@@ -435,7 +449,7 @@ export class BrickBreakerEngine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="br-modal-head"><h2 class="br-modal-title">Themes</h2><button class="br-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="br-btn-sec" style="border:${this.save.theme === t.id ? '2px solid var(--br-accent)' : 'none'}" data-tid="${t.id}">${t.name}</button>`).join('')}
+        ${THEMES.map((t) => `<button class="br-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--br-accent)' : '1.5px solid var(--br-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -495,7 +509,7 @@ export class BrickBreakerEngine {
         if (act === 'revive') {
           void this.sdk.requestRewarded('brick_breaker_revive').then((res) => {
             if (res !== 'dismissed') {
-              this.bricks = this.bricks.filter((b) => b.r < MAX_ROWS - 2);
+              this.bricks = this.bricks.filter((b) => b.r < this.maxRows - 2);
               this.modal = 'none';
               this.renderModal();
             }
@@ -524,7 +538,8 @@ export class BrickBreakerEngine {
     this.canvas.height = Math.floor(this.h * dpr);
     this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.cellW = this.w / COLS;
-    this.cellH = (this.h - 48) / (MAX_ROWS + 1);
+    this.cellH = Math.max(26, Math.min(Math.round(this.cellW * 0.68), (this.h - 60) / (MAX_ROWS + 1)));
+    this.maxRows = Math.max(MAX_ROWS, Math.min(13, Math.floor((this.h - 62) / this.cellH)));
     this.launchX = Math.max(18, Math.min(this.w - 18, this.launchX));
   }
 
@@ -560,6 +575,12 @@ export class BrickBreakerEngine {
   }
 
   private update(dt: number): void {
+    this.animTime += dt;
+    for (const br of this.bricks) {
+      if (br.hitFlash && br.hitFlash > 0) {
+        br.hitFlash = Math.max(0, br.hitFlash - dt * 7.5);
+      }
+    }
     const gp = this.sdk.getGamepadState?.();
     if (gp?.connected && Math.abs(gp.stickX) > 0.16 && !this.firing && this.modal === 'none') {
       this.aimAngle = Math.max(-Math.PI + 0.16, Math.min(-0.16, this.aimAngle + gp.stickX * 2.2 * dt));
@@ -577,6 +598,7 @@ export class BrickBreakerEngine {
             y: this.h - 18,
             vx: Math.cos(this.aimAngle) * spd,
             vy: Math.sin(this.aimAngle) * spd,
+            trail: [],
           });
         }
       }
@@ -587,6 +609,10 @@ export class BrickBreakerEngine {
       for (let s = 0; s < substeps; s++) {
         for (let i = this.balls.length - 1; i >= 0; i--) {
           const b = this.balls[i];
+          if (s === 0) {
+            b.trail.push({ x: b.x, y: b.y });
+            if (b.trail.length > 6) b.trail.shift();
+          }
           b.x += b.vx * sdt;
           b.y += b.vy * sdt;
 
@@ -602,6 +628,7 @@ export class BrickBreakerEngine {
             if (Math.hypot(b.x - ox, b.y - oy) < 16) {
               this.orbs.splice(oi, 1);
               this.pendingExtraBalls += 1;
+              this.popups.push({ x: ox, y: oy, text: '+1', color: '#4ade80', life: 0.75 });
               this.audio.tone(740, 1100, 0.08, 'sine', 0.18);
             }
           }
@@ -621,17 +648,27 @@ export class BrickBreakerEngine {
               if (Math.abs(dx) > Math.abs(dy)) b.vx = -b.vx;
               else b.vy = -b.vy;
               br.hp -= 1;
+              br.hitFlash = 1;
               this.hitPitch = (this.hitPitch + 1) % 10;
               this.audio.noteStep(this.hitPitch, 'sine');
+              const hue = (Math.max(1, br.hp) * 22 + 190) % 360;
+              this.sparks.push({
+                x: cx,
+                y: cy,
+                vx: (Math.random() - 0.5) * 110,
+                vy: (Math.random() - 0.5) * 110,
+                color: '#ffffff',
+                life: 0.18,
+              });
               if (br.hp <= 0) {
-                for (let k = 0; k < 6; k++) {
+                for (let k = 0; k < 12; k++) {
                   this.sparks.push({
                     x: bx + bw / 2,
                     y: by + bh / 2,
-                    vx: (Math.random() - 0.5) * 180,
-                    vy: (Math.random() - 0.5) * 180,
-                    color: '#38bdf8',
-                    life: 0.35,
+                    vx: (Math.random() - 0.5) * 240,
+                    vy: (Math.random() - 0.5) * 240,
+                    color: k % 3 === 0 ? '#ffffff' : `hsl(${hue}, 90%, 64%)`,
+                    life: 0.42,
                   });
                 }
                 this.bricks.splice(bi, 1);
@@ -662,6 +699,13 @@ export class BrickBreakerEngine {
       sp.y += sp.vy * dt;
       if (sp.life <= 0) this.sparks.splice(i, 1);
     }
+
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const p = this.popups[i];
+      p.life -= dt;
+      p.y -= 38 * dt;
+      if (p.life <= 0) this.popups.splice(i, 1);
+    }
   }
 
   private draw(): void {
@@ -669,37 +713,89 @@ export class BrickBreakerEngine {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
 
-    // Bricks
+    // 3D Beveled Bricks with white hit-flash & micro-shake
     for (const br of this.bricks) {
-      const x = br.c * this.cellW + 3;
+      const flash = br.hitFlash ?? 0;
+      const jolt = flash > 0 ? Math.sin(flash * Math.PI * 3) * 2.2 : 0;
+      const x = br.c * this.cellW + 3 + jolt;
       const y = br.r * this.cellH + 12;
       const bw = this.cellW - 6;
-      const bh = this.cellH - 6;
+      const bh = this.cellH - 5;
       const hue = (br.hp * 22 + 190) % 360;
-      ctx.fillStyle = `hsl(${hue}, 82%, 56%)`;
+
+      // Bottom 3D bevel shadow
+      ctx.fillStyle = `hsl(${hue}, 82%, 34%)`;
       ctx.beginPath();
-      ctx.roundRect(x, y, bw, bh, 8);
+      ctx.roundRect(x, y + 3, bw, bh, 8);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      ctx.fillRect(x + 4, y + 3, bw - 8, 4);
+
+      // Main brick face
+      const grad = ctx.createLinearGradient(x, y, x, y + bh);
+      grad.addColorStop(0, `hsl(${hue}, 90%, 64%)`);
+      grad.addColorStop(1, `hsl(${hue}, 82%, 48%)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, bw, bh - 2, 8);
+      ctx.fill();
+
+      if (flash > 0) {
+        ctx.save();
+        ctx.globalAlpha = flash * 0.65;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(x, y, bw, bh - 2, 8);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Glossy top sheen
+      ctx.fillStyle = 'rgba(255,255,255,0.34)';
+      ctx.beginPath();
+      ctx.roundRect(x + 4, y + 3, bw - 8, 4, 2);
+      ctx.fill();
+
+      // Low-HP bright shine rim
+      if (br.hp <= 2) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(x + 1, y + 1, bw - 2, bh - 4, 7);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = '#ffffff';
       ctx.font = '800 13px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(br.hp), x + bw / 2, y + bh / 2 + 1);
+      ctx.fillText(String(br.hp), x + bw / 2, y + bh / 2);
     }
 
-    // +1 Green Orbs
+    // Pulsing +1 Green Extra-Ball Orbs
+    const orbPulse = 0.5 + 0.5 * Math.sin(this.animTime * 6.5);
     for (const o of this.orbs) {
       const ox = (o.c + 0.5) * this.cellW;
       const oy = (o.r + 0.5) * this.cellH + 10;
-      ctx.fillStyle = '#4ade80';
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 222, 128, ${0.35 + orbPulse * 0.45})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(ox, oy, 9, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 12 + orbPulse * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 10px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('+1', ox, oy + 0.5);
+      ctx.restore();
     }
 
     // Danger line near bottom
@@ -707,7 +803,7 @@ export class BrickBreakerEngine {
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.42)';
     ctx.lineWidth = 1.5;
-    const dangerY = MAX_ROWS * this.cellH + 10;
+    const dangerY = this.maxRows * this.cellH + 10;
     ctx.beginPath();
     ctx.moveTo(6, dangerY);
     ctx.lineTo(this.w - 6, dangerY);
@@ -738,12 +834,38 @@ export class BrickBreakerEngine {
       ctx.restore();
     }
 
-    // Launcher dot & active balls
+    // Glowing launcher pad
+    ctx.save();
+    const padGrad = ctx.createLinearGradient(this.launchX - 24, 0, this.launchX + 24, 0);
+    padGrad.addColorStop(0, '#0284c7');
+    padGrad.addColorStop(0.5, '#38bdf8');
+    padGrad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = padGrad;
+    ctx.beginPath();
+    ctx.roundRect(this.launchX - 24, this.h - 14, 48, 10, 5);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.arc(this.launchX, this.h - 18, 7, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    // Active balls with glowing motion trails
     for (const b of this.balls) {
+      for (let ti = 0; ti < b.trail.length; ti++) {
+        const pt = b.trail[ti];
+        const frac = (ti + 1) / (b.trail.length + 1);
+        ctx.save();
+        ctx.globalAlpha = frac * 0.42;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.5 + frac * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
       ctx.fill();
@@ -757,6 +879,18 @@ export class BrickBreakerEngine {
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating +1 popups
+    for (const pop of this.popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, pop.life * 1.6);
+      ctx.font = '800 15px Fredoka, Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();
     }
   }

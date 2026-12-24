@@ -713,6 +713,8 @@ export class WaterSortEngine {
     canvasWrap.className = 'ws-canvas-wrap';
     const canvas = document.createElement('canvas');
     canvas.className = 'ws-canvas';
+    canvas.setAttribute('role', 'application');
+    canvas.setAttribute('aria-label', 'Water Sort puzzle board — tap or use arrow keys to select and pour tubes');
     canvasWrap.appendChild(canvas);
 
     // Bottom helper dock
