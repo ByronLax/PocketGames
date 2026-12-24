@@ -1222,3 +1222,42 @@ a.pg-store-btn:hover {
 .pg-store-btn.is-soon .pg-store-icon {
   color: #94a3b8;
 }
+
+/* Footer Inline Links & Contact Box */
+.pg-footer-bottom {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pg-footer-inline-link {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  color: var(--pg-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pg-footer-inline-link:hover {
+  color: var(--pg-accent);
+  text-decoration: underline;
+}
+
+.pg-contact-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--pg-border);
+  word-break: break-word;
+}
+
+.pg-contact-email {
+  color: var(--pg-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pg-contact-email:hover {
+  text-decoration: underline;
+}

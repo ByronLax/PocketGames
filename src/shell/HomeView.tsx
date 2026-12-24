@@ -100,7 +100,9 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
   const [query, setQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [muted, setMuted] = useState<boolean>(() => getGlobalMuted());
-  const [infoModal, setInfoModal] = useState<'none' | 'privacy' | 'about'>('none');
+  const [infoModal, setInfoModal] = useState<
+    'none' | 'privacy' | 'terms' | 'contact' | 'about'
+  >('none');
 
   const waterSortBest = getBestScoreForGame('water-sort');
   const blockBlastBest = getBestScoreForGame('block-blast');
@@ -534,14 +536,7 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
             </div>
 
             <div className="pg-footer-col">
-              <h4>Info</h4>
-              <button
-                type="button"
-                className="pg-footer-link"
-                onClick={() => setInfoModal('about')}
-              >
-                About PocketGames
-              </button>
+              <h4>Legal &amp; Support</h4>
               <button
                 type="button"
                 className="pg-footer-link"
@@ -549,13 +544,56 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
               >
                 Privacy Policy
               </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => setInfoModal('terms')}
+              >
+                Terms of Service
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => setInfoModal('contact')}
+              >
+                Contact
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => setInfoModal('about')}
+              >
+                About
+              </button>
             </div>
           </div>
         </div>
         <div className="pg-footer-bottom">
           <span>© {new Date().getFullYear()} PocketGames Arcade</span>
           <span>•</span>
-          <span>v1.0</span>
+          <button
+            type="button"
+            className="pg-footer-inline-link"
+            onClick={() => setInfoModal('privacy')}
+          >
+            Privacy
+          </button>
+          <span>•</span>
+          <button
+            type="button"
+            className="pg-footer-inline-link"
+            onClick={() => setInfoModal('terms')}
+          >
+            Terms
+          </button>
+          <span>•</span>
+          <button
+            type="button"
+            className="pg-footer-inline-link"
+            onClick={() => setInfoModal('contact')}
+          >
+            Contact
+          </button>
         </div>
       </footer>
 
@@ -564,29 +602,95 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
           className="pg-overlay"
           role="dialog"
           aria-modal="true"
-          aria-label={infoModal === 'privacy' ? 'Privacy Policy' : 'About PocketGames'}
+          aria-label={
+            infoModal === 'privacy'
+              ? 'Privacy Policy'
+              : infoModal === 'terms'
+                ? 'Terms of Service'
+                : infoModal === 'contact'
+                  ? 'Contact PocketGames'
+                  : 'About PocketGames'
+          }
           onClick={(e) => {
             if (e.target === e.currentTarget) setInfoModal('none');
           }}
         >
           <div className="pg-overlay-card pg-info-card">
             <h2>
-              {infoModal === 'privacy' ? 'Privacy Policy' : 'About PocketGames'}
+              {infoModal === 'privacy'
+                ? 'Privacy Policy'
+                : infoModal === 'terms'
+                  ? 'Terms of Service'
+                  : infoModal === 'contact'
+                    ? 'Contact Us'
+                    : 'About PocketGames'}
             </h2>
-            {infoModal === 'privacy' ? (
+            {infoModal === 'privacy' && (
               <div className="pg-info-text">
                 <p>
-                  PocketGames respects your privacy. Game progress, high scores,
-                  unlocked themes, and audio preferences are saved locally on
-                  your device using browser storage.
+                  <strong>Local Progress Saving:</strong> PocketGames saves your
+                  levels, high scores, coins, unlocked themes, and audio volume
+                  settings locally on your device using browser{' '}
+                  <code>localStorage</code>. No account or sign-in is required.
                 </p>
                 <p>
-                  We do not collect, sell, or share personal information, account
-                  credentials, or location data. Games work offline without
-                  requiring sign-in.
+                  <strong>Advertising &amp; Analytics Disclosure:</strong>{' '}
+                  PocketGames may display optional rewarded ads, interstitial
+                  ads, or banners (such as Google AdSense / H5 Games Ads on the
+                  web and Google AdMob in mobile apps) as well as basic
+                  aggregated analytics to keep games free and improve
+                  performance. Third-party ad partners may use cookies or device
+                  identifiers in accordance with their privacy policies.
+                </p>
+                <p>
+                  We do not sell your personal information. You can clear your
+                  saved game data anytime by clearing your browser storage.
                 </p>
               </div>
-            ) : (
+            )}
+            {infoModal === 'terms' && (
+              <div className="pg-info-text">
+                <p>
+                  <strong>Free Personal Use:</strong> All games on PocketGames
+                  Arcade are provided for personal, non-commercial
+                  entertainment.
+                </p>
+                <p>
+                  <strong>Local Saves &amp; Availability:</strong> Game progress
+                  is stored locally on your device; clearing browser data or
+                  switching devices may reset saved scores and unlocked themes.
+                  Games are provided &ldquo;as is&rdquo; without warranty of
+                  uninterrupted availability.
+                </p>
+                <p>
+                  <strong>Updates:</strong> We may update games, features, or
+                  these terms from time to time. Continued use of PocketGames
+                  constitutes acceptance of the updated terms.
+                </p>
+              </div>
+            )}
+            {infoModal === 'contact' && (
+              <div className="pg-info-text">
+                <p>
+                  Have a bug report, game suggestion, or privacy question? We’d
+                  love to hear from you!
+                </p>
+                <p className="pg-contact-box">
+                  <span>Email:</span>{' '}
+                  <a
+                    href="mailto:support@pocketgames.example"
+                    className="pg-contact-email"
+                  >
+                    support@pocketgames.example
+                  </a>
+                </p>
+                <p>
+                  Please include your device model and browser if you’re
+                  reporting a gameplay or display issue.
+                </p>
+              </div>
+            )}
+            {infoModal === 'about' && (
               <div className="pg-info-text">
                 <p>
                   PocketGames is an instant-play mobile puzzle arcade featuring
