@@ -1,0 +1,4 @@
+- Stack: Vite + React + TypeScript, Canvas 2D for 2D games, mobile-first responsive layout.
+- Every game must export `mount(container, sdk)` and `unmount()` and clean up all timers, RAF loops, audio, and event listeners.
+- Namespace all localStorage keys as `pocketgames.<slug>.*`.
+- Run TypeScript typechecking and `npm run build` before finishing any task.
