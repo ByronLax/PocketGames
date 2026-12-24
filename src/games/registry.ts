@@ -89,6 +89,81 @@ export const GAMES: GameRegistryEntry[] = [
     // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.crittercrush',
     load: () => import('./critter-crush'),
   },
+  {
+    slug: 'bubble-pop',
+    title: 'Bubble Pop',
+    genre: 'Arcade',
+    description:
+      'Aim bank shots off walls, pop colorful bubble clusters, and unleash explosive Fireballs!',
+    controlsHint: 'Drag to aim and release to shoot',
+    accent: '#ec4899',
+    badgeLabel: 'Best Score',
+    customChrome: true,
+    load: () => import('./bubble-pop'),
+  },
+  {
+    slug: 'merge-2048',
+    title: '2048 Merge',
+    genre: 'Puzzle',
+    description:
+      'Swipe glossy number tiles to combine matching pairs and climb all the way to 2048 and beyond!',
+    controlsHint: 'Swipe or use Arrow keys / D-Pad',
+    accent: '#f59e0b',
+    badgeLabel: 'Best Score',
+    customChrome: true,
+    load: () => import('./merge-2048'),
+  },
+  {
+    slug: 'brick-breaker',
+    title: 'Brick Breaker',
+    genre: 'Arcade',
+    description:
+      'Fire a rapid-fire stream of glowing balls, collect +1 orbs, and shatter endless neon brick waves!',
+    controlsHint: 'Drag to aim and release to launch balls',
+    accent: '#38bdf8',
+    badgeLabel: 'Best Wave',
+    scoreUnit: 'Wave',
+    customChrome: true,
+    load: () => import('./brick-breaker'),
+  },
+  {
+    slug: 'stack-tower',
+    title: 'Stack Tower',
+    genre: 'Arcade',
+    description:
+      'One-tap precision! Drop gliding 3D pastel slabs cleanly to chain musical Perfect combos.',
+    controlsHint: 'Tap anywhere or press Space / A to drop',
+    accent: '#a855f7',
+    badgeLabel: 'Best Height',
+    customChrome: true,
+    load: () => import('./stack-tower'),
+  },
+  {
+    slug: 'parking-jam',
+    title: 'Parking Jam',
+    genre: 'Puzzle',
+    description:
+      'Slide blocking vehicles out of the lot and guide the red hero car cleanly to the EXIT!',
+    controlsHint: 'Drag cars along their lane to clear the exit',
+    accent: '#f43f5e',
+    badgeLabel: 'Best Level',
+    scoreUnit: 'Lvl',
+    customChrome: true,
+    load: () => import('./parking-jam'),
+  },
+  {
+    slug: 'word-swipe',
+    title: 'Word Swipe',
+    genre: 'Word',
+    description:
+      'Swipe across the cozy letter wheel to connect hidden words over relaxing scenic themes.',
+    controlsHint: 'Drag across letters on the wheel to spell words',
+    accent: '#10b981',
+    badgeLabel: 'Best Level',
+    scoreUnit: 'Lvl',
+    customChrome: true,
+    load: () => import('./word-swipe'),
+  },
 ];
 
 export function getGameBySlug(slug: string): GameRegistryEntry | undefined {

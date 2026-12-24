@@ -191,6 +191,69 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
+  if (game.slug === 'bubble-pop') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <defs><linearGradient id="bp-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#9be2ff" /><stop offset="100%" stopColor="#e9d8ff" /></linearGradient></defs>
+        <rect width="240" height="140" fill="url(#bp-bg)" />
+        <circle cx="74" cy="40" r="18" fill="#ff4d6d" /><circle cx="112" cy="40" r="18" fill="#38bdf8" /><circle cx="150" cy="40" r="18" fill="#facc15" /><circle cx="131" cy="72" r="18" fill="#4ade80" /><circle cx="93" cy="72" r="18" fill="#c084fc" />
+        <circle cx="120" cy="116" r="14" fill="#ff4d6d" stroke="#fff" strokeWidth="2.5" />
+      </svg>
+    );
+  }
+  if (game.slug === 'merge-2048') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <rect width="240" height="140" fill="#fde6c4" />
+        <rect x="64" y="18" width="112" height="104" rx="14" fill="#bbada0" />
+        <rect x="72" y="26" width="44" height="40" rx="8" fill="#fb923c" /><rect x="124" y="26" width="44" height="40" rx="8" fill="#f43f5e" />
+        <rect x="72" y="74" width="44" height="40" rx="8" fill="#38bdf8" /><rect x="124" y="74" width="44" height="40" rx="8" fill="#facc15" />
+        <text x="146" y="99" textAnchor="middle" fill="#713f12" fontSize="14" fontWeight="900">2048</text>
+      </svg>
+    );
+  }
+  if (game.slug === 'brick-breaker') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <rect width="240" height="140" fill="#101428" />
+        <rect x="34" y="22" width="48" height="22" rx="6" fill="#f43f5e" /><rect x="96" y="22" width="48" height="22" rx="6" fill="#facc15" /><rect x="158" y="22" width="48" height="22" rx="6" fill="#38bdf8" />
+        <rect x="64" y="54" width="48" height="22" rx="6" fill="#a855f7" /><rect x="126" y="54" width="48" height="22" rx="6" fill="#22c55e" />
+        <circle cx="120" cy="112" r="7" fill="#fff" />
+      </svg>
+    );
+  }
+  if (game.slug === 'stack-tower') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bae6fd" /><stop offset="100%" stopColor="#fce7f3" /></linearGradient></defs>
+        <rect width="240" height="140" fill="url(#st-bg)" />
+        <rect x="56" y="96" width="128" height="20" rx="6" fill="#38bdf8" /><rect x="68" y="74" width="104" height="20" rx="6" fill="#a855f7" /><rect x="80" y="52" width="80" height="20" rx="6" fill="#ec4899" /><rect x="98" y="30" width="68" height="20" rx="6" fill="#facc15" />
+      </svg>
+    );
+  }
+  if (game.slug === 'parking-jam') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <rect width="240" height="140" fill="#334155" />
+        <rect x="44" y="54" width="76" height="32" rx="10" fill="#f43f5e" /><rect x="134" y="22" width="32" height="72" rx="10" fill="#38bdf8" /><rect x="176" y="48" width="32" height="66" rx="10" fill="#facc15" />
+        <rect x="230" y="52" width="10" height="36" fill="#22c55e" />
+      </svg>
+    );
+  }
+  if (game.slug === 'word-swipe') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <defs><linearGradient id="ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="100%" stopColor="#fef9c3" /></linearGradient></defs>
+        <rect width="240" height="140" fill="url(#ws2-bg)" />
+        <circle cx="120" cy="72" r="46" fill="rgba(255,255,255,0.85)" />
+        <circle cx="120" cy="40" r="15" fill="#10b981" /><circle cx="152" cy="76" r="15" fill="#0ea5e9" /><circle cx="88" cy="76" r="15" fill="#f59e0b" />
+        <text x="120" y="45" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">A</text>
+        <text x="152" y="81" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">B</text>
+        <text x="88" y="81" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">C</text>
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
       <defs>

@@ -184,6 +184,80 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
+  if (game.slug === 'bubble-pop') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs><linearGradient id="bp-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#9be2ff" /><stop offset="100%" stopColor="#e9d8ff" /></linearGradient></defs>
+        <rect width="240" height="128" rx="16" fill="url(#bp-bg)" />
+        <circle cx="74" cy="36" r="18" fill="#ff4d6d" /><circle cx="112" cy="36" r="18" fill="#38bdf8" /><circle cx="150" cy="36" r="18" fill="#facc15" /><circle cx="131" cy="68" r="18" fill="#4ade80" /><circle cx="93" cy="68" r="18" fill="#c084fc" />
+        <line x1="120" y1="114" x2="152" y2="82" stroke="#ffffff" strokeWidth="3" strokeDasharray="5 5" />
+        <circle cx="120" cy="110" r="14" fill="#ff4d6d" stroke="#fff" strokeWidth="2.5" />
+      </svg>
+    );
+  }
+  if (game.slug === 'merge-2048') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <rect width="240" height="128" rx="16" fill="#fde6c4" />
+        <rect x="64" y="14" width="112" height="100" rx="14" fill="#bbada0" />
+        <rect x="72" y="22" width="44" height="38" rx="8" fill="#fb923c" />
+        <rect x="124" y="22" width="44" height="38" rx="8" fill="#f43f5e" />
+        <rect x="72" y="68" width="44" height="38" rx="8" fill="#38bdf8" />
+        <rect x="124" y="68" width="44" height="38" rx="8" fill="#facc15" />
+        <text x="146" y="92" textAnchor="middle" fill="#713f12" fontSize="14" fontWeight="900">2048</text>
+      </svg>
+    );
+  }
+  if (game.slug === 'brick-breaker') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <rect width="240" height="128" rx="16" fill="#101428" />
+        <rect x="34" y="18" width="48" height="22" rx="6" fill="#f43f5e" />
+        <rect x="96" y="18" width="48" height="22" rx="6" fill="#facc15" />
+        <rect x="158" y="18" width="48" height="22" rx="6" fill="#38bdf8" />
+        <rect x="64" y="48" width="48" height="22" rx="6" fill="#a855f7" />
+        <rect x="126" y="48" width="48" height="22" rx="6" fill="#22c55e" />
+        <circle cx="120" cy="104" r="7" fill="#fff" /><circle cx="136" cy="88" r="6" fill="#fff" opacity="0.8" />
+      </svg>
+    );
+  }
+  if (game.slug === 'stack-tower') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bae6fd" /><stop offset="100%" stopColor="#fce7f3" /></linearGradient></defs>
+        <rect width="240" height="128" rx="16" fill="url(#st-bg)" />
+        <rect x="56" y="88" width="128" height="20" rx="6" fill="#38bdf8" />
+        <rect x="68" y="66" width="104" height="20" rx="6" fill="#a855f7" />
+        <rect x="80" y="44" width="80" height="20" rx="6" fill="#ec4899" />
+        <rect x="98" y="22" width="68" height="20" rx="6" fill="#facc15" />
+      </svg>
+    );
+  }
+  if (game.slug === 'parking-jam') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <rect width="240" height="128" rx="16" fill="#334155" />
+        <rect x="44" y="50" width="76" height="32" rx="10" fill="#f43f5e" />
+        <rect x="134" y="18" width="32" height="72" rx="10" fill="#38bdf8" />
+        <rect x="176" y="44" width="32" height="66" rx="10" fill="#facc15" />
+        <rect x="230" y="48" width="10" height="36" fill="#22c55e" />
+      </svg>
+    );
+  }
+  if (game.slug === 'word-swipe') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs><linearGradient id="ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="100%" stopColor="#fef9c3" /></linearGradient></defs>
+        <rect width="240" height="128" rx="16" fill="url(#ws2-bg)" />
+        <circle cx="120" cy="68" r="46" fill="rgba(255,255,255,0.85)" />
+        <circle cx="120" cy="36" r="15" fill="#10b981" /><circle cx="152" cy="72" r="15" fill="#0ea5e9" /><circle cx="88" cy="72" r="15" fill="#f59e0b" />
+        <text x="120" y="41" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">A</text>
+        <text x="152" y="77" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">B</text>
+        <text x="88" y="77" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">C</text>
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
       <defs>
@@ -225,6 +299,12 @@ const GAME_HIGHLIGHTS: Record<string, string[]> = {
   'fruit-merge': ['Kawaii Physics', '11 Fruit Tiers', 'Juicy Combos'],
   'flow-connect': ['Neon Pipes', '100% Solvable', 'Colorblind Assist'],
   'critter-crush': ['6 Animated Themes', 'Theme Sounds', 'Power-Up Combos'],
+  'bubble-pop': ['Bank Shots', 'Fireball Booster', 'Avalanches'],
+  'merge-2048': ['Smooth Swipes', 'Undo & Clear', '3 Themes'],
+  'brick-breaker': ['Ball Streams', '+1 Orbs', 'Neon Waves'],
+  'stack-tower': ['One-Tap Timing', 'Perfect Combos', '3D Slabs'],
+  'parking-jam': ['Sliding Logic', 'Undo Moves', '3 Themes'],
+  'word-swipe': ['Letter Wheel', 'Cozy Themes', 'Hints'],
 };
 
 export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
