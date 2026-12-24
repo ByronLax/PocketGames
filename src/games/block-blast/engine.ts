@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { isRealAdProviderActive } from '../../sdk/ads';
 import { BlockBlastAudio } from './audio';
 import './block-blast.css';
 import {
@@ -260,11 +261,11 @@ export class BlockBlastEngine {
     this.buildDom();
     this.container.appendChild(this.rootEl);
 
-    // Reserve banner space if the host provides a banner adapter
-    if (typeof this.sdk.setBanner === 'function') {
+    // Reserve bottom banner space only when running with a live native banner adapter
+    if (isRealAdProviderActive() && window.Capacitor?.isNativePlatform?.()) {
       this.bannerSlotEl.classList.add('has-banner');
-      this.sdk.setBanner(true, 'block_blast_bottom');
     }
+    this.sdk.setBanner?.(true, 'block_blast_bottom');
 
     this.rootEl.addEventListener('pointerdown', this.onUnlockAudio, { passive: true });
     this.canvas.addEventListener('pointerdown', this.onPointerDown);

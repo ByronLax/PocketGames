@@ -2,6 +2,7 @@ import {
   initAdPlacementApi,
   requestRewardedAd,
   setAdSoundMuted,
+  setBannerAd,
   showInterstitialAd,
 } from './ads';
 import { createGameAudio } from './audio';
@@ -220,7 +221,13 @@ export function createGameSdk(
         adLifecycleHandlers.delete(handlers);
       };
     },
-    setBanner: options.setBanner,
+    setBanner(visible: boolean, placement?: string) {
+      if (options.setBanner) {
+        options.setBanner(visible, placement);
+        return;
+      }
+      setBannerAd(visible, placement);
+    },
     isMuted() {
       return muted;
     },
