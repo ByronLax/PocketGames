@@ -1,35 +1,89 @@
 /**
  * Dedicated Web Audio synthesizer for Water Sort.
- * Produces soft water-pour, droplet pop, cork/chime, coin, and UI SFX
- * while respecting both global SDK mute and local SFX toggle.
+ * Produces soft water-pour, droplet pop, cork/chime, coin, UI SFX,
+ * AND a gentle procedural spa/kalimba background music loop with
+ * independent Music (BGM) and Sound Effects (SFX) volume controls.
  */
 export class WaterSortAudio {
   private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private bgmGain: GainNode | null = null;
   private activeNodes = new Set<AudioNode>();
   private timers = new Set<number>();
+  private bgmTimerId: number | null = null;
+  private bgmStep = 0;
+  private bgmPaused = false;
   private noiseBuffer: AudioBuffer | null = null;
   private disposed = false;
 
   private readonly isGlobalMuted: () => boolean;
-  private readonly isSfxEnabled: () => boolean;
+  private readonly getSfxVolume: () => number;
+  private readonly getBgmVolume: () => number;
 
-  constructor(isGlobalMuted: () => boolean, isSfxEnabled: () => boolean) {
+  // Calm pentatonic kalimba/harp progression (C major / A minor cozy vibe)
+  private static readonly BGM_MELODY: readonly (number | null)[] = [
+    523.25, null, 659.25, 783.99, null, 659.25, 587.33, null,
+    440.0, null, 523.25, 659.25, null, 587.33, 523.25, null,
+    349.23, null, 440.0, 523.25, null, 659.25, 587.33, null,
+    392.0, null, 493.88, 587.33, null, 523.25, null, null,
+  ];
+  private static readonly BGM_BASS: readonly (number | null)[] = [
+    130.81, null, null, null, null, null, null, null,
+    110.0, null, null, null, null, null, null, null,
+    174.61, null, null, null, null, null, null, null,
+    196.0, null, null, null, null, null, null, null,
+  ];
+
+  constructor(
+    isGlobalMuted: () => boolean,
+    getSfxVolume: () => number,
+    getBgmVolume: () => number
+  ) {
     this.isGlobalMuted = isGlobalMuted;
-    this.isSfxEnabled = isSfxEnabled;
+    this.getSfxVolume = getSfxVolume;
+    this.getBgmVolume = getBgmVolume;
   }
 
-  /** Eagerly unlocks/resumes AudioContext on the first user gesture. */
+  /** Eagerly unlocks/resumes AudioContext and starts BGM loop on first user gesture. */
   unlock(): void {
     if (this.disposed) return;
     const ctx = this.getContext();
     if (ctx && ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
+    this.syncVolumes();
+    this.ensureBgmLoop();
   }
 
-  private canPlay(): boolean {
-    return !this.disposed && !this.isGlobalMuted() && this.isSfxEnabled();
+  syncVolumes(): void {
+    if (this.disposed || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const muted = this.isGlobalMuted();
+    const sfxVol = muted ? 0 : Math.max(0, Math.min(1, this.getSfxVolume()));
+    const bgmVol = muted ? 0 : Math.max(0, Math.min(1, this.getBgmVolume()));
+
+    if (this.sfxGain) {
+      this.sfxGain.gain.setTargetAtTime(sfxVol * 0.85, now, 0.02);
+    }
+    if (this.bgmGain) {
+      this.bgmGain.gain.setTargetAtTime(bgmVol * 0.32, now, 0.04);
+    }
+    if (bgmVol > 0 && !muted && !this.bgmPaused) {
+      this.ensureBgmLoop();
+    }
+  }
+
+  private canPlaySfx(): boolean {
+    return !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005;
+  }
+
+  private canPlayBgm(): boolean {
+    return (
+      !this.disposed &&
+      !this.bgmPaused &&
+      !this.isGlobalMuted() &&
+      this.getBgmVolume() > 0.005
+    );
   }
 
   private getContext(): AudioContext | null {
@@ -41,9 +95,18 @@ export class WaterSortAudio {
           .webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.85;
-      this.masterGain.connect(this.ctx.destination);
+
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.isGlobalMuted()
+        ? 0
+        : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.85;
+      this.sfxGain.connect(this.ctx.destination);
+
+      this.bgmGain = this.ctx.createGain();
+      this.bgmGain.gain.value = this.isGlobalMuted()
+        ? 0
+        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.32;
+      this.bgmGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
@@ -51,8 +114,62 @@ export class WaterSortAudio {
     return this.ctx;
   }
 
-  private getOutput(ctx: AudioContext): AudioNode {
-    return this.masterGain ?? ctx.destination;
+  private ensureBgmLoop(): void {
+    if (this.disposed || this.bgmTimerId !== null) return;
+    const stepMs = 420; // ~71 BPM relaxed ambient pulse
+    this.bgmTimerId = window.setInterval(() => {
+      if (this.disposed || !this.canPlayBgm()) return;
+      const ctx = this.ctx;
+      if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
+
+      const idx = this.bgmStep % WaterSortAudio.BGM_MELODY.length;
+      this.bgmStep++;
+
+      const melodyFreq = WaterSortAudio.BGM_MELODY[idx];
+      if (melodyFreq !== null) {
+        this.playBgmNote(ctx, melodyFreq, 0.72, 'sine', 0.28);
+        this.playBgmNote(ctx, melodyFreq * 2, 0.35, 'triangle', 0.06);
+      }
+
+      const bassFreq = WaterSortAudio.BGM_BASS[idx];
+      if (bassFreq !== null) {
+        this.playBgmNote(ctx, bassFreq, 2.4, 'sine', 0.32);
+      }
+    }, stepMs);
+  }
+
+  private playBgmNote(
+    ctx: AudioContext,
+    freq: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number
+  ): void {
+    if (!this.bgmGain || this.disposed) return;
+    const now = ctx.currentTime;
+    const osc = this.trackNode(ctx.createOscillator());
+    const gain = this.trackNode(ctx.createGain());
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.bgmGain);
+
+    osc.onended = () => {
+      this.untrackAndDisconnect([osc, gain]);
+    };
+
+    try {
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    } catch {
+      this.untrackAndDisconnect([osc, gain]);
+    }
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -62,7 +179,6 @@ export class WaterSortAudio {
     const len = Math.floor(ctx.sampleRate * 1.0);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    // Soft pink-ish filtered noise for natural water sound
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
@@ -101,12 +217,12 @@ export class WaterSortAudio {
     type: OscillatorType = 'sine',
     volume = 0.24
   ): void {
-    if (!this.canPlay()) return;
+    if (!this.canPlaySfx()) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
     const schedule = () => {
-      if (this.disposed || !this.ctx) return;
+      if (this.disposed || !this.ctx || !this.sfxGain) return;
       const now = ctx.currentTime + delay;
       const osc = this.trackNode(ctx.createOscillator());
       const gain = this.trackNode(ctx.createGain());
@@ -114,15 +230,21 @@ export class WaterSortAudio {
       osc.type = type;
       osc.frequency.setValueAtTime(Math.max(20, freq), now);
       if (endFreq !== freq) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        osc.frequency.exponentialRampToValueAtTime(
+          Math.max(20, endFreq),
+          now + duration
+        );
       }
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.015, duration * 0.25));
+      gain.gain.linearRampToValueAtTime(
+        volume,
+        now + Math.min(0.015, duration * 0.25)
+      );
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
-      gain.connect(this.getOutput(ctx));
+      gain.connect(this.sfxGain);
 
       osc.onended = () => {
         this.untrackAndDisconnect([osc, gain]);
@@ -148,7 +270,6 @@ export class WaterSortAudio {
   }
 
   playSelect(): void {
-    // Water droplet pop
     this.playTone(360, 680, 0.095, 0, 'sine', 0.28);
     this.playTone(720, 960, 0.055, 0.02, 'triangle', 0.12);
   }
@@ -158,17 +279,16 @@ export class WaterSortAudio {
   }
 
   playPour(durationMs: number): void {
-    if (!this.canPlay()) return;
+    if (!this.canPlaySfx()) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
     const durSec = Math.max(0.24, Math.min(0.7, durationMs / 1000));
 
     const schedulePour = () => {
-      if (this.disposed || !this.ctx) return;
+      if (this.disposed || !this.ctx || !this.sfxGain) return;
       const now = ctx.currentTime + 0.04;
 
-      // 1. Soft bandpass-filtered liquid stream noise (boosted to stay clear after filtering)
       const src = this.trackNode(ctx.createBufferSource());
       src.buffer = this.getNoiseBuffer(ctx);
       src.loop = true;
@@ -187,7 +307,7 @@ export class WaterSortAudio {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.getOutput(ctx));
+      gain.connect(this.sfxGain);
 
       src.onended = () => {
         this.untrackAndDisconnect([src, filter, gain]);
@@ -200,7 +320,6 @@ export class WaterSortAudio {
         this.untrackAndDisconnect([src, filter, gain]);
       }
 
-      // 2. Gentle rising water bubble bloops
       const bloopCount = Math.max(2, Math.min(5, Math.round(durSec * 7)));
       for (let i = 0; i < bloopCount; i++) {
         const ratio = i / bloopCount;
@@ -218,7 +337,6 @@ export class WaterSortAudio {
   }
 
   playTubeSolved(): void {
-    // Cork pop + glassy harmonic chime
     this.playTone(220, 540, 0.065, 0, 'sine', 0.28);
     this.playTone(587.33, 587.33, 0.24, 0.05, 'triangle', 0.24);
     this.playTone(880, 880, 0.28, 0.11, 'sine', 0.22);
@@ -248,19 +366,26 @@ export class WaterSortAudio {
   }
 
   suspend(): void {
+    this.bgmPaused = true;
     if (this.ctx && this.ctx.state === 'running') {
       void this.ctx.suspend().catch(() => {});
     }
   }
 
   resume(): void {
-    if (this.ctx && this.ctx.state === 'suspended' && this.canPlay()) {
+    this.bgmPaused = false;
+    if (this.ctx && this.ctx.state === 'suspended' && !this.isGlobalMuted()) {
       void this.ctx.resume().catch(() => {});
     }
+    this.syncVolumes();
   }
 
   dispose(): void {
     this.disposed = true;
+    if (this.bgmTimerId !== null) {
+      window.clearInterval(this.bgmTimerId);
+      this.bgmTimerId = null;
+    }
     for (const id of this.timers) {
       window.clearTimeout(id);
     }
@@ -278,14 +403,17 @@ export class WaterSortAudio {
     }
     this.activeNodes.clear();
 
-    if (this.masterGain) {
-      try {
-        this.masterGain.disconnect();
-      } catch {
-        // ignore
+    for (const bus of [this.sfxGain, this.bgmGain]) {
+      if (bus) {
+        try {
+          bus.disconnect();
+        } catch {
+          // ignore
+        }
       }
-      this.masterGain = null;
     }
+    this.sfxGain = null;
+    this.bgmGain = null;
 
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

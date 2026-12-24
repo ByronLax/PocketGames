@@ -118,6 +118,8 @@ export interface BgThemeDef {
 
 export interface WaterSortSettings {
   sfxEnabled: boolean;
+  sfxVolume: number; // 0..1
+  bgmVolume: number; // 0..1
   colorblind: boolean;
   challengeMode: boolean; // false = 4-segment standard, true = 5-segment challenge
 }

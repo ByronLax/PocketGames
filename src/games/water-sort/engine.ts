@@ -72,6 +72,8 @@ export class WaterSortEngine {
   private unlockedBgs = new Set<BgThemeId>(['twilight']);
   private settings: WaterSortSettings = {
     sfxEnabled: true,
+    sfxVolume: 0.85,
+    bgmVolume: 0.45,
     colorblind: false,
     challengeMode: false,
   };
@@ -166,7 +168,8 @@ export class WaterSortEngine {
 
     this.audio = new WaterSortAudio(
       () => this.sdk.isMuted(),
-      () => this.settings.sfxEnabled
+      () => (this.settings.sfxEnabled ? this.settings.sfxVolume : 0),
+      () => (this.settings.sfxEnabled ? this.settings.bgmVolume : 0)
     );
 
     // Build root container
@@ -220,6 +223,7 @@ export class WaterSortEngine {
       }
     });
     this.unsubMute = this.sdk.on('mute', () => {
+      this.audio.syncVolumes();
       this.syncAudioButtons();
     });
     this.unsubBack =
@@ -297,6 +301,14 @@ export class WaterSortEngine {
     );
     this.settings = {
       sfxEnabled: savedSettings.sfxEnabled ?? true,
+      sfxVolume:
+        typeof savedSettings.sfxVolume === 'number'
+          ? Math.max(0, Math.min(1, savedSettings.sfxVolume))
+          : 0.85,
+      bgmVolume:
+        typeof savedSettings.bgmVolume === 'number'
+          ? Math.max(0, Math.min(1, savedSettings.bgmVolume))
+          : 0.45,
       colorblind: savedSettings.colorblind ?? false,
       challengeMode: savedSettings.challengeMode ?? false,
     };
@@ -356,19 +368,27 @@ export class WaterSortEngine {
   }
 
   private isSoundOn(): boolean {
-    return !this.sdk.isMuted() && this.settings.sfxEnabled;
+    return (
+      !this.sdk.isMuted() &&
+      this.settings.sfxEnabled &&
+      (this.settings.sfxVolume > 0 || this.settings.bgmVolume > 0)
+    );
   }
 
   private toggleSound = (): void => {
     if (this.sdk.isMuted()) {
       this.sdk.setMuted(false);
       this.settings.sfxEnabled = true;
+    } else if (!this.settings.sfxEnabled) {
+      this.settings.sfxEnabled = true;
     } else {
-      this.settings.sfxEnabled = !this.settings.sfxEnabled;
+      this.settings.sfxEnabled = false;
     }
     this.saveSettings();
+    this.audio.syncVolumes();
     this.syncAudioButtons();
     if (this.isSoundOn()) {
+      this.audio.unlock();
       this.audio.playTap();
     }
   };
@@ -1124,15 +1144,41 @@ export class WaterSortEngine {
     const list = document.createElement('div');
     list.className = 'ws-setting-list';
 
-    // Sound / SFX
+    // Background Music Volume Slider
     list.appendChild(
-      this.createSettingRow(
+      this.createVolumeSliderRow(
+        'Background Music',
+        'Calm ambient spa melody',
+        this.settings.bgmVolume,
+        (val) => {
+          if (this.sdk.isMuted() && val > 0) this.sdk.setMuted(false);
+          if (!this.settings.sfxEnabled && val > 0) this.settings.sfxEnabled = true;
+          this.settings.bgmVolume = val;
+          this.saveSettings();
+          this.audio.unlock();
+          this.audio.syncVolumes();
+          this.syncAudioButtons();
+        }
+      )
+    );
+
+    // Sound Effects Volume Slider
+    list.appendChild(
+      this.createVolumeSliderRow(
         'Sound Effects',
         'Water pours, pops, and chimes',
-        this.isSoundOn(),
+        this.settings.sfxVolume,
+        (val) => {
+          if (this.sdk.isMuted() && val > 0) this.sdk.setMuted(false);
+          if (!this.settings.sfxEnabled && val > 0) this.settings.sfxEnabled = true;
+          this.settings.sfxVolume = val;
+          this.saveSettings();
+          this.audio.unlock();
+          this.audio.syncVolumes();
+          this.syncAudioButtons();
+        },
         () => {
-          this.toggleSound();
-          this.renderModal();
+          if (this.settings.sfxVolume > 0) this.audio.playSelect();
         }
       )
     );
@@ -1175,6 +1221,50 @@ export class WaterSortEngine {
     );
 
     body.appendChild(list);
+  }
+
+  private createVolumeSliderRow(
+    title: string,
+    desc: string,
+    initialValue: number,
+    onInput: (val: number) => void,
+    onRelease?: () => void
+  ): HTMLDivElement {
+    const row = document.createElement('div');
+    row.className = 'ws-setting-row ws-slider-row';
+
+    const top = document.createElement('div');
+    top.className = 'ws-slider-head';
+
+    const info = document.createElement('div');
+    info.className = 'ws-setting-info';
+    info.innerHTML = `<strong>${title}</strong><span>${desc}</span>`;
+
+    const pct = document.createElement('span');
+    pct.className = 'ws-slider-pct';
+    pct.textContent = `${Math.round(initialValue * 100)}%`;
+
+    top.append(info, pct);
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '100';
+    slider.step = '1';
+    slider.value = String(Math.round(initialValue * 100));
+    slider.className = 'ws-range';
+    slider.setAttribute('aria-label', title);
+    slider.addEventListener('input', () => {
+      const val = Number(slider.value) / 100;
+      pct.textContent = `${slider.value}%`;
+      onInput(val);
+    });
+    if (onRelease) {
+      slider.addEventListener('change', onRelease);
+    }
+
+    row.append(top, slider);
+    return row;
   }
 
   private createSettingRow(

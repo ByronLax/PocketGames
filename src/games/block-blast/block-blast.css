@@ -999,3 +999,43 @@
     height: 34px;
   }
 }
+
+/* Volume Sliders in Settings */
+.bb-slider-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.bb-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bb-slider-pct {
+  font-family: var(--pg-font-display, 'Fredoka', ui-rounded, sans-serif);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #38bdf8;
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-root.bb-theme-light .bb-slider-pct {
+  color: #db2777;
+}
+
+.bb-range {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.bb-root.bb-theme-light .bb-range {
+  accent-color: #ec4899;
+}

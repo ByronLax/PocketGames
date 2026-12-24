@@ -1,20 +1,47 @@
 import type { BbBlockStyleId } from './themes';
 
 /**
- * Dedicated Web Audio SFX synthesizer for Block Blast.
+ * Dedicated Web Audio synthesizer for Block Blast.
  * Synthesizes style-specific tactile pop, place, snap-back, clear chimes,
- * combo fanfares, revive sparkle, and game-over SFX while respecting mute state.
+ * combo fanfares, revive sparkle, game-over SFX, AND a cozy upbeat arcade
+ * background music groove with independent Music (BGM) and SFX volume buses.
  */
 export class BlockBlastAudio {
   private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private bgmGain: GainNode | null = null;
   private activeNodes = new Set<AudioNode>();
+  private bgmTimerId: number | null = null;
+  private bgmStep = 0;
+  private bgmPaused = false;
   private disposed = false;
 
-  private readonly isMutedFn: () => boolean;
+  private readonly isGlobalMuted: () => boolean;
+  private readonly getSfxVolume: () => number;
+  private readonly getBgmVolume: () => number;
 
-  constructor(isMutedFn: () => boolean) {
-    this.isMutedFn = isMutedFn;
+  // Bouncy cozy lofi-arcade chord plucks & warm bass (~105 BPM, 16th-step pattern)
+  private static readonly BGM_PLUCK: readonly (number | null)[] = [
+    523.25, null, 659.25, null, 783.99, null, 659.25, 587.33,
+    440.0, null, 523.25, null, 659.25, null, 523.25, null,
+    349.23, null, 440.0, null, 523.25, null, 659.25, 587.33,
+    392.0, null, 493.88, null, 587.33, null, 493.88, null,
+  ];
+  private static readonly BGM_BASS: readonly (number | null)[] = [
+    130.81, null, null, null, 130.81, null, 146.83, null,
+    110.0, null, null, null, 110.0, null, 130.81, null,
+    174.61, null, null, null, 174.61, null, 164.81, null,
+    196.0, null, null, null, 146.83, null, 196.0, null,
+  ];
+
+  constructor(
+    isGlobalMuted: () => boolean,
+    getSfxVolume: () => number,
+    getBgmVolume: () => number
+  ) {
+    this.isGlobalMuted = isGlobalMuted;
+    this.getSfxVolume = getSfxVolume;
+    this.getBgmVolume = getBgmVolume;
   }
 
   unlock(): void {
@@ -23,10 +50,39 @@ export class BlockBlastAudio {
     if (ctx && ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
+    this.syncVolumes();
+    this.ensureBgmLoop();
   }
 
-  private canPlay(): boolean {
-    return !this.disposed && !this.isMutedFn();
+  syncVolumes(): void {
+    if (this.disposed || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const muted = this.isGlobalMuted();
+    const sfxVol = muted ? 0 : Math.max(0, Math.min(1, this.getSfxVolume()));
+    const bgmVol = muted ? 0 : Math.max(0, Math.min(1, this.getBgmVolume()));
+
+    if (this.sfxGain) {
+      this.sfxGain.gain.setTargetAtTime(sfxVol * 0.85, now, 0.02);
+    }
+    if (this.bgmGain) {
+      this.bgmGain.gain.setTargetAtTime(bgmVol * 0.28, now, 0.04);
+    }
+    if (bgmVol > 0 && !muted && !this.bgmPaused) {
+      this.ensureBgmLoop();
+    }
+  }
+
+  private canPlaySfx(): boolean {
+    return !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005;
+  }
+
+  private canPlayBgm(): boolean {
+    return (
+      !this.disposed &&
+      !this.bgmPaused &&
+      !this.isGlobalMuted() &&
+      this.getBgmVolume() > 0.005
+    );
   }
 
   private getContext(): AudioContext | null {
@@ -38,14 +94,90 @@ export class BlockBlastAudio {
           .webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.85;
-      this.masterGain.connect(this.ctx.destination);
+
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.isGlobalMuted()
+        ? 0
+        : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.85;
+      this.sfxGain.connect(this.ctx.destination);
+
+      this.bgmGain = this.ctx.createGain();
+      this.bgmGain.gain.value = this.isGlobalMuted()
+        ? 0
+        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.28;
+      this.bgmGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private ensureBgmLoop(): void {
+    if (this.disposed || this.bgmTimerId !== null) return;
+    const stepMs = 285; // ~105 BPM bouncy chill arcade groove
+    this.bgmTimerId = window.setInterval(() => {
+      if (this.disposed || !this.canPlayBgm()) return;
+      const ctx = this.ctx;
+      if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
+
+      const idx = this.bgmStep % BlockBlastAudio.BGM_PLUCK.length;
+      this.bgmStep++;
+
+      const pluck = BlockBlastAudio.BGM_PLUCK[idx];
+      if (pluck !== null) {
+        this.playBgmNote(ctx, pluck, 0.24, 'triangle', 0.22);
+      }
+
+      const bass = BlockBlastAudio.BGM_BASS[idx];
+      if (bass !== null) {
+        this.playBgmNote(ctx, bass, 0.42, 'sine', 0.34);
+      }
+    }, stepMs);
+  }
+
+  private playBgmNote(
+    ctx: AudioContext,
+    freq: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number
+  ): void {
+    if (!this.bgmGain || this.disposed) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    this.activeNodes.add(osc);
+    this.activeNodes.add(gain);
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.bgmGain);
+
+    osc.onended = () => {
+      this.activeNodes.delete(osc);
+      this.activeNodes.delete(gain);
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+
+    try {
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      this.activeNodes.delete(osc);
+      this.activeNodes.delete(gain);
+    }
   }
 
   private playTone(
@@ -56,12 +188,12 @@ export class BlockBlastAudio {
     type: OscillatorType = 'sine',
     volume = 0.22
   ): void {
-    if (!this.canPlay()) return;
+    if (!this.canPlaySfx()) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
     const schedule = () => {
-      if (this.disposed || !this.ctx) return;
+      if (this.disposed || !this.ctx || !this.sfxGain) return;
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -85,7 +217,7 @@ export class BlockBlastAudio {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
-      gain.connect(this.masterGain ?? ctx.destination);
+      gain.connect(this.sfxGain);
 
       osc.onended = () => {
         this.activeNodes.delete(osc);
@@ -116,22 +248,17 @@ export class BlockBlastAudio {
 
   playPop(style: BbBlockStyleId = 'glossy'): void {
     if (style === 'candy') {
-      // Squishy gummy pop
       this.playTone(300, 740, 0.08, 0, 'sine', 0.24);
       this.playTone(620, 880, 0.05, 0.02, 'sine', 0.12);
     } else if (style === 'neon') {
-      // Digital cyber blip
       this.playTone(580, 920, 0.055, 0, 'square', 0.11);
     } else if (style === 'wood') {
-      // Hollow woodblock tap
       this.playTone(320, 260, 0.055, 0, 'triangle', 0.28);
       this.playTone(640, 520, 0.03, 0, 'sine', 0.14);
     } else if (style === 'kawaii') {
-      // Cute boing-pip
       this.playTone(520, 980, 0.075, 0, 'sine', 0.22);
       this.playTone(1040, 1280, 0.045, 0.02, 'triangle', 0.12);
     } else {
-      // Classic glossy gem pickup
       this.playTone(380, 660, 0.07, 0, 'sine', 0.22);
       this.playTone(740, 920, 0.045, 0.015, 'triangle', 0.1);
     }
@@ -139,23 +266,18 @@ export class BlockBlastAudio {
 
   playPlace(style: BbBlockStyleId = 'glossy'): void {
     if (style === 'candy') {
-      // Bouncy jelly squish thump
       this.playTone(190, 290, 0.07, 0, 'sine', 0.26);
       this.playTone(420, 560, 0.05, 0.025, 'sine', 0.14);
     } else if (style === 'neon') {
-      // Crisp synth lock-in
       this.playTone(440, 220, 0.065, 0, 'sawtooth', 0.12);
       this.playTone(880, 660, 0.05, 0.015, 'triangle', 0.12);
     } else if (style === 'wood') {
-      // Tactile wooden knock
       this.playTone(260, 150, 0.065, 0, 'triangle', 0.32);
       this.playTone(540, 390, 0.035, 0, 'sine', 0.16);
     } else if (style === 'kawaii') {
-      // Soft squeak-plop
       this.playTone(420, 680, 0.065, 0, 'sine', 0.22);
       this.playTone(680, 520, 0.05, 0.03, 'triangle', 0.14);
     } else {
-      // Classic glassy block click + thud
       this.playTone(210, 115, 0.085, 0, 'triangle', 0.28);
       this.playTone(460, 320, 0.045, 0, 'sine', 0.14);
     }
@@ -170,30 +292,25 @@ export class BlockBlastAudio {
     const root = 440 * Math.pow(1.06, boost);
 
     if (style === 'candy') {
-      // Bubbly pop-pop-pop cascade
       [1, 1.25, 1.5, 1.8].forEach((mult, idx) => {
         this.playTone(root * mult * 0.85, root * mult * 1.25, 0.095, idx * 0.045, 'sine', 0.22);
       });
     } else if (style === 'neon') {
-      // Electric retro synth sweep
       [1, 1.25, 1.5].forEach((mult, idx) => {
         this.playTone(root * mult, root * mult * 1.12, 0.16, idx * 0.045, 'square', 0.11);
         this.playTone(root * mult * 2, root * mult * 2, 0.12, idx * 0.045, 'sine', 0.1);
       });
     } else if (style === 'wood') {
-      // Warm wooden marimba / xylophone chord
       [1, 1.25, 1.5].forEach((mult, idx) => {
         this.playTone(root * mult * 0.9, root * mult * 0.88, 0.14, idx * 0.04, 'triangle', 0.28);
         this.playTone(root * mult * 1.8, root * mult * 1.75, 0.06, idx * 0.04, 'sine', 0.12);
       });
     } else if (style === 'kawaii') {
-      // Sparkling high music-box / kalimba chime
       const hi = root * 1.5;
       [1, 1.2, 1.5, 2].forEach((mult, idx) => {
         this.playTone(hi * mult, hi * mult, 0.24, idx * 0.045, 'sine', 0.18);
       });
     } else {
-      // Classic crystalline gem bell
       this.playTone(root, root * 1.02, 0.18, 0, 'triangle', 0.24);
       this.playTone(root * 1.25, root * 1.26, 0.2, 0.045, 'triangle', 0.22);
       this.playTone(root * 1.5, root * 1.52, 0.26, 0.09, 'sine', 0.24);
@@ -250,19 +367,26 @@ export class BlockBlastAudio {
   }
 
   suspend(): void {
+    this.bgmPaused = true;
     if (this.ctx && this.ctx.state === 'running') {
       void this.ctx.suspend().catch(() => {});
     }
   }
 
   resume(): void {
-    if (this.ctx && this.ctx.state === 'suspended' && this.canPlay()) {
+    this.bgmPaused = false;
+    if (this.ctx && this.ctx.state === 'suspended' && !this.isGlobalMuted()) {
       void this.ctx.resume().catch(() => {});
     }
+    this.syncVolumes();
   }
 
   dispose(): void {
     this.disposed = true;
+    if (this.bgmTimerId !== null) {
+      window.clearInterval(this.bgmTimerId);
+      this.bgmTimerId = null;
+    }
     for (const node of this.activeNodes) {
       try {
         if ('stop' in node && typeof (node as OscillatorNode).stop === 'function') {
@@ -275,14 +399,17 @@ export class BlockBlastAudio {
     }
     this.activeNodes.clear();
 
-    if (this.masterGain) {
-      try {
-        this.masterGain.disconnect();
-      } catch {
-        // ignore
+    for (const bus of [this.sfxGain, this.bgmGain]) {
+      if (bus) {
+        try {
+          bus.disconnect();
+        } catch {
+          // ignore
+        }
       }
-      this.masterGain = null;
     }
+    this.sfxGain = null;
+    this.bgmGain = null;
 
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

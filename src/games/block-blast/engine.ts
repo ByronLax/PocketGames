@@ -112,6 +112,8 @@ const BB_ICONS = {
 };
 
 const STORAGE_SFX_KEY = 'sfxEnabled';
+const STORAGE_SFX_VOL_KEY = 'sfxVolume';
+const STORAGE_BGM_VOL_KEY = 'bgmVolume';
 const STORAGE_THEME_KEY = 'selectedTheme';
 const STORAGE_BLOCK_STYLE_KEY = 'selectedBlockStyle';
 const STORAGE_PATTERN_KEY = 'patternAssist';
@@ -128,6 +130,8 @@ export class BlockBlastEngine {
 
   // Persistent prefs
   private localSfxEnabled = true;
+  private sfxVolume = 0.85;
+  private bgmVolume = 0.45;
   private selectedTheme: BbThemeId = 'midnight-neon';
   private selectedBlockStyle: BbBlockStyleId = 'glossy';
   private patternAssist = false;
@@ -221,6 +225,14 @@ export class BlockBlastEngine {
     this.sdk = sdk;
 
     this.localSfxEnabled = this.sdk.storage.get<boolean>(STORAGE_SFX_KEY, true);
+    const savedSfxVol = this.sdk.storage.get<number>(STORAGE_SFX_VOL_KEY, 0.85);
+    this.sfxVolume = Number.isFinite(savedSfxVol)
+      ? Math.max(0, Math.min(1, savedSfxVol))
+      : 0.85;
+    const savedBgmVol = this.sdk.storage.get<number>(STORAGE_BGM_VOL_KEY, 0.45);
+    this.bgmVolume = Number.isFinite(savedBgmVol)
+      ? Math.max(0, Math.min(1, savedBgmVol))
+      : 0.45;
     const savedTheme = this.sdk.storage.get<BbThemeId>(
       STORAGE_THEME_KEY,
       'midnight-neon'
@@ -238,7 +250,9 @@ export class BlockBlastEngine {
     this.patternAssist = this.sdk.storage.get<boolean>(STORAGE_PATTERN_KEY, false);
 
     this.audio = new BlockBlastAudio(
-      () => this.sdk.isMuted() || !this.localSfxEnabled
+      () => this.sdk.isMuted(),
+      () => (this.localSfxEnabled ? this.sfxVolume : 0),
+      () => (this.localSfxEnabled ? this.bgmVolume : 0)
     );
 
     this.rootEl = document.createElement('div');
@@ -279,6 +293,7 @@ export class BlockBlastEngine {
       }
     });
     this.unsubMute = this.sdk.on('mute', () => {
+      this.audio.syncVolumes();
       this.syncSoundButtons();
     });
     this.unsubBack =
@@ -609,14 +624,19 @@ export class BlockBlastEngine {
       this.localSfxEnabled = !this.localSfxEnabled;
     }
     this.sdk.storage.set(STORAGE_SFX_KEY, this.localSfxEnabled);
+    this.audio.syncVolumes();
     this.syncSoundButtons();
     if (!this.sdk.isMuted() && this.localSfxEnabled) {
+      this.audio.unlock();
       this.audio.playTap();
     }
   };
 
   private syncSoundButtons(): void {
-    const soundOn = !this.sdk.isMuted() && this.localSfxEnabled;
+    const soundOn =
+      !this.sdk.isMuted() &&
+      this.localSfxEnabled &&
+      (this.sfxVolume > 0 || this.bgmVolume > 0);
     const icon = soundOn ? BB_ICONS.soundOn : BB_ICONS.soundOff;
     const label = soundOn ? 'Mute sound' : 'Unmute sound';
     if (this.homeSoundBtn) {
@@ -882,15 +902,45 @@ export class BlockBlastEngine {
     const list = document.createElement('div');
     list.className = 'bb-setting-list';
 
-    const soundOn = !this.sdk.isMuted() && this.localSfxEnabled;
     list.appendChild(
-      this.createSettingRow(
+      this.createVolumeSliderRow(
+        'Background Music',
+        'Cozy upbeat arcade groove',
+        this.bgmVolume,
+        (val) => {
+          if (this.sdk.isMuted() && val > 0) this.sdk.setMuted(false);
+          if (!this.localSfxEnabled && val > 0) {
+            this.localSfxEnabled = true;
+            this.sdk.storage.set(STORAGE_SFX_KEY, true);
+          }
+          this.bgmVolume = val;
+          this.sdk.storage.set(STORAGE_BGM_VOL_KEY, val);
+          this.audio.unlock();
+          this.audio.syncVolumes();
+          this.syncSoundButtons();
+        }
+      )
+    );
+
+    list.appendChild(
+      this.createVolumeSliderRow(
         'Sound Effects',
         'Block pops, chimes, and combo fanfares',
-        soundOn,
+        this.sfxVolume,
+        (val) => {
+          if (this.sdk.isMuted() && val > 0) this.sdk.setMuted(false);
+          if (!this.localSfxEnabled && val > 0) {
+            this.localSfxEnabled = true;
+            this.sdk.storage.set(STORAGE_SFX_KEY, true);
+          }
+          this.sfxVolume = val;
+          this.sdk.storage.set(STORAGE_SFX_VOL_KEY, val);
+          this.audio.unlock();
+          this.audio.syncVolumes();
+          this.syncSoundButtons();
+        },
         () => {
-          this.onToggleSound();
-          this.renderModal();
+          if (this.sfxVolume > 0) this.audio.playPop(this.selectedBlockStyle);
         }
       )
     );
@@ -910,6 +960,50 @@ export class BlockBlastEngine {
     );
 
     body.appendChild(list);
+  }
+
+  private createVolumeSliderRow(
+    title: string,
+    desc: string,
+    initialValue: number,
+    onInput: (val: number) => void,
+    onRelease?: () => void
+  ): HTMLDivElement {
+    const row = document.createElement('div');
+    row.className = 'bb-setting-row bb-slider-row';
+
+    const top = document.createElement('div');
+    top.className = 'bb-slider-head';
+
+    const info = document.createElement('div');
+    info.className = 'bb-setting-info';
+    info.innerHTML = `<strong>${title}</strong><span>${desc}</span>`;
+
+    const pct = document.createElement('span');
+    pct.className = 'bb-slider-pct';
+    pct.textContent = `${Math.round(initialValue * 100)}%`;
+
+    top.append(info, pct);
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '100';
+    slider.step = '1';
+    slider.value = String(Math.round(initialValue * 100));
+    slider.className = 'bb-range';
+    slider.setAttribute('aria-label', title);
+    slider.addEventListener('input', () => {
+      const val = Number(slider.value) / 100;
+      pct.textContent = `${slider.value}%`;
+      onInput(val);
+    });
+    if (onRelease) {
+      slider.addEventListener('change', onRelease);
+    }
+
+    row.append(top, slider);
+    return row;
   }
 
   private createSettingRow(
