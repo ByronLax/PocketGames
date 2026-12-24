@@ -582,3 +582,42 @@
     radial-gradient(circle at 30% 14%, rgba(255, 255, 255, 0.65) 0 1.5px, transparent 3px),
     radial-gradient(circle at 74% 38%, rgba(255, 255, 255, 0.65) 0 1.8px, transparent 3.5px);
 }
+
+
+/* Play Store 3D Tactile Dock & Corner Badge Upgrades */
+.fm-dock-btn {
+  position: relative;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 6px;
+  border-radius: 16px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 rgba(138, 84, 42, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.fm-dock-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(138, 84, 42, 0.2);
+}
+
+.fm-corner-badge {
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.fm-corner-badge.is-free {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.fm-corner-badge.is-ad {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+}

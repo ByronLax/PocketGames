@@ -612,3 +612,94 @@
   0% { transform: translate3d(0, 0, 0); }
   100% { transform: translate3d(0, -10px, 0); }
 }
+
+
+/* Play Store 3D HUD & Tactile Dock Upgrades */
+.cc-level-pill {
+  background: var(--cc-card);
+  border: 1.5px solid var(--cc-card-border);
+  border-radius: 14px;
+  padding: 4px 14px;
+  text-align: center;
+  min-width: 62px;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+}
+
+.cc-moves-pill {
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+.cc-star-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 78px;
+}
+
+.cc-star-track {
+  width: 78px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.22);
+  overflow: hidden;
+}
+
+.cc-star-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #facc15, #f97316);
+  transition: width 0.25s ease;
+}
+
+.cc-star-row {
+  display: flex;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: rgba(148, 163, 184, 0.55);
+  line-height: 1;
+}
+
+.cc-star-row .is-lit {
+  color: #facc15;
+  text-shadow: 0 1px 4px rgba(234, 179, 8, 0.5);
+}
+
+.cc-goal-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.cc-dock-btn {
+  position: relative;
+  padding: 11px 8px;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.cc-dock-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+}
+
+.cc-corner-badge {
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.cc-corner-badge.is-free {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.cc-corner-badge.is-ad {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+}

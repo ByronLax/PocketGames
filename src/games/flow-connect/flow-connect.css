@@ -505,3 +505,68 @@
   background-size: 100% auto;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 118 Q115 74 235 112 T400 98 L400 180 L0 180 Z' fill='rgba(56,189,248,0.14)'/%3E%3Cpath d='M0 144 Q145 108 280 142 T400 132 L400 180 L0 180 Z' fill='rgba(129,140,248,0.16)'/%3E%3C/svg%3E");
 }
+
+
+/* Play Store 3D Frame, Pipe Progress Bar & Tactile Dock Upgrades */
+.fc-pipe-track {
+  width: 140px;
+  height: 5px;
+  margin: 4px auto 0;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.fc-pipe-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--fc-accent), var(--fc-accent-2));
+  transition: width 0.2s ease;
+}
+
+.fc-board-frame {
+  padding: 6px;
+  border-radius: 24px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 2px solid var(--fc-card-border);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.12);
+}
+
+.fc-dock-btn {
+  position: relative;
+  padding: 12px 8px;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.fc-dock-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.fc-dock-primary {
+  background: linear-gradient(135deg, var(--fc-accent), var(--fc-accent-2));
+  color: #fff;
+  border-color: transparent;
+}
+
+.fc-corner-badge {
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.fc-corner-badge.is-free {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.fc-corner-badge.is-ad {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+}

@@ -90,7 +90,7 @@ const SVG_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none
 const SVG_PALETTE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>`;
 const SVG_HELP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
 const SVG_PLAY = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-const SVG_SHAKE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h2"/><path d="M20 12h2"/><rect x="6" y="5" width="12" height="14" rx="3"/></svg>`;
+const SVG_SHAKE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10c1-2 1-4 0-6"/><path d="M22 10c-1-2-1-4 0-6"/><path d="M7 6h10l1 13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L7 6z"/></svg>`;
 const SVG_POP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/></svg>`;
 const SVG_RESTART = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
 
@@ -401,7 +401,7 @@ export class FruitMergeEngine {
           </div>
           <div class="fm-score-box">
             <span class="fm-score-label">Best</span>
-            <span class="fm-score-val" data-ref="best">${this.save.bestScore}</span>
+            <span class="fm-score-val" data-ref="best">${this.save.bestScore.toLocaleString()}</span>
           </div>
           <div class="fm-next-box">
             <span class="fm-score-label">Next</span>
@@ -415,7 +415,7 @@ export class FruitMergeEngine {
         ${FRUITS.slice(0, 10)
           .map(
             (f, i) =>
-              `<span class="fm-evo-dot" style="background:${f.color}" title="${f.name}"></span>${i < 9 ? '<span class="fm-evo-arrow">›</span>' : ''}`,
+              `<span class="fm-evo-dot" style="background:radial-gradient(circle at 30% 30%, ${f.highlight}, ${f.color} 55%, ${f.shade});width:${9 + i}px;height:${9 + i}px;" title="${f.name}"></span>${i < 9 ? '<span class="fm-evo-arrow">›</span>' : ''}`,
           )
           .join('')}
       </div>
@@ -426,7 +426,7 @@ export class FruitMergeEngine {
 
       <div class="fm-dock">
         <button class="fm-dock-btn" data-act="shake" data-ref="shake">${SVG_SHAKE}<span>Shake</span></button>
-        <button class="fm-dock-btn" data-act="pop" data-ref="pop">${SVG_POP}<span>Pop Small</span><span class="fm-ad-tag">${this.freePopsLeft > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="fm-dock-btn" data-act="pop" data-ref="pop">${SVG_POP}<span>Pop Small</span><span class="fm-corner-badge is-free">${this.freePopsLeft > 0 ? 'FREE' : 'AD'}</span></button>
         <button class="fm-dock-btn" data-act="restart">${SVG_RESTART}<span>Restart</span></button>
       </div>
     `;
@@ -774,8 +774,11 @@ export class FruitMergeEngine {
     this.audio.popSmall();
     this.showToast(`Popped ${targets.length} small fruit${targets.length > 1 ? 's' : ''}!`);
     if (this.popBtnEl) {
-      const tag = this.popBtnEl.querySelector('.fm-ad-tag');
-      if (tag) tag.textContent = this.freePopsLeft > 0 ? 'FREE' : 'AD';
+      const tag = this.popBtnEl.querySelector('.fm-corner-badge');
+      if (tag) {
+        tag.textContent = this.freePopsLeft > 0 ? 'FREE' : 'AD';
+        tag.className = `fm-corner-badge ${this.freePopsLeft > 0 ? 'is-free' : 'is-ad'}`;
+      }
     }
   }
 
@@ -1084,21 +1087,40 @@ export class FruitMergeEngine {
 
     const isDark = this.save.theme === 'midnight-neon';
 
-    // Jar glass backdrop
+    // Open-top 3D beveled glass jar with flared top lip & sturdy base!
     const jarW = this.jarRight - this.jarLeft;
     const jarH = this.jarBottom - this.jarTop;
     ctx.save();
+    // Soft jar drop shadow
+    ctx.fillStyle = isDark ? 'rgba(0,0,0,0.4)' : 'rgba(138, 84, 42, 0.16)';
     ctx.beginPath();
-    ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [8, 8, 22, 22]);
-    ctx.fillStyle = isDark ? 'rgba(22, 18, 42, 0.72)' : 'rgba(255, 255, 255, 0.58)';
+    ctx.ellipse(this.jarLeft + jarW / 2, this.jarBottom + 4, jarW * 0.46, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = isDark ? 'rgba(165, 180, 252, 0.35)' : 'rgba(255, 255, 255, 0.92)';
+
+    // Translucent glass fill
+    ctx.beginPath();
+    ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [4, 4, 24, 24]);
+    ctx.fillStyle = isDark ? 'rgba(22, 18, 42, 0.72)' : 'rgba(255, 255, 255, 0.62)';
+    ctx.fill();
+
+    // Open-top U-shaped thick glass walls + flared top rim tabs
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = isDark ? 'rgba(165, 180, 252, 0.45)' : 'rgba(255, 255, 255, 0.96)';
+    ctx.beginPath();
+    ctx.moveTo(this.jarLeft - 6, this.jarTop);
+    ctx.lineTo(this.jarLeft, this.jarTop + 6);
+    ctx.lineTo(this.jarLeft, this.jarBottom - 22);
+    ctx.quadraticCurveTo(this.jarLeft, this.jarBottom, this.jarLeft + 22, this.jarBottom);
+    ctx.lineTo(this.jarRight - 22, this.jarBottom);
+    ctx.quadraticCurveTo(this.jarRight, this.jarBottom, this.jarRight, this.jarBottom - 22);
+    ctx.lineTo(this.jarRight, this.jarTop + 6);
+    ctx.lineTo(this.jarRight + 6, this.jarTop);
     ctx.stroke();
 
-    // Subtle glass vertical reflection
-    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.32)';
-    ctx.fillRect(this.jarLeft + 10, this.jarTop + 12, 10, jarH - 28);
+    // Glass specular streaks
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.38)';
+    ctx.fillRect(this.jarLeft + 10, this.jarTop + 14, 9, jarH - 34);
     ctx.restore();
 
     // Danger dashed line

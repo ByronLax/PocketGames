@@ -621,3 +621,28 @@
   background-size: 100% auto;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 108 Q105 56 215 98 T400 84 L400 180 L0 180 Z' fill='rgba(34,197,94,0.18)'/%3E%3Cpath d='M0 136 Q135 96 265 134 T400 122 L400 180 L0 180 Z' fill='rgba(16,185,129,0.22)'/%3E%3C/svg%3E");
 }
+
+
+/* Play Store 3D Tactile Dock & Elevated HUD Upgrades */
+.tm-hud-pill {
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.tm-dock {
+  background: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(10px);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-radius: 22px 22px 0 0;
+  padding-top: 10px;
+}
+
+.tm-dock-btn {
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.tm-dock-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+}

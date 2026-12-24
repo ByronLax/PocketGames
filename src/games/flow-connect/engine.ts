@@ -327,22 +327,27 @@ export class FlowConnectEngine {
       <div class="fc-hud">
         <button class="fc-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
         <div class="fc-hud-center">
-          <div class="fc-hud-level">Level ${this.level.level} (${this.level.size}×${this.level.size})</div>
+          <div class="fc-hud-level">Level ${this.level.level} · ${this.level.size}×${this.level.size}</div>
           <div class="fc-hud-stats">
             <span data-ref="flows">Flows 0/${this.level.pairs.length}</span>
             <span>•</span>
             <span data-ref="pipe">Pipe 0%</span>
+            <span>•</span>
+            <span data-ref="moves">Moves 0</span>
           </div>
+          <div class="fc-pipe-track"><div class="fc-pipe-fill" data-ref="pipe-fill" style="width:0%"></div></div>
         </div>
         <button class="fc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
       <div class="fc-board-wrap">
-        <canvas class="fc-canvas" data-ref="canvas"></canvas>
+        <div class="fc-board-frame">
+          <canvas class="fc-canvas" data-ref="canvas"></canvas>
+        </div>
       </div>
 
       <div class="fc-dock">
-        <button class="fc-dock-btn" data-act="hint" data-ref="hint">${SVG_HINT}<span>Hint</span><span class="fc-ad-tag">${this.freeHintsLeft > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="fc-dock-btn fc-dock-primary" data-act="hint" data-ref="hint">${SVG_HINT}<span>Hint</span><span class="fc-corner-badge is-free">${this.freeHintsLeft > 0 ? 'FREE' : 'AD'}</span></button>
         <button class="fc-dock-btn" data-act="reset">${SVG_RESET}<span>Reset</span></button>
         <button class="fc-dock-btn" data-act="levels">${SVG_GRID}<span>Levels</span></button>
       </div>
@@ -584,9 +589,11 @@ export class FlowConnectEngine {
   }
 
   private resizeCanvas(): void {
-    if (!this.canvas || !this.canvas.parentElement) return;
-    const rect = this.canvas.parentElement.getBoundingClientRect();
-    const side = Math.max(220, Math.floor(Math.min(rect.width, rect.height)));
+    if (!this.canvas) return;
+    const wrap = this.rootEl.querySelector<HTMLElement>('.fc-board-wrap');
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    const side = Math.max(210, Math.floor(Math.min(rect.width - 16, rect.height - 16)));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.boardPx = side;
@@ -744,6 +751,10 @@ export class FlowConnectEngine {
     const pct = Math.round((this.getCoverageCount() / (this.level.size * this.level.size)) * 100);
     if (this.flowsStatEl) this.flowsStatEl.textContent = `Flows ${connected}/${this.level.pairs.length}`;
     if (this.pipeStatEl) this.pipeStatEl.textContent = `Pipe ${pct}%`;
+    const movesEl = this.rootEl.querySelector<HTMLElement>('[data-ref="moves"]');
+    if (movesEl) movesEl.textContent = `Moves ${this.moves}`;
+    const fillEl = this.rootEl.querySelector<HTMLElement>('[data-ref="pipe-fill"]');
+    if (fillEl) fillEl.style.width = `${pct}%`;
   }
 
   private checkWin(): void {
@@ -805,8 +816,11 @@ export class FlowConnectEngine {
     this.draw();
     this.showToast(`Hint: Connected Flow #${unsolved.label}!`);
     if (this.hintBtnEl) {
-      const tag = this.hintBtnEl.querySelector('.fc-ad-tag');
-      if (tag) tag.textContent = this.freeHintsLeft > 0 ? 'FREE' : 'AD';
+      const tag = this.hintBtnEl.querySelector('.fc-corner-badge');
+      if (tag) {
+        tag.textContent = this.freeHintsLeft > 0 ? 'FREE' : 'AD';
+        tag.className = `fc-corner-badge ${this.freeHintsLeft > 0 ? 'is-free' : 'is-ad'}`;
+      }
     }
     this.checkWin();
   }

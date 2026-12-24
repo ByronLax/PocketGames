@@ -1543,3 +1543,34 @@
   background-size: 100% auto;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 116 Q110 72 225 110 T400 96 L400 180 L0 180 Z' fill='rgba(255,255,255,0.12)'/%3E%3Cpath d='M0 142 Q145 106 280 140 T400 130 L400 180 L0 180 Z' fill='rgba(56,189,248,0.14)'/%3E%3C/svg%3E");
 }
+
+
+/* Play Store 3D Booster Dock & Cohesive Frosted Sub-HUD */
+.ws-subhud {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px auto 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(8px);
+}
+
+.ws-root[data-dark='1'] .ws-subhud {
+  background: rgba(15, 23, 42, 0.68);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.ws-dock-btn {
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.ws-dock-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+}
