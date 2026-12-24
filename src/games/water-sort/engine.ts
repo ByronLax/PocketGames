@@ -158,6 +158,8 @@ export class WaterSortEngine {
   private unsubMute: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
   private unsubAdLifecycle: (() => void) | null = null;
+  private unsubGamepad: (() => void) | null = null;
+  private gpCursorIndex: number | null = null;
   private adPaused = false;
 
   constructor(container: HTMLElement, sdk: GameSdk) {
@@ -252,6 +254,81 @@ export class WaterSortEngine {
         }
       },
     });
+    this.unsubGamepad =
+      this.sdk.onGamepad?.((action) => {
+        if (
+          this.paused ||
+          this.adPaused ||
+          this.viewMode !== 'play' ||
+          this.activeModal !== 'none' ||
+          this.playState !== 'playing'
+        ) {
+          return false;
+        }
+        this.audio.unlock();
+        const total = this.tubes.length;
+        if (total === 0) return false;
+        if (this.gpCursorIndex === null || this.gpCursorIndex >= total) {
+          this.gpCursorIndex = 0;
+        }
+        if (action === 'left') {
+          this.gpCursorIndex = (this.gpCursorIndex - 1 + total) % total;
+          this.audio.playTap();
+          return true;
+        }
+        if (action === 'right') {
+          this.gpCursorIndex = (this.gpCursorIndex + 1) % total;
+          this.audio.playTap();
+          return true;
+        }
+        if (action === 'up' || action === 'down') {
+          const curRect = this.tubeRects[this.gpCursorIndex];
+          if (curRect) {
+            const cx = curRect.x + curRect.w / 2;
+            const cy = curRect.y + curRect.h / 2;
+            let best = -1;
+            let bestDist = Infinity;
+            for (let i = 0; i < this.tubeRects.length; i++) {
+              if (i === this.gpCursorIndex) continue;
+              const r = this.tubeRects[i];
+              const dy = r.y + r.h / 2 - cy;
+              if (action === 'down' && dy <= 24) continue;
+              if (action === 'up' && dy >= -24) continue;
+              const d = Math.abs(r.x + r.w / 2 - cx) * 2 + Math.abs(dy);
+              if (d < bestDist) {
+                bestDist = d;
+                best = i;
+              }
+            }
+            if (best !== -1) {
+              this.gpCursorIndex = best;
+              this.audio.playTap();
+            }
+          }
+          return true;
+        }
+        if (action === 'confirm') {
+          if (!this.pourAnim) this.handleTubeInteraction(this.gpCursorIndex);
+          return true;
+        }
+        if (action === 'x') {
+          this.onUndoClick();
+          return true;
+        }
+        if (action === 'y') {
+          this.onHintClick();
+          return true;
+        }
+        if (action === 'rb') {
+          void this.onAddTubeClick();
+          return true;
+        }
+        if (action === 'lb') {
+          this.onRestartClick();
+          return true;
+        }
+        return false;
+      }) ?? null;
 
     this.applyThemeBackground();
     this.loadLevel(this.currentLevel, false);
@@ -1608,6 +1685,11 @@ export class WaterSortEngine {
       return;
     }
 
+    this.gpCursorIndex = null;
+    this.handleTubeInteraction(hitIndex);
+  };
+
+  private handleTubeInteraction(hitIndex: number): void {
     // Nothing selected yet
     if (this.selectedIndex === null) {
       const targetTube = this.tubes[hitIndex];
@@ -2087,6 +2169,27 @@ export class WaterSortEngine {
       colorblind: this.settings.colorblind,
       revealedFrom: this.revealedFrom,
     });
+
+    if (
+      this.gpCursorIndex !== null &&
+      this.viewMode === 'play' &&
+      this.activeModal === 'none' &&
+      this.playState === 'playing' &&
+      this.tubeRects[this.gpCursorIndex]
+    ) {
+      const r = this.tubeRects[this.gpCursorIndex];
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.roundRect(r.x - 6, r.y - 10, r.w + 12, r.h + 18, 18);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   public destroy(): void {
@@ -2120,6 +2223,8 @@ export class WaterSortEngine {
     this.unsubBack = null;
     this.unsubAdLifecycle?.();
     this.unsubAdLifecycle = null;
+    this.unsubGamepad?.();
+    this.unsubGamepad = null;
 
     this.audio.dispose();
 

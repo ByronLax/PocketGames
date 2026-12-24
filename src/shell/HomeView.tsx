@@ -57,6 +57,94 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
+  if (game.slug === 'tile-match') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs>
+          <linearGradient id="tm-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#dcfce7" />
+            <stop offset="55%" stopColor="#fef9c3" />
+            <stop offset="100%" stopColor="#fce7f3" />
+          </linearGradient>
+        </defs>
+        <rect width="240" height="128" rx="16" fill="url(#tm-bg)" />
+        <rect x="44" y="28" width="44" height="50" rx="11" fill="#cbd5e1" />
+        <rect x="44" y="22" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
+        <circle cx="66" cy="47" r="11" fill="#fb7185" />
+        <rect x="152" y="28" width="44" height="50" rx="11" fill="#cbd5e1" />
+        <rect x="152" y="22" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
+        <polygon points="174,35 185,56 163,56" fill="#38bdf8" />
+        <rect x="76" y="42" width="48" height="54" rx="12" fill="#d97706" />
+        <rect x="76" y="36" width="48" height="54" rx="12" fill="#fffbeb" stroke="#f59e0b" strokeWidth="2.5" />
+        <circle cx="100" cy="63" r="12" fill="#f59e0b" />
+        <circle cx="96" cy="59" r="3.5" fill="#fef3c7" />
+        <rect x="116" y="34" width="48" height="54" rx="12" fill="#16a34a" />
+        <rect x="116" y="28" width="48" height="54" rx="12" fill="#ffffff" stroke="#22c55e" strokeWidth="2.5" />
+        <circle cx="140" cy="55" r="12" fill="#22c55e" />
+        <path d="M135 55l4 4 7-8" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </svg>
+    );
+  }
+
+  if (game.slug === 'fruit-merge') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs>
+          <linearGradient id="fm-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fff5d6" />
+            <stop offset="55%" stopColor="#ffd8a8" />
+            <stop offset="100%" stopColor="#ffc2b4" />
+          </linearGradient>
+        </defs>
+        <rect width="240" height="128" rx="16" fill="url(#fm-bg)" />
+        <rect x="52" y="16" width="136" height="98" rx="16" fill="rgba(255,255,255,0.52)" stroke="#ffffff" strokeWidth="3" />
+        <circle cx="116" cy="78" r="30" fill="#22c55e" stroke="#15803d" strokeWidth="2.5" />
+        <circle cx="108" cy="75" r="2.5" fill="#1e293b" />
+        <circle cx="124" cy="75" r="2.5" fill="#1e293b" />
+        <path d="M112 82c2 2.5 6 2.5 8 0" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+        <circle cx="158" cy="88" r="19" fill="#ff9f1c" stroke="#ea580c" strokeWidth="2" />
+        <circle cx="153" cy="86" r="2" fill="#1e293b" />
+        <circle cx="163" cy="86" r="2" fill="#1e293b" />
+        <circle cx="78" cy="90" r="17" fill="#a855f7" stroke="#7e22ce" strokeWidth="2" />
+        <circle cx="74" cy="88" r="1.8" fill="#1e293b" />
+        <circle cx="82" cy="88" r="1.8" fill="#1e293b" />
+        <circle cx="120" cy="30" r="11" fill="#ff4d6d" stroke="#fff" strokeWidth="2" />
+      </svg>
+    );
+  }
+
+  if (game.slug === 'flow-connect') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs>
+          <linearGradient id="fc-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0f172a" />
+            <stop offset="55%" stopColor="#1e1b4b" />
+            <stop offset="100%" stopColor="#090d1a" />
+          </linearGradient>
+        </defs>
+        <rect width="240" height="128" rx="16" fill="url(#fc-bg)" />
+        <g stroke="rgba(148,163,184,0.18)" strokeWidth="1.5">
+          <line x1="60" y1="16" x2="60" y2="112" />
+          <line x1="100" y1="16" x2="100" y2="112" />
+          <line x1="140" y1="16" x2="140" y2="112" />
+          <line x1="180" y1="16" x2="180" y2="112" />
+          <line x1="36" y1="40" x2="204" y2="40" />
+          <line x1="36" y1="64" x2="204" y2="64" />
+          <line x1="36" y1="88" x2="204" y2="88" />
+        </g>
+        <path d="M56 32 H120 V96 H184" fill="none" stroke="#38bdf8" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M56 96 H88 V64 H184 V32" fill="none" stroke="#ff4d6d" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M148 32 V50" fill="none" stroke="#4ade80" strokeWidth="10" strokeLinecap="round" />
+        <circle cx="56" cy="32" r="9" fill="#38bdf8" />
+        <circle cx="184" cy="96" r="9" fill="#38bdf8" />
+        <circle cx="56" cy="96" r="9" fill="#ff4d6d" />
+        <circle cx="184" cy="32" r="9" fill="#ff4d6d" />
+        <circle cx="148" cy="32" r="9" fill="#4ade80" />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
       <defs>
@@ -94,6 +182,9 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
 const GAME_HIGHLIGHTS: Record<string, string[]> = {
   'water-sort': ['Playful Themes', 'Hint & Undo', 'Mystery Levels'],
   'block-blast': ['5 Block Styles', 'Combo Streaks', 'Board Themes'],
+  'tile-match': ['3D Layered Tiles', '7-Slot Tray', 'Zen Themes'],
+  'fruit-merge': ['Kawaii Physics', '11 Fruit Tiers', 'Juicy Combos'],
+  'flow-connect': ['Neon Pipes', '100% Solvable', 'Colorblind Assist'],
 };
 
 export function HomeView({ onSelectGame }: HomeViewProps) {
@@ -150,7 +241,7 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
             }}
           >
             <div className="pg-logo-badge" aria-hidden="true">
-              PG
+              <img src="/icons/icon-192.png" alt="" className="pg-logo-img" />
             </div>
             <div>
               <span className="pg-title">PocketGames</span>
@@ -257,14 +348,11 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
 
           <div className="pg-hero-visual" aria-hidden="true">
             <div className="pg-hero-preview-card">
-              <div className="pg-preview-mini-grid">
-                <div className="pg-mini-block" style={{ background: '#38bdf8' }} />
-                <div className="pg-mini-block" style={{ background: '#f43f5e' }} />
-                <div className="pg-mini-block" style={{ background: '#fbbf24' }} />
-                <div className="pg-mini-block" style={{ background: '#22c55e' }} />
-                <div className="pg-mini-block" style={{ background: '#a855f7' }} />
-                <div className="pg-mini-block" style={{ background: '#ec4899' }} />
-              </div>
+              <img
+                src="/icons/icon-512.png"
+                alt=""
+                className="pg-hero-logo-img"
+              />
               <div className="pg-preview-caption">
                 <strong>Pick a Game & Play</strong>
                 <span>Progress saves automatically</span>
@@ -503,7 +591,7 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
           <div className="pg-footer-brand">
             <div className="pg-brand">
               <div className="pg-logo-badge" aria-hidden="true">
-                PG
+                <img src="/icons/icon-192.png" alt="" className="pg-logo-img" />
               </div>
               <div>
                 <span className="pg-title">PocketGames</span>
@@ -532,6 +620,27 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
                 onClick={() => onSelectGame('block-blast')}
               >
                 Block Blast
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => onSelectGame('tile-match')}
+              >
+                Tile Match
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => onSelectGame('fruit-merge')}
+              >
+                Fruit Merge
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => onSelectGame('flow-connect')}
+              >
+                Flow Connect
               </button>
             </div>
 
@@ -694,8 +803,9 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
               <div className="pg-info-text">
                 <p>
                   PocketGames is an instant-play mobile puzzle arcade featuring
-                  Water Sort and Block Blast—built for smooth, distraction-free
-                  play on phones and desktops.
+                  Water Sort, Block Blast, Tile Match, Fruit Merge, and Flow
+                  Connect—built for smooth, distraction-free play on phones and
+                  desktops.
                 </p>
               </div>
             )}

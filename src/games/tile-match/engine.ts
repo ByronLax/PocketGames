@@ -1,0 +1,1442 @@
+import type { GameSdk } from '../../sdk/gameSdk';
+import { TileMatchAudio } from './audio';
+import './tile-match.css';
+
+type TmThemeId = 'zen-garden' | 'bakery-pastel' | 'sky-meadow' | 'midnight-zen';
+
+interface TmTheme {
+  id: TmThemeId;
+  name: string;
+  isDark: boolean;
+  cssBg: string;
+  topBg: string;
+  bottomBg: string;
+  trayBg: string;
+  trayBorder: string;
+}
+
+const TM_THEMES: readonly TmTheme[] = [
+  {
+    id: 'zen-garden',
+    name: 'Zen Garden',
+    isDark: false,
+    cssBg: 'linear-gradient(165deg, #dcfce7 0%, #fef9c3 52%, #fce7f3 100%)',
+    topBg: '#dcfce7',
+    bottomBg: '#fce7f3',
+    trayBg: 'rgba(255, 255, 255, 0.86)',
+    trayBorder: 'rgba(16, 185, 129, 0.42)',
+  },
+  {
+    id: 'bakery-pastel',
+    name: 'Sweet Bakery',
+    isDark: false,
+    cssBg: 'linear-gradient(165deg, #fff1f2 0%, #ffedd5 52%, #fbcfe8 100%)',
+    topBg: '#fff1f2',
+    bottomBg: '#fbcfe8',
+    trayBg: 'rgba(255, 255, 255, 0.88)',
+    trayBorder: 'rgba(236, 72, 153, 0.4)',
+  },
+  {
+    id: 'sky-meadow',
+    name: 'Sky Meadow',
+    isDark: false,
+    cssBg: 'linear-gradient(165deg, #bae6fd 0%, #e0f2fe 50%, #dcfce7 100%)',
+    topBg: '#bae6fd',
+    bottomBg: '#dcfce7',
+    trayBg: 'rgba(255, 255, 255, 0.88)',
+    trayBorder: 'rgba(14, 165, 233, 0.42)',
+  },
+  {
+    id: 'midnight-zen',
+    name: 'Midnight Zen',
+    isDark: true,
+    cssBg: 'linear-gradient(165deg, #172554 0%, #1e1b4b 55%, #090e1d 100%)',
+    topBg: '#172554',
+    bottomBg: '#090e1d',
+    trayBg: 'rgba(15, 23, 42, 0.82)',
+    trayBorder: 'rgba(56, 189, 248, 0.4)',
+  },
+];
+
+const TILE_TYPES: readonly { icon: string; tint: string }[] = [
+  { icon: '🍓', tint: '#ffe4e6' },
+  { icon: '🍊', tint: '#ffedd5' },
+  { icon: '🍋', tint: '#fef9c3' },
+  { icon: '🥝', tint: '#dcfce7' },
+  { icon: '🫐', tint: '#dbeafe' },
+  { icon: '🍇', tint: '#f3e8ff' },
+  { icon: '🍑', tint: '#fce7f3' },
+  { icon: '🍒', tint: '#fee2e2' },
+  { icon: '🌸', tint: '#fdf2f8' },
+  { icon: '⭐', tint: '#fef3c7' },
+  { icon: '🍩', tint: '#fae8ff' },
+  { icon: '🧁', tint: '#e0f2fe' },
+];
+
+interface BoardTile {
+  id: number;
+  typeId: number;
+  gx: number; // grid half-units (e.g., 0, 1, 2... where 2 = 1 tile width)
+  gy: number;
+  layer: number;
+  removed: boolean;
+}
+
+interface TrayTile {
+  id: number;
+  typeId: number;
+  fromBoardId: number;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+}
+
+interface PopParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+const TRAY_CAPACITY = 7;
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class TileMatchEngine {
+  private readonly container: HTMLElement;
+  private readonly sdk: GameSdk;
+  private readonly audio: TileMatchAudio;
+
+  private currentLevel = 1;
+  private unlockedLevel = 1;
+  private selectedTheme: TmThemeId = 'zen-garden';
+  private sfxVolume = 0.85;
+  private bgmVolume = 0.45;
+  private localMuted = false;
+
+  private viewMode: 'home' | 'play' = 'home';
+  private activeModal: 'none' | 'levels' | 'themes' | 'settings' | 'howto' = 'none';
+  private playState: 'playing' | 'won' | 'failed' = 'playing';
+
+  private tiles: BoardTile[] = [];
+  private tray: TrayTile[] = [];
+  private undoStack: Array<{ boardId: number; trayId: number }> = [];
+  private particles: PopParticle[] = [];
+  private combo = 0;
+  private reviveUsed = false;
+
+  // Layout
+  private width = 0;
+  private height = 0;
+  private dpr = 1;
+  private tileW = 54;
+  private tileH = 62;
+  private boardOriginX = 0;
+  private boardOriginY = 0;
+  private trayRect = { x: 0, y: 0, w: 0, h: 0 };
+
+  // DOM
+  private rootEl: HTMLDivElement;
+  private homeEl!: HTMLDivElement;
+  private playEl!: HTMLDivElement;
+  private stageEl!: HTMLDivElement;
+  private canvas!: HTMLCanvasElement;
+  private ctx!: CanvasRenderingContext2D;
+  private modalHost!: HTMLDivElement;
+  private resultHost!: HTMLDivElement;
+  private homeLvlEl!: HTMLSpanElement;
+  private hudLvlEl!: HTMLButtonElement;
+  private undoBtn!: HTMLButtonElement;
+  private soundBtns: HTMLButtonElement[] = [];
+  private toastEl: HTMLDivElement | null = null;
+
+  private rafId: number | null = null;
+  private lastTs = 0;
+  private paused = false;
+  private adPaused = false;
+  private destroyed = false;
+  private timers = new Set<number>();
+
+  private resizeObserver: ResizeObserver | null = null;
+  private unsubRestart: (() => void) | null = null;
+  private unsubPause: (() => void) | null = null;
+  private unsubMute: (() => void) | null = null;
+  private unsubBack: (() => void) | null = null;
+  private unsubAd: (() => void) | null = null;
+  private unsubGamepad: (() => void) | null = null;
+  private gpCursorTileId: number | null = null;
+
+  constructor(container: HTMLElement, sdk: GameSdk) {
+    this.container = container;
+    this.sdk = sdk;
+
+    this.unlockedLevel = Math.max(
+      1,
+      this.sdk.storage.get<number>('unlockedLevel', 1),
+      this.sdk.getBestScore()
+    );
+    this.currentLevel = Math.min(
+      this.unlockedLevel,
+      Math.max(1, this.sdk.storage.get<number>('currentLevel', 1))
+    );
+    const savedTheme = this.sdk.storage.get<TmThemeId>('theme', 'zen-garden');
+    this.selectedTheme = TM_THEMES.some((t) => t.id === savedTheme)
+      ? savedTheme
+      : 'zen-garden';
+    this.sfxVolume = this.sdk.storage.get<number>('sfxVolume', 0.85);
+    this.bgmVolume = this.sdk.storage.get<number>('bgmVolume', 0.45);
+    this.localMuted = this.sdk.storage.get<boolean>('muted', false);
+
+    this.audio = new TileMatchAudio(
+      () => this.sdk.isMuted() || this.localMuted,
+      () => this.sfxVolume,
+      () => this.bgmVolume
+    );
+
+    this.rootEl = document.createElement('div');
+    this.rootEl.className = 'tm-root';
+    this.buildDom();
+    this.container.appendChild(this.rootEl);
+
+    this.rootEl.addEventListener('pointerdown', this.onUnlockAudio, { passive: true });
+    this.canvas.addEventListener('pointerdown', this.onCanvasPointerDown);
+    window.addEventListener('keydown', this.onKeyDown);
+
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(this.stageEl);
+
+    this.unsubRestart = this.sdk.on('restart', () => this.loadLevel(this.currentLevel));
+    this.unsubPause = this.sdk.on('pause', ({ paused }) => {
+      this.paused = paused;
+      if (paused) this.audio.suspend();
+      else if (!this.destroyed) {
+        this.audio.resume();
+        this.lastTs = performance.now();
+        this.ensureLoop();
+      }
+    });
+    this.unsubMute = this.sdk.on('mute', () => {
+      this.audio.syncVolumes();
+      this.syncSoundButtons();
+    });
+    this.unsubBack =
+      this.sdk.onBackRequest?.(() => {
+        if (this.activeModal !== 'none') {
+          this.closeModal();
+          return true;
+        }
+        if (this.viewMode === 'play') {
+          this.setViewMode('home');
+          return true;
+        }
+        return false;
+      }) ?? null;
+    this.unsubAd = this.sdk.onAdLifecycle({
+      onPause: () => {
+        this.adPaused = true;
+        this.audio.suspend();
+      },
+      onResume: () => {
+        this.adPaused = false;
+        if (!this.destroyed && !this.paused) {
+          this.audio.resume();
+          this.lastTs = performance.now();
+          this.ensureLoop();
+        }
+      },
+    });
+    this.unsubGamepad =
+      this.sdk.onGamepad?.((action) => {
+        if (
+          this.paused ||
+          this.adPaused ||
+          this.viewMode !== 'play' ||
+          this.activeModal !== 'none' ||
+          this.playState !== 'playing'
+        ) {
+          return false;
+        }
+        this.audio.unlock();
+        const unlocked = this.tiles.filter((t) => !t.removed && !this.isTileBlocked(t));
+        if (unlocked.length === 0) return false;
+
+        let cur = unlocked.find((t) => t.id === this.gpCursorTileId) ?? null;
+        if (!cur) {
+          cur = unlocked[0];
+          this.gpCursorTileId = cur.id;
+        }
+
+        if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+          const cp = this.getTilePos(cur);
+          let best: BoardTile | null = null;
+          let bestScore = Infinity;
+          for (const t of unlocked) {
+            if (t.id === cur.id) continue;
+            const tp = this.getTilePos(t);
+            const dx = tp.x - cp.x;
+            const dy = tp.y - cp.y;
+            let primary = 0;
+            let secondary = 0;
+            if (action === 'right') {
+              if (dx <= 6) continue;
+              primary = dx;
+              secondary = Math.abs(dy);
+            } else if (action === 'left') {
+              if (dx >= -6) continue;
+              primary = -dx;
+              secondary = Math.abs(dy);
+            } else if (action === 'down') {
+              if (dy <= 6) continue;
+              primary = dy;
+              secondary = Math.abs(dx);
+            } else {
+              if (dy >= -6) continue;
+              primary = -dy;
+              secondary = Math.abs(dx);
+            }
+            const score = primary + secondary * 2.2;
+            if (score < bestScore) {
+              bestScore = score;
+              best = t;
+            }
+          }
+          if (best) {
+            this.gpCursorTileId = best.id;
+            this.audio.playTap();
+          }
+          return true;
+        }
+        if (action === 'confirm') {
+          const pos = this.getTilePos(cur);
+          this.pickTile(cur, pos.x, pos.y);
+          const next = this.tiles.find((t) => !t.removed && !this.isTileBlocked(t));
+          this.gpCursorTileId = next ? next.id : null;
+          return true;
+        }
+        if (action === 'x') {
+          this.onUndo();
+          return true;
+        }
+        if (action === 'y') {
+          void this.onAutoMatchHint();
+          return true;
+        }
+        if (action === 'rb') {
+          void this.onShuffle();
+          return true;
+        }
+        return false;
+      }) ?? null;
+
+    this.applyTheme();
+    this.loadLevel(this.currentLevel);
+    this.setViewMode('home');
+    this.handleResize();
+    this.sdk.reportReady('Tile Match');
+    this.ensureLoop();
+  }
+
+  private getTheme(): TmTheme {
+    return TM_THEMES.find((t) => t.id === this.selectedTheme) ?? TM_THEMES[0];
+  }
+
+  private applyTheme(): void {
+    const t = this.getTheme();
+    this.rootEl.style.background = t.cssBg;
+    this.rootEl.classList.toggle('tm-dark', t.isDark);
+  }
+
+  private buildDom(): void {
+    this.soundBtns = [];
+
+    // HOME VIEW
+    this.homeEl = document.createElement('div');
+    this.homeEl.className = 'tm-home';
+
+    const top = document.createElement('div');
+    top.className = 'tm-top-bar';
+
+    const hubBtn = document.createElement('button');
+    hubBtn.type = 'button';
+    hubBtn.className = 'tm-pill-btn';
+    hubBtn.textContent = '← PocketGames Hub';
+    hubBtn.addEventListener('click', () => {
+      this.audio.playTap();
+      this.sdk.exitToHub?.();
+    });
+
+    const right = document.createElement('div');
+    right.className = 'tm-top-right';
+
+    const homeSound = document.createElement('button');
+    homeSound.type = 'button';
+    homeSound.className = 'tm-icon-btn';
+    homeSound.addEventListener('click', this.toggleSound);
+    this.soundBtns.push(homeSound);
+
+    const homeSettings = document.createElement('button');
+    homeSettings.type = 'button';
+    homeSettings.className = 'tm-icon-btn';
+    homeSettings.textContent = '⚙';
+    homeSettings.setAttribute('aria-label', 'Settings');
+    homeSettings.addEventListener('click', () => {
+      this.audio.playTap();
+      this.openModal('settings');
+    });
+
+    right.append(homeSound, homeSettings);
+    top.append(hubBtn, right);
+
+    const hero = document.createElement('div');
+    hero.className = 'tm-hero';
+    hero.innerHTML = `
+      <span class="tm-chip">Triple Tile Zen Puzzle</span>
+      <h1 class="tm-title">TILE MATCH</h1>
+      <p class="tm-sub">Match 3 cozy tiles in your tray to clear layered stacks</p>
+      <div class="tm-hero-tiles">
+        <div class="tm-hero-tile">🍓</div>
+        <div class="tm-hero-tile">🌸</div>
+        <div class="tm-hero-tile">🧁</div>
+      </div>
+    `;
+
+    const actions = document.createElement('div');
+    actions.className = 'tm-home-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'tm-play-cta';
+    const playLabel = document.createElement('span');
+    playLabel.textContent = '▶ PLAY';
+    this.homeLvlEl = document.createElement('span');
+    this.homeLvlEl.className = 'tm-play-lvl';
+    playBtn.append(playLabel, this.homeLvlEl);
+    playBtn.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playTilePick();
+      this.setViewMode('play');
+    });
+
+    const row = document.createElement('div');
+    row.className = 'tm-secondary-row';
+    const makeTile = (label: string, onClick: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tm-lobby-tile';
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    row.append(
+      makeTile('Levels', () => {
+        this.audio.playTap();
+        this.openModal('levels');
+      }),
+      makeTile('Themes', () => {
+        this.audio.playTap();
+        this.openModal('themes');
+      }),
+      makeTile('How to Play', () => {
+        this.audio.playTap();
+        this.openModal('howto');
+      })
+    );
+
+    actions.append(playBtn, row);
+    this.homeEl.append(top, hero, actions);
+
+    // PLAY VIEW
+    this.playEl = document.createElement('div');
+    this.playEl.className = 'tm-play';
+
+    const hud = document.createElement('header');
+    hud.className = 'tm-hud';
+
+    const hudLeft = document.createElement('div');
+    hudLeft.className = 'tm-hud-left';
+    const backHome = document.createElement('button');
+    backHome.type = 'button';
+    backHome.className = 'tm-icon-btn';
+    backHome.textContent = '⌂';
+    backHome.setAttribute('aria-label', 'Tile Match Home');
+    backHome.addEventListener('click', () => {
+      this.audio.playTap();
+      this.setViewMode('home');
+    });
+    hudLeft.appendChild(backHome);
+
+    this.hudLvlEl = document.createElement('button');
+    this.hudLvlEl.type = 'button';
+    this.hudLvlEl.className = 'tm-level-pill';
+    this.hudLvlEl.addEventListener('click', () => {
+      this.audio.playTap();
+      this.openModal('levels');
+    });
+
+    const hudRight = document.createElement('div');
+    hudRight.className = 'tm-hud-right';
+    const playSound = document.createElement('button');
+    playSound.type = 'button';
+    playSound.className = 'tm-icon-btn';
+    playSound.addEventListener('click', this.toggleSound);
+    this.soundBtns.push(playSound);
+
+    const playSettings = document.createElement('button');
+    playSettings.type = 'button';
+    playSettings.className = 'tm-icon-btn';
+    playSettings.textContent = '⚙';
+    playSettings.setAttribute('aria-label', 'Settings');
+    playSettings.addEventListener('click', () => {
+      this.audio.playTap();
+      this.openModal('settings');
+    });
+
+    hudRight.append(playSound, playSettings);
+    hud.append(hudLeft, this.hudLvlEl, hudRight);
+
+    this.stageEl = document.createElement('div');
+    this.stageEl.className = 'tm-stage';
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'tm-canvas';
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not init 2D context for Tile Match');
+    this.ctx = ctx;
+    this.stageEl.appendChild(this.canvas);
+
+    // Bottom helper dock
+    const dock = document.createElement('div');
+    dock.className = 'tm-dock';
+
+    this.undoBtn = document.createElement('button');
+    this.undoBtn.type = 'button';
+    this.undoBtn.className = 'tm-dock-btn';
+    this.undoBtn.innerHTML = '<span>↩</span><span>Undo</span>';
+    this.undoBtn.addEventListener('click', this.onUndo);
+
+    const hintBtn = document.createElement('button');
+    hintBtn.type = 'button';
+    hintBtn.className = 'tm-dock-btn is-accent';
+    hintBtn.innerHTML = '<span>💡</span><span>Match 3</span>';
+    hintBtn.addEventListener('click', () => {
+      void this.onAutoMatchHint();
+    });
+
+    const shuffleBtn = document.createElement('button');
+    shuffleBtn.type = 'button';
+    shuffleBtn.className = 'tm-dock-btn';
+    shuffleBtn.innerHTML = '<span>🔀</span><span>Shuffle</span>';
+    shuffleBtn.addEventListener('click', () => {
+      void this.onShuffle();
+    });
+
+    const restartBtn = document.createElement('button');
+    restartBtn.type = 'button';
+    restartBtn.className = 'tm-dock-btn';
+    restartBtn.innerHTML = '<span>↻</span><span>Restart</span>';
+    restartBtn.addEventListener('click', () => {
+      this.audio.playTap();
+      this.loadLevel(this.currentLevel);
+    });
+
+    dock.append(this.undoBtn, hintBtn, shuffleBtn, restartBtn);
+    this.playEl.append(hud, this.stageEl, dock);
+
+    this.resultHost = document.createElement('div');
+    this.modalHost = document.createElement('div');
+
+    this.rootEl.append(this.homeEl, this.playEl, this.resultHost, this.modalHost);
+    this.syncSoundButtons();
+  }
+
+  private onUnlockAudio = (): void => {
+    this.audio.unlock();
+  };
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this.activeModal !== 'none') {
+      this.closeModal();
+    }
+  };
+
+  private toggleSound = (): void => {
+    if (this.sdk.isMuted()) {
+      this.sdk.setMuted(false);
+      this.localMuted = false;
+    } else {
+      this.localMuted = !this.localMuted;
+    }
+    this.sdk.storage.set('muted', this.localMuted);
+    this.audio.syncVolumes();
+    this.syncSoundButtons();
+    if (!this.sdk.isMuted() && !this.localMuted) {
+      this.audio.unlock();
+      this.audio.playTap();
+    }
+  };
+
+  private syncSoundButtons(): void {
+    const on =
+      !this.sdk.isMuted() &&
+      !this.localMuted &&
+      (this.sfxVolume > 0 || this.bgmVolume > 0);
+    for (const btn of this.soundBtns) {
+      btn.textContent = on ? '🔊' : '🔇';
+      btn.setAttribute('aria-label', on ? 'Mute sound' : 'Unmute sound');
+    }
+  }
+
+  private setViewMode(mode: 'home' | 'play'): void {
+    this.viewMode = mode;
+    this.homeEl.style.display = mode === 'home' ? 'flex' : 'none';
+    this.playEl.style.display = mode === 'play' ? 'flex' : 'none';
+    this.homeLvlEl.textContent = `Level ${this.currentLevel}`;
+    if (mode === 'play') this.handleResize();
+  }
+
+  // =========================
+  // LEVEL GENERATION & RULES
+  // =========================
+  private loadLevel(level: number): void {
+    this.currentLevel = Math.max(1, level);
+    this.playState = 'playing';
+    this.tray = [];
+    this.undoStack = [];
+    this.particles = [];
+    this.combo = 0;
+    this.reviveUsed = false;
+    this.resultHost.innerHTML = '';
+
+    this.sdk.storage.set('currentLevel', this.currentLevel);
+    this.sdk.setBestScore(this.unlockedLevel);
+    this.sdk.reportScore(this.currentLevel, { unlockedLevel: this.unlockedLevel });
+
+    // Generate balanced multi-layer layout (always a multiple of 3 tiles!)
+    const rand = mulberry32(this.currentLevel * 9137 + 42);
+    const numTypes = Math.min(TILE_TYPES.length, 4 + Math.floor((this.currentLevel - 1) / 2));
+    const triplesCount = Math.min(18, 6 + this.currentLevel * 2); // 24 tiles on Lvl 1 -> up to 54 tiles
+    const totalTiles = triplesCount * 3;
+
+    const slots: Array<{ gx: number; gy: number; layer: number }> = [];
+    // Layer 0: 5x4 grid (20 slots) -> gx in 0,2,4,6,8; gy in 0,2,4,6
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 5; c++) {
+        slots.push({ gx: c * 2, gy: r * 2, layer: 0 });
+      }
+    }
+    // Layer 1: offset 4x3 grid (12 slots) centered over Layer 0
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        slots.push({ gx: c * 2 + 1, gy: r * 2 + 1, layer: 1 });
+      }
+    }
+    // Layer 2: 3x3 grid (9 slots)
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        slots.push({ gx: c * 2 + 2, gy: r * 2 + 1, layer: 2 });
+      }
+    }
+    // Layer 3: 4x3 extra high stack for deeper levels
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        slots.push({ gx: c * 2 + 1, gy: r * 2 + 1, layer: 3 });
+      }
+    }
+
+    const chosenSlots = slots.slice(0, totalTiles);
+    const typePool: number[] = [];
+    for (let t = 0; t < triplesCount; t++) {
+      const typeId = t % numTypes;
+      typePool.push(typeId, typeId, typeId);
+    }
+    // Shuffle types
+    for (let i = typePool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = typePool[i];
+      typePool[i] = typePool[j];
+      typePool[j] = tmp;
+    }
+
+    this.tiles = chosenSlots.map((s, idx) => ({
+      id: idx + 1,
+      typeId: typePool[idx],
+      gx: s.gx,
+      gy: s.gy,
+      layer: s.layer,
+      removed: false,
+    }));
+
+    this.hudLvlEl.textContent = `Level ${this.currentLevel}`;
+    this.homeLvlEl.textContent = `Level ${this.currentLevel}`;
+    this.syncControls();
+    this.computeLayout();
+  }
+
+  private isTileBlocked(tile: BoardTile): boolean {
+    if (tile.removed) return true;
+    for (const other of this.tiles) {
+      if (other.removed || other.layer <= tile.layer) continue;
+      if (Math.abs(other.gx - tile.gx) < 2 && Math.abs(other.gy - tile.gy) < 2) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private syncControls(): void {
+    this.undoBtn.disabled = this.undoStack.length === 0 || this.playState !== 'playing';
+  }
+
+  private handleResize(): void {
+    const rect = this.stageEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    this.width = rect.width;
+    this.height = rect.height;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+    this.computeLayout();
+    this.render();
+  }
+
+  private computeLayout(): void {
+    const padX = 14;
+    const trayH = 68;
+    const trayW = Math.min(this.width - padX * 2, 410);
+    this.trayRect = {
+      x: (this.width - trayW) / 2,
+      y: this.height - trayH - 10,
+      w: trayW,
+      h: trayH,
+    };
+
+    const availW = Math.min(this.width - padX * 2, 380);
+    const availH = Math.max(180, this.trayRect.y - 24);
+    this.tileW = Math.max(42, Math.min(62, availW / 5.4, availH / 4.8));
+    this.tileH = Math.round(this.tileW * 1.14);
+
+    // Board spans gx 0..8 (5 tiles wide) and gy 0..6 (4 tiles tall)
+    const boardW = 5 * this.tileW;
+    const boardH = 4 * this.tileH;
+    this.boardOriginX = (this.width - boardW) / 2;
+    this.boardOriginY = Math.max(12, (this.trayRect.y - boardH) / 2 - 4);
+    this.recomputeTrayTargets();
+  }
+
+  private getTilePos(tile: BoardTile): { x: number; y: number } {
+    return {
+      x: this.boardOriginX + (tile.gx / 2) * this.tileW,
+      y: this.boardOriginY + (tile.gy / 2) * this.tileH - tile.layer * 5,
+    };
+  }
+
+  private recomputeTrayTargets(): void {
+    const slotW = (this.trayRect.w - 16) / TRAY_CAPACITY;
+    const tileDrawW = Math.min(slotW - 4, this.tileW * 0.84);
+    const tileDrawH = tileDrawW * 1.12;
+    const y = this.trayRect.y + (this.trayRect.h - tileDrawH) / 2;
+    this.tray.forEach((t, idx) => {
+      t.targetX = this.trayRect.x + 8 + idx * slotW + (slotW - tileDrawW) / 2;
+      t.targetY = y;
+    });
+  }
+
+  private onCanvasPointerDown = (e: PointerEvent): void => {
+    if (
+      this.paused ||
+      this.adPaused ||
+      this.viewMode !== 'play' ||
+      this.activeModal !== 'none' ||
+      this.playState !== 'playing'
+    ) {
+      return;
+    }
+
+    const rect = this.canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    // Hit-test from highest layer down
+    const candidates = this.tiles
+      .filter((t) => !t.removed && !this.isTileBlocked(t))
+      .sort((a, b) => b.layer - a.layer);
+
+    for (const tile of candidates) {
+      const pos = this.getTilePos(tile);
+      if (
+        px >= pos.x &&
+        px <= pos.x + this.tileW &&
+        py >= pos.y &&
+        py <= pos.y + this.tileH
+      ) {
+        this.pickTile(tile, pos.x, pos.y);
+        return;
+      }
+    }
+  };
+
+  private pickTile(tile: BoardTile, startX: number, startY: number): void {
+    if (this.tray.length >= TRAY_CAPACITY) return;
+    tile.removed = true;
+    this.audio.playTilePick();
+
+    const trayItem: TrayTile = {
+      id: Date.now() + Math.random(),
+      typeId: tile.typeId,
+      fromBoardId: tile.id,
+      x: startX,
+      y: startY,
+      targetX: startX,
+      targetY: startY,
+    };
+
+    // Group next to matching tile in tray (classic Tile Master UX!)
+    let insertIdx = this.tray.length;
+    for (let i = this.tray.length - 1; i >= 0; i--) {
+      if (this.tray[i].typeId === tile.typeId) {
+        insertIdx = i + 1;
+        break;
+      }
+    }
+    this.tray.splice(insertIdx, 0, trayItem);
+    this.undoStack.push({ boardId: tile.id, trayId: trayItem.id });
+    this.recomputeTrayTargets();
+    this.syncControls();
+
+    // Check for triple match
+    this.resolveTrayMatches();
+  }
+
+  private resolveTrayMatches(): void {
+    const counts = new Map<number, number[]>();
+    this.tray.forEach((t, idx) => {
+      const arr = counts.get(t.typeId) ?? [];
+      arr.push(idx);
+      counts.set(t.typeId, arr);
+    });
+
+    for (const [, indices] of counts) {
+      if (indices.length >= 3) {
+        const removeSet = new Set(indices.slice(0, 3));
+        const removedItems = this.tray.filter((_, i) => removeSet.has(i));
+        this.tray = this.tray.filter((_, i) => !removeSet.has(i));
+        // Clear matched items from undoStack
+        const removedTrayIds = new Set(removedItems.map((r) => r.id));
+        this.undoStack = this.undoStack.filter((u) => !removedTrayIds.has(u.trayId));
+
+        this.combo++;
+        this.audio.playMatch(this.combo);
+        for (const item of removedItems) {
+          this.spawnBurst(item.targetX + 20, item.targetY + 22, '#34d399', 8);
+        }
+        this.recomputeTrayTargets();
+        this.syncControls();
+
+        // Check win
+        if (this.tiles.every((t) => t.removed) && this.tray.length === 0) {
+          this.handleWin();
+        }
+        return;
+      }
+    }
+
+    // No match -> check tray full (Game Over)
+    if (this.tray.length >= TRAY_CAPACITY) {
+      this.handleFail();
+    }
+  }
+
+  private onUndo = (): void => {
+    if (this.playState !== 'playing' || this.undoStack.length === 0) return;
+    const last = this.undoStack.pop()!;
+    const trayIdx = this.tray.findIndex((t) => t.id === last.trayId);
+    if (trayIdx !== -1) this.tray.splice(trayIdx, 1);
+    const boardTile = this.tiles.find((t) => t.id === last.boardId);
+    if (boardTile) boardTile.removed = false;
+    this.audio.playUndo();
+    this.recomputeTrayTargets();
+    this.syncControls();
+  };
+
+  private async onAutoMatchHint(): Promise<void> {
+    if (this.playState !== 'playing') return;
+    const res = await this.sdk.requestRewarded('tile_match_hint');
+    if (this.destroyed || res === 'dismissed') return;
+
+    // Pick a type that exists in tray (or any remaining type) and clear a full triple
+    const remaining = this.tiles.filter((t) => !t.removed);
+    if (remaining.length === 0) return;
+    const targetType =
+      this.tray.length > 0 ? this.tray[0].typeId : remaining[0].typeId;
+
+    const fromTray = this.tray.filter((t) => t.typeId === targetType);
+    const need = Math.max(0, 3 - fromTray.length);
+    const fromBoard = remaining.filter((t) => t.typeId === targetType).slice(0, need);
+
+    let removedFromTray = 0;
+    this.tray = this.tray.filter((t) => {
+      if (t.typeId === targetType && removedFromTray < 3) {
+        removedFromTray++;
+        return false;
+      }
+      return true;
+    });
+    for (const bt of fromBoard) {
+      bt.removed = true;
+      const p = this.getTilePos(bt);
+      this.spawnBurst(p.x + this.tileW / 2, p.y + this.tileH / 2, '#fbbf24', 10);
+    }
+
+    this.undoStack = [];
+    this.audio.playMatch(2);
+    this.recomputeTrayTargets();
+    this.syncControls();
+    this.showToast('Matched 3 tiles!');
+
+    if (this.tiles.every((t) => t.removed) && this.tray.length === 0) {
+      this.handleWin();
+    }
+  }
+
+  private async onShuffle(): Promise<void> {
+    if (this.playState !== 'playing') return;
+    const res = await this.sdk.requestRewarded('tile_match_shuffle');
+    if (this.destroyed || res === 'dismissed') return;
+
+    const remaining = this.tiles.filter((t) => !t.removed);
+    const types = remaining.map((t) => t.typeId);
+    for (let i = types.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = types[i];
+      types[i] = types[j];
+      types[j] = tmp;
+    }
+    remaining.forEach((t, idx) => {
+      t.typeId = types[idx];
+    });
+    this.audio.playShuffle();
+    this.showToast('Board shuffled!');
+  }
+
+  private handleWin(): void {
+    this.playState = 'won';
+    const nextLevel = this.currentLevel + 1;
+    if (nextLevel > this.unlockedLevel) {
+      this.unlockedLevel = nextLevel;
+      this.sdk.storage.set('unlockedLevel', this.unlockedLevel);
+    }
+    this.sdk.reportScore(this.unlockedLevel, { completedLevel: this.currentLevel });
+    this.audio.playWin();
+
+    this.resultHost.innerHTML = '';
+    const overlay = document.createElement('div');
+    overlay.className = 'tm-overlay';
+    const card = document.createElement('div');
+    card.className = 'tm-card';
+    card.style.textAlign = 'center';
+    card.innerHTML = `
+      <h2 class="tm-modal-title" style="font-size:1.5rem;margin-bottom:6px">Level ${this.currentLevel} Cleared!</h2>
+      <p style="margin:0;opacity:0.8">All tiles matched cleanly!</p>
+    `;
+    const actions = document.createElement('div');
+    actions.className = 'tm-result-actions';
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'tm-btn-primary';
+    nextBtn.textContent = `Next Level (${nextLevel}) →`;
+    nextBtn.addEventListener('click', () => {
+      nextBtn.disabled = true;
+      this.audio.playTap();
+      void this.sdk
+        .showInterstitial('tile_match_next_level')
+        .catch(() => {})
+        .finally(() => {
+          if (!this.destroyed) this.loadLevel(nextLevel);
+        });
+    });
+
+    const homeBtn = document.createElement('button');
+    homeBtn.type = 'button';
+    homeBtn.className = 'tm-btn-secondary';
+    homeBtn.textContent = 'Tile Match Home';
+    homeBtn.addEventListener('click', () => {
+      this.audio.playTap();
+      this.loadLevel(nextLevel);
+      this.setViewMode('home');
+    });
+
+    actions.append(nextBtn, homeBtn);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    this.resultHost.appendChild(overlay);
+  }
+
+  private handleFail(): void {
+    this.playState = 'failed';
+    this.audio.playFail();
+    this.sdk.reportGameOver(this.currentLevel, 'Tray full');
+
+    this.resultHost.innerHTML = '';
+    const overlay = document.createElement('div');
+    overlay.className = 'tm-overlay';
+    const card = document.createElement('div');
+    card.className = 'tm-card';
+    card.style.textAlign = 'center';
+    card.innerHTML = `
+      <h2 class="tm-modal-title" style="font-size:1.45rem;margin-bottom:6px">Tray Full!</h2>
+      <p style="margin:0;opacity:0.8">Return 3 tiles to keep playing or try again.</p>
+    `;
+    const actions = document.createElement('div');
+    actions.className = 'tm-result-actions';
+
+    if (!this.reviveUsed) {
+      const reviveBtn = document.createElement('button');
+      reviveBtn.type = 'button';
+      reviveBtn.className = 'tm-btn-revive';
+      reviveBtn.textContent = 'Continue — Free 3 Slots (1×)';
+      reviveBtn.addEventListener('click', () => {
+        void this.handleRevive(reviveBtn);
+      });
+      actions.appendChild(reviveBtn);
+    }
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'tm-btn-primary';
+    retryBtn.textContent = '↻ Try Again';
+    retryBtn.addEventListener('click', () => {
+      this.audio.playTap();
+      this.loadLevel(this.currentLevel);
+    });
+
+    actions.appendChild(retryBtn);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    this.resultHost.appendChild(overlay);
+  }
+
+  private async handleRevive(btn: HTMLButtonElement): Promise<void> {
+    btn.disabled = true;
+    const res = await this.sdk.requestRewarded('tile_match_revive');
+    if (this.destroyed) return;
+    if (res === 'dismissed') {
+      btn.disabled = false;
+      return;
+    }
+
+    this.reviveUsed = true;
+    this.playState = 'playing';
+    this.resultHost.innerHTML = '';
+
+    // Return last 3 tray tiles back to their board positions
+    const returned = this.tray.splice(Math.max(0, this.tray.length - 3), 3);
+    for (const item of returned) {
+      const bt = this.tiles.find((t) => t.id === item.fromBoardId);
+      if (bt) bt.removed = false;
+    }
+    this.recomputeTrayTargets();
+    this.syncControls();
+    this.audio.playShuffle();
+    this.showToast('3 tray slots freed!');
+  }
+
+  // =========================
+  // MODALS
+  // =========================
+  private openModal(m: 'levels' | 'themes' | 'settings' | 'howto'): void {
+    this.activeModal = m;
+    this.renderModal();
+  }
+
+  private closeModal = (): void => {
+    this.activeModal = 'none';
+    this.modalHost.innerHTML = '';
+  };
+
+  private renderModal(): void {
+    this.modalHost.innerHTML = '';
+    if (this.activeModal === 'none') return;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'tm-overlay';
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.closeModal();
+    });
+
+    const card = document.createElement('div');
+    card.className = 'tm-card';
+
+    const head = document.createElement('div');
+    head.className = 'tm-modal-head';
+    const title = document.createElement('h3');
+    title.className = 'tm-modal-title';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '✕';
+    closeBtn.style.fontWeight = '900';
+    closeBtn.style.padding = '4px 8px';
+    closeBtn.addEventListener('click', this.closeModal);
+    head.append(title, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'tm-modal-body';
+
+    if (this.activeModal === 'settings') {
+      title.textContent = 'Settings';
+      body.append(
+        this.makeSlider('Background Music', this.bgmVolume, (v) => {
+          this.bgmVolume = v;
+          this.localMuted = false;
+          this.sdk.storage.set('bgmVolume', v);
+          this.audio.unlock();
+          this.audio.syncVolumes();
+          this.syncSoundButtons();
+        }),
+        this.makeSlider(
+          'Sound Effects',
+          this.sfxVolume,
+          (v) => {
+            this.sfxVolume = v;
+            this.localMuted = false;
+            this.sdk.storage.set('sfxVolume', v);
+            this.audio.unlock();
+            this.audio.syncVolumes();
+            this.syncSoundButtons();
+          },
+          () => {
+            if (this.sfxVolume > 0) this.audio.playTilePick();
+          }
+        )
+      );
+    } else if (this.activeModal === 'themes') {
+      title.textContent = 'Themes';
+      const grid = document.createElement('div');
+      grid.className = 'tm-theme-grid';
+      for (const t of TM_THEMES) {
+        const c = document.createElement('button');
+        c.type = 'button';
+        c.className = `tm-theme-card${t.id === this.selectedTheme ? ' is-active' : ''}`;
+        c.innerHTML = `<div class="tm-theme-swatch" style="background:${t.cssBg}"></div><strong>${t.name}</strong>`;
+        c.addEventListener('click', () => {
+          this.selectedTheme = t.id;
+          this.sdk.storage.set('theme', t.id);
+          this.applyTheme();
+          this.audio.playTilePick();
+          this.renderModal();
+        });
+        grid.appendChild(c);
+      }
+      body.appendChild(grid);
+    } else if (this.activeModal === 'levels') {
+      title.textContent = 'Select Level';
+      const grid = document.createElement('div');
+      grid.className = 'tm-level-grid';
+      const count = Math.max(16, this.unlockedLevel + 4);
+      for (let i = 1; i <= count; i++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `tm-level-cell${i === this.currentLevel ? ' is-current' : ''}`;
+        cell.disabled = i > this.unlockedLevel;
+        cell.textContent = i > this.unlockedLevel ? '🔒' : String(i);
+        cell.addEventListener('click', () => {
+          this.closeModal();
+          this.loadLevel(i);
+          this.setViewMode('play');
+        });
+        grid.appendChild(cell);
+      }
+      body.appendChild(grid);
+    } else if (this.activeModal === 'howto') {
+      title.textContent = 'How to Play';
+      body.innerHTML = `
+        <p style="margin:0;font-size:0.9rem;line-height:1.5">1. Tap any bright, uncovered tile to move it into your 7-slot tray.</p>
+        <p style="margin:0;font-size:0.9rem;line-height:1.5">2. Collect 3 identical tiles in the tray to pop them and free up space.</p>
+        <p style="margin:0;font-size:0.9rem;line-height:1.5">3. Clear every layer to win! Use Undo, Match 3, or Shuffle anytime.</p>
+      `;
+    }
+
+    card.append(head, body);
+    overlay.appendChild(card);
+    this.modalHost.appendChild(overlay);
+  }
+
+  private makeSlider(
+    label: string,
+    val: number,
+    onInput: (v: number) => void,
+    onChange?: () => void
+  ): HTMLDivElement {
+    const row = document.createElement('div');
+    row.className = 'tm-setting-row';
+    const head = document.createElement('div');
+    head.className = 'tm-slider-head';
+    const pct = document.createElement('span');
+    pct.textContent = `${Math.round(val * 100)}%`;
+    head.innerHTML = `<span>${label}</span>`;
+    head.appendChild(pct);
+
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '100';
+    input.value = String(Math.round(val * 100));
+    input.className = 'tm-range';
+    input.addEventListener('input', () => {
+      pct.textContent = `${input.value}%`;
+      onInput(Number(input.value) / 100);
+    });
+    if (onChange) input.addEventListener('change', onChange);
+    row.append(head, input);
+    return row;
+  }
+
+  private showToast(msg: string): void {
+    if (this.toastEl) this.toastEl.remove();
+    const t = document.createElement('div');
+    t.className = 'tm-toast';
+    t.textContent = msg;
+    this.rootEl.appendChild(t);
+    this.toastEl = t;
+    const id = window.setTimeout(() => {
+      this.timers.delete(id);
+      if (this.toastEl === t) {
+        t.remove();
+        this.toastEl = null;
+      }
+    }, 1800);
+    this.timers.add(id);
+  }
+
+  private spawnBurst(x: number, y: number, color: string, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 60 + Math.random() * 110;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 45,
+        size: 4 + Math.random() * 4,
+        color,
+        life: 0,
+        maxLife: 450 + Math.random() * 250,
+      });
+    }
+  }
+
+  // =========================
+  // RENDER LOOP
+  // =========================
+  private ensureLoop(): void {
+    if (this.rafId !== null || this.destroyed) return;
+    this.lastTs = performance.now();
+    this.rafId = requestAnimationFrame(this.tick);
+  }
+
+  private tick = (now: number): void => {
+    this.rafId = null;
+    if (this.destroyed || this.paused || this.adPaused) return;
+    const dt = Math.min(50, Math.max(0, now - this.lastTs));
+    this.lastTs = now;
+    const sec = dt / 1000;
+
+    if (this.viewMode === 'play') {
+      for (const item of this.tray) {
+        item.x += (item.targetX - item.x) * Math.min(1, dt / 65);
+        item.y += (item.targetY - item.y) * Math.min(1, dt / 65);
+      }
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life += dt;
+        p.x += p.vx * sec;
+        p.y += p.vy * sec;
+        p.vy += 260 * sec;
+        if (p.life >= p.maxLife) this.particles.splice(i, 1);
+      }
+      this.render();
+    }
+
+    this.rafId = requestAnimationFrame(this.tick);
+  };
+
+  private render(): void {
+    if (this.width <= 0 || this.height <= 0) return;
+    const ctx = this.ctx;
+    const theme = this.getTheme();
+
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, this.height);
+    bg.addColorStop(0, theme.topBg);
+    bg.addColorStop(1, theme.bottomBg);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Draw board tiles sorted by layer ascending
+    const sorted = this.tiles
+      .filter((t) => !t.removed)
+      .sort((a, b) => a.layer - b.layer || a.gy - b.gy);
+
+    for (const tile of sorted) {
+      const pos = this.getTilePos(tile);
+      const blocked = this.isTileBlocked(tile);
+      this.drawTile(ctx, pos.x, pos.y, this.tileW, this.tileH, tile.typeId, blocked);
+    }
+
+    // Draw 7-slot Tray
+    const tr = this.trayRect;
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.roundRect(tr.x, tr.y, tr.w, tr.h, 18);
+    ctx.fillStyle = theme.trayBg;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle =
+      this.tray.length >= TRAY_CAPACITY - 1 ? '#f43f5e' : theme.trayBorder;
+    ctx.stroke();
+
+    // Subtle 7 slot dividers
+    const slotW = (tr.w - 16) / TRAY_CAPACITY;
+    for (let i = 0; i < TRAY_CAPACITY; i++) {
+      ctx.beginPath();
+      ctx.roundRect(tr.x + 8 + i * slotW + 2, tr.y + 8, slotW - 4, tr.h - 16, 10);
+      ctx.fillStyle = theme.isDark
+        ? 'rgba(30, 41, 59, 0.6)'
+        : 'rgba(148, 163, 184, 0.14)';
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Draw tray tiles
+    const drawW = Math.min(slotW - 4, this.tileW * 0.84);
+    const drawH = drawW * 1.12;
+    for (const item of this.tray) {
+      this.drawTile(ctx, item.x, item.y, drawW, drawH, item.typeId, false);
+    }
+
+    // Particles
+    for (const p of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Controller cursor highlight on focused unlocked tile
+    if (this.gpCursorTileId !== null && this.playState === 'playing') {
+      const focused = this.tiles.find(
+        (t) => t.id === this.gpCursorTileId && !t.removed && !this.isTileBlocked(t)
+      );
+      if (focused) {
+        const pos = this.getTilePos(focused);
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.roundRect(pos.x - 3, pos.y - 3, this.tileW + 6, this.tileH + 9, Math.max(10, this.tileW * 0.24));
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private drawTile(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    typeId: number,
+    blocked: boolean
+  ): void {
+    const def = TILE_TYPES[typeId % TILE_TYPES.length];
+    const r = Math.max(8, w * 0.22);
+
+    ctx.save();
+    // 3D ceramic bottom edge
+    ctx.beginPath();
+    ctx.roundRect(x, y + 5, w, h, r);
+    ctx.fillStyle = blocked ? '#94a3b8' : '#cbd5e1';
+    ctx.fill();
+
+    // Tile face
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fillStyle = blocked ? '#e2e8f0' : '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = blocked ? 'rgba(100,116,139,0.3)' : 'rgba(148,163,184,0.45)';
+    ctx.stroke();
+
+    // Inner soft pastel well
+    ctx.beginPath();
+    ctx.roundRect(x + 4, y + 4, w - 8, h - 8, Math.max(5, r - 3));
+    ctx.fillStyle = def.tint;
+    ctx.globalAlpha = blocked ? 0.45 : 0.9;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Icon
+    ctx.font = `${Math.round(w * 0.54)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.globalAlpha = blocked ? 0.35 : 1;
+    ctx.fillText(def.icon, x + w / 2, y + h / 2 + 2);
+
+    // Dim overlay when covered by an upper tile
+    if (blocked) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h + 5, r);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers.clear();
+    this.rootEl.removeEventListener('pointerdown', this.onUnlockAudio);
+    this.canvas.removeEventListener('pointerdown', this.onCanvasPointerDown);
+    window.removeEventListener('keydown', this.onKeyDown);
+    this.resizeObserver?.disconnect();
+    this.unsubRestart?.();
+    this.unsubPause?.();
+    this.unsubMute?.();
+    this.unsubBack?.();
+    this.unsubAd?.();
+    this.unsubGamepad?.();
+    this.sdk.setBanner?.(false);
+    this.audio.dispose();
+    if (this.rootEl.parentNode === this.container) {
+      this.container.removeChild(this.rootEl);
+    }
+  }
+}

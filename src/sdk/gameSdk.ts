@@ -6,6 +6,7 @@ import {
   showInterstitialAd,
 } from './ads';
 import { createGameAudio } from './audio';
+import { gamepadManager, type GamepadActionHandler } from './gamepad';
 import { createNamespacedStorage } from './storage';
 import type {
   AdLifecycleHandlers,
@@ -16,6 +17,12 @@ import type {
   RewardedAdResult,
 } from './types';
 
+export type {
+  GamepadAction,
+  GamepadActionHandler,
+  GamepadLayout,
+  GamepadStateSnapshot,
+} from './gamepad';
 export type {
   AdLifecycleHandlers,
   GameAudio,
@@ -64,6 +71,25 @@ export function createGameSdk(
   const listeners = new Map<GameEventName, Set<GameEventHandler<GameEventName>>>();
   const backHandlers = new Set<() => boolean>();
   const adLifecycleHandlers = new Set<AdLifecycleHandlers>();
+  const gamepadUnsubs = new Set<() => void>();
+
+  const handleBack = (): boolean => {
+    for (const fn of Array.from(backHandlers).reverse()) {
+      try {
+        if (fn()) return true;
+      } catch (err) {
+        console.error('[PocketGames SDK] back handler error:', err);
+      }
+    }
+    return false;
+  };
+
+  gamepadManager.init();
+  gamepadManager.setBackFallback(() => {
+    if (handleBack()) return true;
+    options.onExit?.();
+    return Boolean(options.onExit);
+  });
 
   let muted = getGlobalMuted();
   let paused = false;
@@ -171,15 +197,17 @@ export function createGameSdk(
         backHandlers.delete(handler);
       };
     },
-    handleBack() {
-      for (const fn of Array.from(backHandlers).reverse()) {
-        try {
-          if (fn()) return true;
-        } catch (err) {
-          console.error('[PocketGames SDK] back handler error:', err);
-        }
-      }
-      return false;
+    handleBack,
+    onGamepad(handler: GamepadActionHandler) {
+      const unsub = gamepadManager.subscribe(handler);
+      gamepadUnsubs.add(unsub);
+      return () => {
+        unsub();
+        gamepadUnsubs.delete(unsub);
+      };
+    },
+    getGamepadState() {
+      return gamepadManager.getState();
     },
     async requestRewarded(placement: string): Promise<RewardedAdResult> {
       if (options.requestRewarded) {
@@ -261,6 +289,9 @@ export function createGameSdk(
       listeners.clear();
       backHandlers.clear();
       adLifecycleHandlers.clear();
+      for (const unsub of gamepadUnsubs) unsub();
+      gamepadUnsubs.clear();
+      gamepadManager.setBackFallback(null);
     },
   };
 }

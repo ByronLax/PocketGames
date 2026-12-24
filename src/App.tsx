@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { getGameBySlug } from './games/registry';
+import { gamepadManager } from './sdk/gamepad';
 import { ErrorBoundary } from './shell/ErrorBoundary';
 import { GameHost } from './shell/GameHost';
 import { HomeView } from './shell/HomeView';
@@ -6,6 +8,10 @@ import { useRouter } from './shell/router';
 
 export function App() {
   const { route, goHome, goToGame } = useRouter();
+
+  useEffect(() => {
+    gamepadManager.init();
+  }, []);
 
   if (route.view === 'play') {
     const game = getGameBySlug(route.slug);

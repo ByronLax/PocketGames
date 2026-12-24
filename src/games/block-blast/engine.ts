@@ -219,6 +219,7 @@ export class BlockBlastEngine {
   private unsubMute: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
   private unsubAdLifecycle: (() => void) | null = null;
+  private unsubGamepad: (() => void) | null = null;
   private adPaused = false;
 
   constructor(container: HTMLElement, sdk: GameSdk) {
@@ -324,6 +325,80 @@ export class BlockBlastEngine {
         }
       },
     });
+    this.unsubGamepad =
+      this.sdk.onGamepad?.((action) => {
+        if (
+          this.paused ||
+          this.adPaused ||
+          this.viewMode !== 'play' ||
+          this.activeModal !== 'none' ||
+          this.gameOver
+        ) {
+          return false;
+        }
+        this.audio.unlock();
+        const available = this.dock
+          .map((p, idx) => (p ? idx : -1))
+          .filter((idx) => idx !== -1);
+        if (available.length === 0) return false;
+
+        if (
+          this.selectedDockIndex === null ||
+          !this.dock[this.selectedDockIndex]
+        ) {
+          this.selectedDockIndex = available[0];
+        }
+        const piece = this.dock[this.selectedDockIndex]!;
+        const maxR = Math.max(0, GRID_SIZE - piece.rows);
+        const maxC = Math.max(0, GRID_SIZE - piece.cols);
+
+        if (!this.hoverBoardPos) {
+          this.hoverBoardPos = {
+            r: Math.min(maxR, Math.floor((GRID_SIZE - piece.rows) / 2)),
+            c: Math.min(maxC, Math.floor((GRID_SIZE - piece.cols) / 2)),
+          };
+        } else {
+          this.hoverBoardPos.r = Math.max(0, Math.min(maxR, this.hoverBoardPos.r));
+          this.hoverBoardPos.c = Math.max(0, Math.min(maxC, this.hoverBoardPos.c));
+        }
+
+        if (action === 'lb' || action === 'rb' || action === 'y') {
+          const curIdx = available.indexOf(this.selectedDockIndex);
+          const step = action === 'lb' ? -1 : 1;
+          this.selectedDockIndex =
+            available[(curIdx + step + available.length) % available.length];
+          const nextP = this.dock[this.selectedDockIndex]!;
+          this.hoverBoardPos = {
+            r: Math.max(0, Math.min(GRID_SIZE - nextP.rows, this.hoverBoardPos.r)),
+            c: Math.max(0, Math.min(GRID_SIZE - nextP.cols, this.hoverBoardPos.c)),
+          };
+          this.audio.playPop(this.selectedBlockStyle);
+          return true;
+        }
+        if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+          if (action === 'up') this.hoverBoardPos.r = Math.max(0, this.hoverBoardPos.r - 1);
+          if (action === 'down') this.hoverBoardPos.r = Math.min(maxR, this.hoverBoardPos.r + 1);
+          if (action === 'left') this.hoverBoardPos.c = Math.max(0, this.hoverBoardPos.c - 1);
+          if (action === 'right') this.hoverBoardPos.c = Math.min(maxC, this.hoverBoardPos.c + 1);
+          return true;
+        }
+        if (action === 'confirm') {
+          if (canPlacePiece(this.grid, piece, this.hoverBoardPos.r, this.hoverBoardPos.c)) {
+            this.placePiece(this.selectedDockIndex, this.hoverBoardPos.r, this.hoverBoardPos.c);
+            const nextAvail = this.dock.findIndex((p) => p !== null);
+            this.selectedDockIndex = nextAvail === -1 ? null : nextAvail;
+          } else {
+            this.dockShake = { index: this.selectedDockIndex, timeLeft: 240 };
+            this.audio.playSlideBack();
+          }
+          return true;
+        }
+        if (action === 'x') {
+          this.onRerollClick();
+          return true;
+        }
+        return false;
+      }) ?? null;
 
     this.applyTheme();
     this.startFreshRun();
@@ -2619,6 +2694,8 @@ export class BlockBlastEngine {
     this.unsubBack = null;
     this.unsubAdLifecycle?.();
     this.unsubAdLifecycle = null;
+    this.unsubGamepad?.();
+    this.unsubGamepad = null;
 
     this.sdk.setBanner?.(false);
     this.audio.dispose();

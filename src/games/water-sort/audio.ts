@@ -249,19 +249,31 @@ export class WaterSortAudio {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
     }
-    const len = Math.floor(ctx.sampleRate * 1.2);
-    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * 1.4);
+    const buffer = ctx.createBuffer(1, len, sr);
     const data = buffer.getChannelData(0);
-    // Natural pink-ish water turbulence noise
-    let b0 = 0;
-    let b1 = 0;
-    let b2 = 0;
+
+    // Generate wet, droplet-textured water turbulence (modulated micro-bursts,
+    // NOT flat static hiss) so the filtered stream sounds genuinely liquid.
+    let lp = 0;
+    let env = 0.25;
+    let targetEnv = 0.25;
+    let nextChange = 0;
+
     for (let i = 0; i < len; i++) {
+      if (i >= nextChange) {
+        // Rapid organic liquid turbulence fluctuations every 6–22ms
+        targetEnv = 0.15 + Math.random() * Math.random() * 0.85;
+        nextChange = i + Math.floor(sr * (0.006 + Math.random() * 0.016));
+      }
+      env += (targetEnv - env) * 0.015;
+
       const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.95 * b2 + white * 0.048;
-      data[i] = (b0 + b1 + b2 + white * 0.045) * 0.95;
+      lp = lp * 0.72 + white * 0.28;
+      // High-pass difference emphasizes wet splash texture over muddy rumble
+      const splash = white - lp * 0.65;
+      data[i] = splash * env * 1.1;
     }
     this.noiseBuffer = buffer;
     return buffer;
@@ -353,130 +365,123 @@ export class WaterSortAudio {
   }
 
   /**
-   * Realistic water pouring SFX:
-   * - `targetStartLen === 0` (Empty glass tube): hollow glass-cavity resonance,
-   *   initial glass-bottom splash tap, and deeper echoing glug bubbles.
-   * - `targetStartLen > 0` (Existing liquid): silky liquid-on-liquid trickle with
-   *   higher starting pitch proportional to fill ratio + rapid surface water bubbles.
+   * Realistic ASMR water-pouring SFX inspired by top Water Sort puzzle games:
+   * Combines a droplet-textured liquid stream with a dense cloud of organic
+   * Minnaert-resonance micro-bubbles (14–26 irregular upward-chirping droplets).
+   *
+   * - `targetStartLen === 0` (Empty glass tube): starts with hollow glass-cavity
+   *   resonance + deeper echoing glugs + subtle glass-bottom splash contact.
+   * - `targetStartLen > 0` (Existing liquid): silky liquid-on-liquid splash with
+   *   higher starting pitch proportional to fill level + sparkling surface bubbles.
    */
   playPour(durationMs: number, targetStartLen = 0, capacity = 4): void {
     if (!this.canPlaySfx()) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
-    const durSec = Math.max(0.28, Math.min(0.75, durationMs / 1000));
+    const durSec = Math.max(0.3, Math.min(0.8, durationMs / 1000));
     const isEmpty = targetStartLen <= 0;
     const fillRatio = Math.max(0, Math.min(0.95, targetStartLen / Math.max(1, capacity)));
 
     const schedulePour = () => {
       if (this.disposed || !this.ctx || !this.sfxGain) return;
-      const now = ctx.currentTime + 0.04;
+      const now = ctx.currentTime + 0.035;
 
-      // Primary water stream noise source
+      // 1. Droplet-textured water stream through sweeping glass-cavity filter
       const src = this.trackNode(ctx.createBufferSource());
       src.buffer = this.getNoiseBuffer(ctx);
       src.loop = true;
 
-      // 1. Resonant tube-cavity filter (pitch rises as tube fills!)
+      // Randomize start offset so every single pour sounds subtly unique
+      const offset = Math.random() * 0.5;
+
+      const hpFilter = this.trackNode(ctx.createBiquadFilter());
+      hpFilter.type = 'highpass';
+      hpFilter.frequency.value = isEmpty ? 260 : 420;
+
       const cavityFilter = this.trackNode(ctx.createBiquadFilter());
       cavityFilter.type = 'bandpass';
       if (isEmpty) {
-        // Hollow glass cylinder resonance starting deep & echoing
-        cavityFilter.frequency.setValueAtTime(340, now);
-        cavityFilter.frequency.exponentialRampToValueAtTime(760, now + durSec * 0.9);
-        cavityFilter.Q.value = 4.6;
+        // Hollow empty glass cylinder resonance climbing as bottom fills
+        cavityFilter.frequency.setValueAtTime(380, now);
+        cavityFilter.frequency.exponentialRampToValueAtTime(860, now + durSec * 0.92);
+        cavityFilter.Q.value = 3.8;
       } else {
         // Shorter air column above existing liquid -> higher, smoother water resonance
-        const startF = 580 + fillRatio * 520;
-        const endF = Math.min(2200, startF + 560);
+        const startF = 680 + fillRatio * 580;
+        const endF = Math.min(2400, startF + 620);
         cavityFilter.frequency.setValueAtTime(startF, now);
-        cavityFilter.frequency.exponentialRampToValueAtTime(endF, now + durSec * 0.9);
-        cavityFilter.Q.value = 2.6;
+        cavityFilter.frequency.exponentialRampToValueAtTime(endF, now + durSec * 0.92);
+        cavityFilter.Q.value = 2.2;
       }
 
-      const cavityGain = this.trackNode(ctx.createGain());
-      cavityGain.gain.setValueAtTime(0.0001, now);
-      cavityGain.gain.linearRampToValueAtTime(isEmpty ? 0.62 : 0.46, now + 0.045);
-      cavityGain.gain.setValueAtTime(isEmpty ? 0.54 : 0.42, now + durSec * 0.72);
-      cavityGain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
+      const streamGain = this.trackNode(ctx.createGain());
+      streamGain.gain.setValueAtTime(0.0001, now);
+      streamGain.gain.linearRampToValueAtTime(isEmpty ? 0.34 : 0.28, now + 0.05);
+      streamGain.gain.setValueAtTime(isEmpty ? 0.3 : 0.26, now + durSec * 0.72);
+      streamGain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
 
-      // 2. High-frequency water trickle / splash shimmer layer
-      const trickleFilter = this.trackNode(ctx.createBiquadFilter());
-      trickleFilter.type = 'bandpass';
-      if (isEmpty) {
-        trickleFilter.frequency.setValueAtTime(1450, now);
-        trickleFilter.frequency.exponentialRampToValueAtTime(2150, now + durSec * 0.85);
-        trickleFilter.Q.value = 1.5;
-      } else {
-        trickleFilter.frequency.setValueAtTime(1750 + fillRatio * 500, now);
-        trickleFilter.frequency.exponentialRampToValueAtTime(
-          2650 + fillRatio * 450,
-          now + durSec * 0.85
-        );
-        trickleFilter.Q.value = 1.1;
-      }
-
-      const trickleGain = this.trackNode(ctx.createGain());
-      trickleGain.gain.setValueAtTime(0.0001, now);
-      trickleGain.gain.linearRampToValueAtTime(isEmpty ? 0.24 : 0.34, now + 0.04);
-      trickleGain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
-
-      src.connect(cavityFilter);
-      cavityFilter.connect(cavityGain);
-      cavityGain.connect(this.sfxGain);
-
-      src.connect(trickleFilter);
-      trickleFilter.connect(trickleGain);
-      trickleGain.connect(this.sfxGain);
+      src.connect(hpFilter);
+      hpFilter.connect(cavityFilter);
+      cavityFilter.connect(streamGain);
+      streamGain.connect(this.sfxGain);
 
       src.onended = () => {
-        this.untrackAndDisconnect([
-          src,
-          cavityFilter,
-          cavityGain,
-          trickleFilter,
-          trickleGain,
-        ]);
+        this.untrackAndDisconnect([src, hpFilter, cavityFilter, streamGain]);
       };
 
       try {
-        src.start(now);
+        src.start(now, offset);
         src.stop(now + durSec + 0.04);
       } catch {
-        this.untrackAndDisconnect([
-          src,
-          cavityFilter,
-          cavityGain,
-          trickleFilter,
-          trickleGain,
-        ]);
+        this.untrackAndDisconnect([src, hpFilter, cavityFilter, streamGain]);
       }
 
-      // 3. Initial impact & realistic water bubble/glug droplets
-      if (isEmpty) {
-        // Subtle hollow glass-bottom contact tap on first splash
-        this.playTone(460, 320, 0.055, 0.045, 'sine', 0.14);
-        this.playTone(920, 740, 0.035, 0.045, 'triangle', 0.06);
+      // 2. Dense Minnaert Micro-Bubble Cloud (what makes pouring sound truly like WATER!)
+      const bubbleCount = Math.max(14, Math.min(26, Math.round(durSec * 34)));
+      let cursor = 0.025;
+      const usableDur = durSec * 0.86;
 
-        // Deeper echoing glug droplets inside the empty glass tube
-        const glugCount = Math.max(3, Math.min(6, Math.round(durSec * 8)));
-        for (let i = 0; i < glugCount; i++) {
-          const ratio = i / glugCount;
-          const jitter = (i % 2 === 0 ? 0.01 : -0.008);
-          const delay = 0.07 + ratio * (durSec * 0.72) + jitter;
-          const baseF = 240 + ratio * 230 + (i % 3) * 28;
-          this.playTone(baseF, baseF * 1.65, 0.075, delay, 'sine', 0.16);
+      for (let i = 0; i < bubbleCount; i++) {
+        // Organic irregular spacing (clusters + tiny natural pauses)
+        const avgStep = usableDur / bubbleCount;
+        const step = avgStep * (0.45 + Math.random() * 1.15);
+        cursor = Math.min(usableDur, cursor + step);
+        const progress = cursor / usableDur;
+
+        // Bell-curve loudness envelope across the pour
+        const envShape = Math.sin(progress * Math.PI);
+        const vol = (0.045 + envShape * 0.085) * (0.7 + Math.random() * 0.55);
+
+        if (isEmpty) {
+          // Empty glass tube: deeper hollow glugs at start -> climbing liquid bubbles
+          const centerFreq = 310 + progress * 480;
+          const scatter = 0.8 + Math.random() * 0.45;
+          const f0 = centerFreq * scatter;
+          const f1 = f0 * (1.28 + Math.random() * 0.28);
+          const bDur = 0.022 + Math.random() * 0.026;
+          this.playTone(f0, f1, bDur, cursor, 'sine', vol);
+        } else {
+          // Existing liquid: higher, rounder, sparkling water-on-water droplets
+          const baseStart = 540 + fillRatio * 520;
+          const centerFreq = baseStart + progress * (520 + fillRatio * 240);
+          const scatter = 0.82 + Math.random() * 0.42;
+          const f0 = centerFreq * scatter;
+          const f1 = f0 * (1.22 + Math.random() * 0.24);
+          const bDur = 0.015 + Math.random() * 0.02;
+          this.playTone(f0, f1, bDur, cursor, 'sine', vol * 0.92);
         }
+      }
+
+      // 3. Distinctive start/end character
+      if (isEmpty) {
+        // Subtle hollow glass-bottom first splash contact
+        this.playTone(420, 290, 0.045, 0.03, 'sine', 0.12);
+        this.playTone(1180, 960, 0.024, 0.03, 'triangle', 0.045);
       } else {
-        // Soft liquid-on-liquid surface splash & sparkling higher water bubbles
-        const bubbleCount = Math.max(4, Math.min(8, Math.round(durSec * 11)));
-        for (let i = 0; i < bubbleCount; i++) {
-          const ratio = i / bubbleCount;
-          const jitter = (i % 2 === 0 ? 0.008 : -0.006);
-          const delay = 0.055 + ratio * (durSec * 0.76) + jitter;
-          const baseF = 480 + fillRatio * 340 + ratio * 310 + (i % 3) * 42;
-          this.playTone(baseF, baseF * 1.42, 0.058, delay, 'sine', 0.13);
-        }
+        // Delicate final liquid surface drip at end of pour
+        const finalF = 920 + fillRatio * 550;
+        this.playTone(finalF, finalF * 1.32, 0.028, usableDur + 0.03, 'sine', 0.09);
       }
     };
 

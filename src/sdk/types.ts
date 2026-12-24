@@ -1,3 +1,5 @@
+import type { GamepadActionHandler, GamepadStateSnapshot } from './gamepad';
+
 export type GameEventMap = {
   ready: { title?: string };
   score: { score: number; bestScore: number; meta?: Record<string, unknown> };
@@ -82,6 +84,8 @@ export interface GameSdk {
   exitToHub?: () => void;
   onBackRequest?: (handler: () => boolean) => () => void;
   handleBack?: () => boolean;
+  onGamepad?: (handler: GamepadActionHandler) => () => void;
+  getGamepadState?: () => GamepadStateSnapshot;
   requestRewarded(placement: string): Promise<RewardedAdResult>;
   showInterstitial(placement: string): Promise<void>;
   onAdLifecycle(handlers: AdLifecycleHandlers): () => void;

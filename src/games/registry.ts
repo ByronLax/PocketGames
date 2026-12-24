@@ -30,6 +30,50 @@ export const GAMES: GameRegistryEntry[] = [
     // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.blockblast',
     load: () => import('./block-blast'),
   },
+  {
+    slug: 'tile-match',
+    title: 'Tile Match',
+    genre: 'Puzzle',
+    description:
+      'Tap glowing 3D mahjong tiles to match 3 of a kind in your tray. Clear layered zen boards at your own pace.',
+    controlsHint: 'Tap unlocked tiles to collect 3 matching icons',
+    accent: '#22c55e',
+    badgeLabel: 'Best Level',
+    scoreUnit: 'Lvl',
+    customChrome: true,
+    // Paste your Google Play Store URL once published:
+    // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.tilematch',
+    load: () => import('./tile-match'),
+  },
+  {
+    slug: 'fruit-merge',
+    title: 'Fruit Merge',
+    genre: 'Arcade',
+    description:
+      'Drop smiling kawaii fruits into the jar and merge matching pairs all the way up to the Giant Watermelon!',
+    controlsHint: 'Slide or tap to aim and drop fruits',
+    accent: '#ff6b4a',
+    badgeLabel: 'Best Score',
+    customChrome: true,
+    // Paste your Google Play Store URL once published:
+    // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.fruitmerge',
+    load: () => import('./fruit-merge'),
+  },
+  {
+    slug: 'flow-connect',
+    title: 'Flow Connect',
+    genre: 'Puzzle',
+    description:
+      'Connect matching neon dots with glowing pipes and fill 100% of the board without crossing paths.',
+    controlsHint: 'Drag from dot to matching dot to draw pipes',
+    accent: '#818cf8',
+    badgeLabel: 'Best Level',
+    scoreUnit: 'Lvl',
+    customChrome: true,
+    // Paste your Google Play Store URL once published:
+    // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.flowconnect',
+    load: () => import('./flow-connect'),
+  },
 ];
 
 export function getGameBySlug(slug: string): GameRegistryEntry | undefined {

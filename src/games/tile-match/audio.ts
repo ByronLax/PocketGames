@@ -1,0 +1,304 @@
+/**
+ * Reusable warm lo-fi ambient BGM + crisp SFX synthesizer for Tile Match.
+ * Features independent Music & SFX sliders, pause/resume for ads/background,
+ * and full Web Audio node disposal on unmount.
+ */
+export class TileMatchAudio {
+  private ctx: AudioContext | null = null;
+  private sfxGain: GainNode | null = null;
+  private bgmGain: GainNode | null = null;
+  private bgmFilter: BiquadFilterNode | null = null;
+  private activeNodes = new Set<AudioNode>();
+  private bgmTimerId: number | null = null;
+  private bgmStep = 0;
+  private bgmPaused = false;
+  private disposed = false;
+
+  private readonly isGlobalMuted: () => boolean;
+  private readonly getSfxVolume: () => number;
+  private readonly getBgmVolume: () => number;
+
+  // Cozy Zen marimba & warm pad progression: Cmaj7 -> Am7 -> Fmaj7 -> G6
+  private static readonly CHORDS: readonly (readonly number[])[] = [
+    [130.81, 196.0, 246.94, 329.63],
+    [110.0, 164.81, 220.0, 261.63],
+    [174.61, 220.0, 261.63, 329.63],
+    [196.0, 246.94, 293.66, 329.63],
+  ];
+  private static readonly MELODY: readonly (number | null)[] = [
+    523.25, null, 659.25, null, 783.99, null, 659.25, null,
+    523.25, null, 440.0, null, 523.25, null, null, null,
+    587.33, null, 523.25, null, 440.0, null, 523.25, null,
+    587.33, null, 493.88, null, 392.0, null, null, null,
+  ];
+
+  constructor(
+    isGlobalMuted: () => boolean,
+    getSfxVolume: () => number,
+    getBgmVolume: () => number
+  ) {
+    this.isGlobalMuted = isGlobalMuted;
+    this.getSfxVolume = getSfxVolume;
+    this.getBgmVolume = getBgmVolume;
+  }
+
+  unlock(): void {
+    if (this.disposed) return;
+    const ctx = this.getContext();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    this.syncVolumes();
+    this.ensureBgmLoop();
+  }
+
+  syncVolumes(): void {
+    if (this.disposed || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const muted = this.isGlobalMuted();
+    const sfxVol = muted ? 0 : Math.max(0, Math.min(1, this.getSfxVolume()));
+    const bgmVol = muted ? 0 : Math.max(0, Math.min(1, this.getBgmVolume()));
+    if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(sfxVol * 0.85, now, 0.02);
+    if (this.bgmGain) this.bgmGain.gain.setTargetAtTime(bgmVol * 0.36, now, 0.05);
+    if (bgmVol > 0 && !muted && !this.bgmPaused) this.ensureBgmLoop();
+  }
+
+  private getContext(): AudioContext | null {
+    if (this.disposed || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.isGlobalMuted() ? 0 : this.getSfxVolume() * 0.85;
+      this.sfxGain.connect(this.ctx.destination);
+
+      this.bgmFilter = this.ctx.createBiquadFilter();
+      this.bgmFilter.type = 'lowpass';
+      this.bgmFilter.frequency.value = 1000;
+      this.bgmFilter.Q.value = 0.6;
+
+      this.bgmGain = this.ctx.createGain();
+      this.bgmGain.gain.value = this.isGlobalMuted() ? 0 : this.getBgmVolume() * 0.36;
+      this.bgmFilter.connect(this.bgmGain);
+      this.bgmGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private ensureBgmLoop(): void {
+    if (this.disposed || this.bgmTimerId !== null) return;
+    this.bgmTimerId = window.setInterval(() => {
+      if (
+        this.disposed ||
+        this.bgmPaused ||
+        this.isGlobalMuted() ||
+        this.getBgmVolume() <= 0.005
+      ) {
+        return;
+      }
+      const ctx = this.ctx;
+      if (!ctx || ctx.state !== 'running' || !this.bgmFilter) return;
+
+      const idx = this.bgmStep % TileMatchAudio.MELODY.length;
+      this.bgmStep++;
+
+      if (idx % 8 === 0) {
+        const chord = TileMatchAudio.CHORDS[Math.floor(idx / 8) % TileMatchAudio.CHORDS.length];
+        chord.forEach((f, i) => {
+          this.playBgmTone(ctx, f, 3.6, i * 0.04, i === 0 ? 0.14 : 0.08, 0.5);
+        });
+      }
+      const mel = TileMatchAudio.MELODY[idx];
+      if (mel !== null) {
+        this.playBgmTone(ctx, mel, 1.1, 0, 0.13, 0.025);
+      }
+    }, 450);
+  }
+
+  private playBgmTone(
+    ctx: AudioContext,
+    freq: number,
+    dur: number,
+    delay: number,
+    vol: number,
+    attack: number
+  ): void {
+    if (!this.bgmFilter || this.disposed) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    this.activeNodes.add(osc);
+    this.activeNodes.add(gain);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.bgmFilter);
+    osc.onended = () => {
+      this.activeNodes.delete(osc);
+      this.activeNodes.delete(gain);
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    try {
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    } catch {
+      this.activeNodes.delete(osc);
+      this.activeNodes.delete(gain);
+    }
+  }
+
+  private playTone(
+    freq: number,
+    endFreq: number,
+    duration: number,
+    delay = 0,
+    type: OscillatorType = 'sine',
+    volume = 0.22
+  ): void {
+    if (this.disposed || this.isGlobalMuted() || this.getSfxVolume() <= 0.005) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const schedule = () => {
+      if (this.disposed || !this.ctx || !this.sfxGain) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      this.activeNodes.add(osc);
+      this.activeNodes.add(gain);
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq), now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.014, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.onended = () => {
+        this.activeNodes.delete(osc);
+        this.activeNodes.delete(gain);
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      try {
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch {
+        this.activeNodes.delete(osc);
+        this.activeNodes.delete(gain);
+      }
+    };
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(schedule).catch(() => {});
+    } else {
+      schedule();
+    }
+  }
+
+  playTilePick(): void {
+    // Crisp mahjong/ceramic tile clack
+    this.playTone(420, 680, 0.065, 0, 'triangle', 0.24);
+    this.playTone(980, 1180, 0.035, 0.01, 'sine', 0.1);
+  }
+
+  playMatch(combo = 1): void {
+    const root = 523.25 * Math.pow(1.06, Math.min(combo - 1, 6));
+    this.playTone(root, root * 1.02, 0.16, 0, 'triangle', 0.24);
+    this.playTone(root * 1.25, root * 1.26, 0.18, 0.055, 'triangle', 0.22);
+    this.playTone(root * 1.5, root * 1.52, 0.24, 0.11, 'sine', 0.24);
+  }
+
+  playWin(): void {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+      this.playTone(f, f, 0.26, idx * 0.08, 'triangle', 0.24);
+    });
+  }
+
+  playShuffle(): void {
+    [340, 440, 560, 480].forEach((f, i) => {
+      this.playTone(f, f * 1.15, 0.05, i * 0.035, 'sine', 0.16);
+    });
+  }
+
+  playUndo(): void {
+    this.playTone(480, 310, 0.09, 0, 'sine', 0.2);
+  }
+
+  playFail(): void {
+    this.playTone(300, 210, 0.18, 0, 'triangle', 0.22);
+    this.playTone(210, 145, 0.28, 0.16, 'sine', 0.22);
+  }
+
+  playTap(): void {
+    this.playTone(540, 660, 0.055, 0, 'sine', 0.18);
+  }
+
+  suspend(): void {
+    this.bgmPaused = true;
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resume(): void {
+    this.bgmPaused = false;
+    if (this.ctx && this.ctx.state === 'suspended' && !this.isGlobalMuted()) {
+      void this.ctx.resume().catch(() => {});
+    }
+    this.syncVolumes();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.bgmTimerId !== null) {
+      window.clearInterval(this.bgmTimerId);
+      this.bgmTimerId = null;
+    }
+    for (const node of this.activeNodes) {
+      try {
+        if ('stop' in node && typeof (node as OscillatorNode).stop === 'function') {
+          (node as OscillatorNode).stop();
+        }
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.activeNodes.clear();
+    for (const b of [this.sfxGain, this.bgmFilter, this.bgmGain]) {
+      try {
+        b?.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.sfxGain = null;
+    this.bgmFilter = null;
+    this.bgmGain = null;
+    if (this.ctx) {
+      void this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+  }
+}

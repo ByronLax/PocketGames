@@ -2,7 +2,7 @@
   "id": "/",
   "name": "PocketGames Arcade",
   "short_name": "PocketGames",
-  "description": "Instant-play mobile puzzle arcade featuring Water Sort and Block Blast.",
+  "description": "Instant-play mobile puzzle arcade featuring Water Sort, Block Blast, Tile Match, Fruit Merge, and Flow Connect.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
