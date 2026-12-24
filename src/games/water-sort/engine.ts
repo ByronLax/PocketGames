@@ -488,6 +488,7 @@ export class WaterSortEngine {
     const bg = getBgTheme(this.selectedBg);
     this.rootEl.style.background = bg.cssGradient;
     this.rootEl.classList.toggle('ws-theme-light', Boolean(bg.isLight));
+    this.audio.setTheme(bg.id);
     this.refreshHeroBottles();
   }
 

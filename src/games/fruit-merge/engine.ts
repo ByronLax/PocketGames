@@ -157,6 +157,7 @@ export class FruitMergeEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     this.audio = new FruitMergeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume);
+    this.audio.setTheme(this.save.theme);
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'fm-root';
@@ -517,6 +518,7 @@ export class FruitMergeEngine {
         if (opt?.dataset.themeId) {
           this.audio.click();
           this.save.theme = opt.dataset.themeId as ThemeId;
+          this.audio.setTheme(this.save.theme);
           this.rootEl.dataset.theme = this.save.theme;
           this.persistSave();
           this.renderModalOnly();

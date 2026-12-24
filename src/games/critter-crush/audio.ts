@@ -83,43 +83,130 @@ export class CritterCrushAudio {
 
   private startBgm(): void {
     if (this.bgmTimer !== null || this.disposed) return;
-    // Cheerful cozy warm progression: Cmaj7 -> Am7 -> Fmaj7 -> G6
-    const chords = [
-      [261.63, 329.63, 392.0, 493.88],
-      [220.0, 261.63, 329.63, 392.0],
-      [174.61, 220.0, 261.63, 329.63],
-      [196.0, 246.94, 293.66, 329.63],
-    ];
+    // Theme-matched warm soundscapes (each theme has its own chord palette, timbre, and accent bell!)
+    const themeMusic: Record<
+      CrushThemeId,
+      { chords: number[][]; cutoff: number; leadWave: OscillatorType; arp: number[] }
+    > = {
+      farm: {
+        // Sunny acoustic folk: Gmaj7 -> Em7 -> Cmaj7 -> D6
+        chords: [
+          [196.0, 246.94, 293.66, 369.99],
+          [164.81, 196.0, 246.94, 293.66],
+          [130.81, 196.0, 246.94, 329.63],
+          [146.83, 220.0, 246.94, 293.66],
+        ],
+        cutoff: 780,
+        leadWave: 'triangle',
+        arp: [392.0, 493.88, 587.33, 440.0],
+      },
+      pets: {
+        // Sweet pastel music-box: Fmaj7 -> Dm7 -> Bbmaj7 -> C6
+        chords: [
+          [174.61, 220.0, 261.63, 329.63],
+          [146.83, 220.0, 261.63, 349.23],
+          [233.08, 293.66, 349.23, 440.0],
+          [130.81, 196.0, 220.0, 261.63],
+        ],
+        cutoff: 920,
+        leadWave: 'sine',
+        arp: [523.25, 659.25, 587.33, 698.46],
+      },
+      candy: {
+        // Playful bright pop chimes: Cmaj7 -> Am7 -> Fmaj7 -> G6
+        chords: [
+          [130.81, 164.81, 196.0, 246.94],
+          [110.0, 130.81, 164.81, 196.0],
+          [174.61, 220.0, 261.63, 329.63],
+          [196.0, 246.94, 293.66, 329.63],
+        ],
+        cutoff: 960,
+        leadWave: 'triangle',
+        arp: [523.25, 659.25, 783.99, 659.25],
+      },
+      ocean: {
+        // Dreamy underwater pad: Ebmaj7 -> Cm7 -> Abmaj7 -> Bb6
+        chords: [
+          [155.56, 196.0, 233.08, 293.66],
+          [130.81, 155.56, 196.0, 233.08],
+          [207.65, 261.63, 311.13, 392.0],
+          [233.08, 293.66, 349.23, 392.0],
+        ],
+        cutoff: 580,
+        leadWave: 'sine',
+        arp: [311.13, 392.0, 466.16, 523.25],
+      },
+      space: {
+        // Lush cosmic synth: Dmaj9 -> Bm9 -> Gmaj7 -> A6
+        chords: [
+          [146.83, 220.0, 277.18, 329.63],
+          [123.47, 185.0, 246.94, 277.18],
+          [196.0, 246.94, 293.66, 369.99],
+          [220.0, 277.18, 329.63, 369.99],
+        ],
+        cutoff: 860,
+        leadWave: 'sine',
+        arp: [587.33, 739.99, 880.0, 659.25],
+      },
+      gems: {
+        // Enchanted crystalline harp: Amaj7 -> F#m7 -> Dmaj7 -> E6
+        chords: [
+          [220.0, 277.18, 329.63, 415.3],
+          [185.0, 220.0, 277.18, 329.63],
+          [146.83, 220.0, 277.18, 369.99],
+          [164.81, 207.65, 246.94, 277.18],
+        ],
+        cutoff: 1120,
+        leadWave: 'sine',
+        arp: [659.25, 830.61, 880.0, 987.77],
+      },
+    };
+
     const playChord = () => {
       if (this.disposed || this.muted || this.bgmVolume <= 0.001) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
-      const chord = chords[this.bgmStep % chords.length];
+      const cfg = themeMusic[this.themeId] ?? themeMusic.farm;
+      const chord = cfg.chords[this.bgmStep % cfg.chords.length];
+      const accentNote = cfg.arp[this.bgmStep % cfg.arp.length];
       this.bgmStep += 1;
       const now = ctx.currentTime;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(this.themeId === 'space' || this.themeId === 'gems' ? 880 : 720, now);
+      filter.frequency.setValueAtTime(cfg.cutoff, now);
       filter.connect(this.bgmGain);
 
       chord.forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = i === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(freq * 0.5, now);
-        const start = now + i * 0.05;
+        osc.type = i === 0 ? 'sine' : cfg.leadWave;
+        osc.frequency.setValueAtTime(freq, now);
+        const start = now + i * 0.055;
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(i === 0 ? 0.24 : 0.13, start + 0.35);
-        gain.gain.exponentialRampToValueAtTime(0.0008, start + 3.0);
+        gain.gain.linearRampToValueAtTime(i === 0 ? 0.22 : 0.12, start + 0.32);
+        gain.gain.exponentialRampToValueAtTime(0.0008, start + 2.95);
         osc.connect(gain);
         gain.connect(filter);
         osc.start(start);
-        osc.stop(start + 3.1);
+        osc.stop(start + 3.05);
       });
+
+      // Gentle theme-colored melodic sparkle note midway through the bar
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(accentNote, now + 1.35);
+      bellGain.gain.setValueAtTime(0.0001, now + 1.35);
+      bellGain.gain.linearRampToValueAtTime(0.09, now + 1.42);
+      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.65);
+      bell.connect(bellGain);
+      bellGain.connect(filter);
+      bell.start(now + 1.35);
+      bell.stop(now + 2.75);
     };
     playChord();
-    this.bgmTimer = window.setInterval(playChord, 2900);
+    this.bgmTimer = window.setInterval(playChord, 2850);
   }
 
   private withSfx(fn: (ctx: AudioContext, dest: GainNode, now: number) => void): void {

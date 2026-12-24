@@ -12,7 +12,17 @@ export class TileMatchAudio {
   private bgmTimerId: number | null = null;
   private bgmStep = 0;
   private bgmPaused = false;
+  private themeId = 'zen-garden';
   private disposed = false;
+
+  setTheme(themeId: string): void {
+    this.themeId = themeId;
+    if (this.bgmFilter && this.ctx) {
+      const cut =
+        themeId === 'midnight-zen' ? 640 : themeId === 'sky-meadow' ? 1280 : themeId === 'sweet-bakery' ? 1120 : 960;
+      this.bgmFilter.frequency.setTargetAtTime(cut, this.ctx.currentTime, 0.2);
+    }
+  }
 
   private readonly isGlobalMuted: () => boolean;
   private readonly getSfxVolume: () => number;
@@ -111,13 +121,17 @@ export class TileMatchAudio {
 
       if (idx % 8 === 0) {
         const chord = TileMatchAudio.CHORDS[Math.floor(idx / 8) % TileMatchAudio.CHORDS.length];
+        const pitchShift =
+          this.themeId === 'sweet-bakery' ? 1.122 : this.themeId === 'sky-meadow' ? 1.189 : this.themeId === 'midnight-zen' ? 0.891 : 1.0;
         chord.forEach((f, i) => {
-          this.playBgmTone(ctx, f, 3.6, i * 0.04, i === 0 ? 0.14 : 0.08, 0.5);
+          this.playBgmTone(ctx, f * pitchShift, 3.6, i * 0.04, i === 0 ? 0.14 : 0.08, 0.5);
         });
       }
       const mel = TileMatchAudio.MELODY[idx];
       if (mel !== null) {
-        this.playBgmTone(ctx, mel, 1.1, 0, 0.13, 0.025);
+        const pitchShift =
+          this.themeId === 'sweet-bakery' ? 1.122 : this.themeId === 'sky-meadow' ? 1.189 : this.themeId === 'midnight-zen' ? 0.891 : 1.0;
+        this.playBgmTone(ctx, mel * pitchShift, 1.1, 0, 0.13, 0.025);
       }
     }, 450);
   }

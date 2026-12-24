@@ -6,6 +6,7 @@ export class FlowConnectAudio {
   private muted = false;
   private sfxVolume = 0.85;
   private bgmVolume = 0.4;
+  private themeId = 'neon-arcade';
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private disposed = false;
@@ -59,6 +60,10 @@ export class FlowConnectAudio {
     this.applyGains();
   }
 
+  setTheme(themeId: string): void {
+    this.themeId = themeId;
+  }
+
   setBgmVolume(vol: number): void {
     this.bgmVolume = Math.max(0, Math.min(1, vol));
     this.applyGains();
@@ -74,24 +79,51 @@ export class FlowConnectAudio {
 
   private startBgm(): void {
     if (this.bgmTimer !== null || this.disposed) return;
-    // Soft ambient synth pad: Dmaj7 -> Bm7 -> Gmaj7 -> A6
-    const chords = [
-      [146.83, 220.0, 277.18, 369.99],
-      [123.47, 185.0, 246.94, 293.66],
-      [196.0, 246.94, 293.66, 369.99],
-      [220.0, 277.18, 329.63, 369.99],
-    ];
+    const palettes: Record<string, { chords: number[][]; cutoff: number; arp: number[] }> = {
+      'neon-arcade': {
+        chords: [
+          [146.83, 220.0, 277.18, 369.99],
+          [123.47, 185.0, 246.94, 293.66],
+          [196.0, 246.94, 293.66, 369.99],
+          [220.0, 277.18, 329.63, 369.99],
+        ],
+        cutoff: 640,
+        arp: [440.0, 554.37, 587.33, 493.88],
+      },
+      'pastel-candy': {
+        chords: [
+          [130.81, 196.0, 246.94, 329.63],
+          [110.0, 164.81, 196.0, 261.63],
+          [174.61, 220.0, 261.63, 329.63],
+          [196.0, 246.94, 293.66, 329.63],
+        ],
+        cutoff: 920,
+        arp: [523.25, 659.25, 783.99, 659.25],
+      },
+      'mint-meadow': {
+        chords: [
+          [196.0, 246.94, 293.66, 369.99],
+          [164.81, 196.0, 246.94, 293.66],
+          [130.81, 196.0, 246.94, 329.63],
+          [146.83, 220.0, 246.94, 293.66],
+        ],
+        cutoff: 780,
+        arp: [392.0, 493.88, 587.33, 440.0],
+      },
+    };
     const playChord = () => {
       if (this.disposed || this.muted || this.bgmVolume <= 0.001) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
-      const chord = chords[this.bgmStep % chords.length];
+      const pal = palettes[this.themeId] ?? palettes['neon-arcade'];
+      const chord = pal.chords[this.bgmStep % pal.chords.length];
+      const sparkle = pal.arp[this.bgmStep % pal.arp.length];
       this.bgmStep += 1;
       const now = ctx.currentTime;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(620, now);
+      filter.frequency.setValueAtTime(pal.cutoff, now);
       filter.connect(this.bgmGain);
 
       chord.forEach((freq, i) => {
@@ -108,6 +140,18 @@ export class FlowConnectAudio {
         osc.start(start);
         osc.stop(start + 3.3);
       });
+
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(sparkle, now + 1.5);
+      bellGain.gain.setValueAtTime(0.0001, now + 1.5);
+      bellGain.gain.linearRampToValueAtTime(0.08, now + 1.58);
+      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.9);
+      bell.connect(bellGain);
+      bellGain.connect(filter);
+      bell.start(now + 1.5);
+      bell.stop(now + 3.0);
     };
     playChord();
     this.bgmTimer = window.setInterval(playChord, 3100);

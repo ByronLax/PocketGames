@@ -15,7 +15,25 @@ export class WaterSortAudio {
   private timers = new Set<number>();
   private bgmTimerId: number | null = null;
   private bgmStep = 0;
+  private themePitch = 1;
   private bgmPaused = false;
+
+  setTheme(themeId: string): void {
+    const id = themeId.toLowerCase();
+    if (id.includes('candy') || id.includes('cotton') || id.includes('pastel') || id.includes('rainbow') || id.includes('unicorn')) {
+      this.themePitch = 1.122; // bright playful major +2 semitones
+      this.bgmFilter?.frequency.setTargetAtTime(1320, this.ctx?.currentTime ?? 0, 0.2);
+    } else if (id.includes('midnight') || id.includes('neon') || id.includes('galaxy') || id.includes('space') || id.includes('night')) {
+      this.themePitch = 0.891; // deep dreamy chill -2 semitones
+      this.bgmFilter?.frequency.setTargetAtTime(760, this.ctx?.currentTime ?? 0, 0.2);
+    } else if (id.includes('ocean') || id.includes('sea') || id.includes('aqua') || id.includes('meadow') || id.includes('sakura')) {
+      this.themePitch = 1.059; // serene +1 semitone
+      this.bgmFilter?.frequency.setTargetAtTime(1120, this.ctx?.currentTime ?? 0, 0.2);
+    } else {
+      this.themePitch = 1.0;
+      this.bgmFilter?.frequency.setTargetAtTime(1050, this.ctx?.currentTime ?? 0, 0.2);
+    }
+  }
   private noiseBuffer: AudioBuffer | null = null;
   private disposed = false;
 
@@ -144,14 +162,14 @@ export class WaterSortAudio {
         const chord = WaterSortAudio.BGM_CHORDS[chordIndex];
         chord.forEach((freq, nIdx) => {
           // Slight natural strum & warm detuned pad
-          this.playWarmPadNote(ctx, freq, 3.85, nIdx * 0.045, nIdx === 0 ? 0.16 : 0.1);
+          this.playWarmPadNote(ctx, freq * this.themePitch, 3.85, nIdx * 0.045, nIdx === 0 ? 0.16 : 0.1);
         });
       }
 
       // Soft Rhodes / felt-piano melody note
       const melodyFreq = WaterSortAudio.BGM_MELODY[idx];
       if (melodyFreq !== null) {
-        this.playRhodesNote(ctx, melodyFreq, 1.35, 0.15);
+        this.playRhodesNote(ctx, melodyFreq * this.themePitch, 1.35, 0.15);
       }
     }, stepMs);
   }

@@ -679,6 +679,7 @@ export class BlockBlastEngine {
     const theme = getBbTheme(this.selectedTheme);
     this.rootEl.style.background = theme.cssGradient;
     this.rootEl.classList.toggle('bb-theme-light', theme.isLight);
+    this.audio.setTheme(theme.id);
   }
 
   private onUnlockAudio = (): void => {

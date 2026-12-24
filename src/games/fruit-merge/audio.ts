@@ -6,6 +6,7 @@ export class FruitMergeAudio {
   private muted = false;
   private sfxVolume = 0.85;
   private bgmVolume = 0.4;
+  private themeId = 'sunny-picnic';
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private disposed = false;
@@ -61,6 +62,10 @@ export class FruitMergeAudio {
     this.applyGains();
   }
 
+  setTheme(themeId: string): void {
+    this.themeId = themeId;
+  }
+
   setBgmVolume(vol: number): void {
     this.bgmVolume = Math.max(0, Math.min(1, vol));
     this.applyGains();
@@ -80,24 +85,52 @@ export class FruitMergeAudio {
 
   private startBgm(): void {
     if (this.bgmTimer !== null || this.disposed) return;
-    // Warm cozy lo-fi progression: Fmaj7 -> Dm7 -> Bbmaj7 -> C6
-    const chords = [
-      [174.61, 220.0, 261.63, 329.63],
-      [146.83, 220.0, 261.63, 349.23],
-      [233.08, 293.66, 349.23, 440.0],
-      [130.81, 196.0, 220.0, 261.63],
-    ];
+    // Theme-matched warm soundtracks for Fruit Merge
+    const palettes: Record<string, { chords: number[][]; cutoff: number; arp: number[] }> = {
+      'sunny-picnic': {
+        chords: [
+          [174.61, 220.0, 261.63, 329.63],
+          [146.83, 220.0, 261.63, 349.23],
+          [233.08, 293.66, 349.23, 440.0],
+          [130.81, 196.0, 220.0, 261.63],
+        ],
+        cutoff: 720,
+        arp: [440.0, 523.25, 587.33, 523.25],
+      },
+      'berry-cream': {
+        chords: [
+          [196.0, 246.94, 293.66, 369.99],
+          [164.81, 196.0, 246.94, 293.66],
+          [130.81, 196.0, 246.94, 329.63],
+          [146.83, 220.0, 246.94, 293.66],
+        ],
+        cutoff: 940,
+        arp: [587.33, 739.99, 659.25, 587.33],
+      },
+      'midnight-neon': {
+        chords: [
+          [110.0, 164.81, 196.0, 246.94],
+          [174.61, 220.0, 261.63, 329.63],
+          [130.81, 196.0, 246.94, 329.63],
+          [196.0, 246.94, 293.66, 329.63],
+        ],
+        cutoff: 600,
+        arp: [329.63, 392.0, 493.88, 392.0],
+      },
+    };
     const playChord = () => {
       if (this.disposed || this.muted || this.bgmVolume <= 0.001) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
-      const chord = chords[this.bgmStep % chords.length];
+      const pal = palettes[this.themeId] ?? palettes['sunny-picnic'];
+      const chord = pal.chords[this.bgmStep % pal.chords.length];
+      const sparkle = pal.arp[this.bgmStep % pal.arp.length];
       this.bgmStep += 1;
       const now = ctx.currentTime;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(680, now);
+      filter.frequency.setValueAtTime(pal.cutoff, now);
       filter.Q.value = 0.7;
       filter.connect(this.bgmGain);
 
@@ -115,6 +148,18 @@ export class FruitMergeAudio {
         osc.start(start);
         osc.stop(start + 3.2);
       });
+
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(sparkle, now + 1.45);
+      bellGain.gain.setValueAtTime(0.0001, now + 1.45);
+      bellGain.gain.linearRampToValueAtTime(0.085, now + 1.52);
+      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.8);
+      bell.connect(bellGain);
+      bellGain.connect(filter);
+      bell.start(now + 1.45);
+      bell.stop(now + 2.9);
     };
 
     playChord();

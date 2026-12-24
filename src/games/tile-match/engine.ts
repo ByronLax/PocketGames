@@ -358,6 +358,7 @@ export class TileMatchEngine {
     const t = this.getTheme();
     this.rootEl.style.background = t.cssBg;
     this.rootEl.classList.toggle('tm-dark', t.isDark);
+    this.audio.setTheme(t.id);
   }
 
   private buildDom(): void {

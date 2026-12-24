@@ -86,6 +86,7 @@ export class FlowConnectEngine {
     this.currentLevelNum = this.save.unlockedLevel;
     this.level = generateFlowLevel(this.currentLevelNum);
     this.audio = new FlowConnectAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume);
+    this.audio.setTheme(this.save.theme);
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'fc-root';
@@ -465,6 +466,7 @@ export class FlowConnectEngine {
         if (opt?.dataset.themeId) {
           this.audio.click();
           this.save.theme = opt.dataset.themeId as ThemeId;
+          this.audio.setTheme(this.save.theme);
           this.rootEl.dataset.theme = this.save.theme;
           this.persistSave();
           this.draw();

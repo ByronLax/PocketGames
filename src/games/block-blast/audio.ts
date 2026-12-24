@@ -14,7 +14,25 @@ export class BlockBlastAudio {
   private activeNodes = new Set<AudioNode>();
   private bgmTimerId: number | null = null;
   private bgmStep = 0;
+  private themePitch = 1;
   private bgmPaused = false;
+
+  setTheme(themeId: string): void {
+    const id = themeId.toLowerCase();
+    if (id.includes('candy') || id.includes('pastel') || id.includes('cotton') || id.includes('sunny') || id.includes('sakura')) {
+      this.themePitch = 1.122;
+      this.bgmFilter?.frequency.setTargetAtTime(1380, this.ctx?.currentTime ?? 0, 0.2);
+    } else if (id.includes('midnight') || id.includes('neon') || id.includes('cyber') || id.includes('space')) {
+      this.themePitch = 0.891;
+      this.bgmFilter?.frequency.setTargetAtTime(860, this.ctx?.currentTime ?? 0, 0.2);
+    } else if (id.includes('ocean') || id.includes('mint') || id.includes('forest')) {
+      this.themePitch = 1.059;
+      this.bgmFilter?.frequency.setTargetAtTime(1180, this.ctx?.currentTime ?? 0, 0.2);
+    } else {
+      this.themePitch = 1.0;
+      this.bgmFilter?.frequency.setTargetAtTime(1150, this.ctx?.currentTime ?? 0, 0.2);
+    }
+  }
   private disposed = false;
 
   private readonly isGlobalMuted: () => boolean;
@@ -141,7 +159,7 @@ export class BlockBlastAudio {
         chord.forEach((freq, nIdx) => {
           this.playBgmNote(
             ctx,
-            freq,
+            freq * this.themePitch,
             2.9,
             nIdx === 0 ? 'sine' : 'triangle',
             nIdx === 0 ? 0.18 : 0.09,
@@ -154,8 +172,8 @@ export class BlockBlastAudio {
       // Soft warm felt-piano melody pluck
       const mel = BlockBlastAudio.BGM_MELODY[idx];
       if (mel !== null) {
-        this.playBgmNote(ctx, mel, 0.95, 'sine', 0.15, 0, 0.025);
-        this.playBgmNote(ctx, mel * 2, 0.22, 'triangle', 0.035, 0, 0.012);
+        this.playBgmNote(ctx, mel * this.themePitch, 0.95, 'sine', 0.15, 0, 0.025);
+        this.playBgmNote(ctx, mel * this.themePitch * 2, 0.22, 'triangle', 0.035, 0, 0.012);
       }
     }, stepMs);
   }

@@ -376,39 +376,52 @@ export function drawCrushPiece(
 
   const r = radius * 0.88;
 
-  // Theme-specific Power-Up AURA behind the piece (NO generic arrows!)
+  // Theme-specific HIGH-VISIBILITY Power-Up AURA & FRAME behind the piece
   if (power === 'bomb') {
     ctx.save();
-    const pulse = 1.15 + Math.sin(timeSec * 9) * 0.07;
-    const aura = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * pulse);
-    aura.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
-    aura.addColorStop(0.65, 'rgba(251, 146, 60, 0.45)');
-    aura.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    const pulse = 1.18 + Math.sin(timeSec * 10) * 0.08;
+    // Fiery glowing starburst aura
+    const aura = ctx.createRadialGradient(0, 0, r * 0.35, 0, 0, r * pulse * 1.15);
+    aura.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    aura.addColorStop(0.55, 'rgba(251, 146, 60, 0.78)');
+    aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, r * pulse, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * pulse * 1.15, 0, Math.PI * 2);
     ctx.fill();
-    // Orbiting mini sparks
+
+    // Thick golden starburst badge ring so Bomb pops out instantly!
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = Math.max(3, r * 0.17);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.02, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4 bright orbiting sparks
     for (let i = 0; i < 4; i++) {
-      const a = timeSec * 3.5 + (i * Math.PI) / 2;
-      drawMiniStar(ctx, Math.cos(a) * r * 1.02, Math.sin(a) * r * 1.02, r * 0.22, '#fef08a');
+      const a = timeSec * 4.2 + (i * Math.PI) / 2;
+      drawMiniStar(ctx, Math.cos(a) * r * 1.08, Math.sin(a) * r * 1.08, r * 0.28, '#ffffff');
     }
     ctx.restore();
   } else if (power === 'row' || power === 'col') {
-    // Soft directional energy glow behind piece (horizontal for row, vertical for col!)
+    // High-contrast directional energy ring & glowing twin-flare halo!
     ctx.save();
     if (power === 'col') ctx.rotate(Math.PI / 2);
-    const wave = 0.72 + 0.28 * Math.sin(timeSec * 10);
-    const beam = ctx.createLinearGradient(-r * 1.2, 0, r * 1.2, 0);
-    beam.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    beam.addColorStop(0.25, `rgba(253, 224, 71, ${0.55 * wave})`);
-    beam.addColorStop(0.5, `rgba(255, 255, 255, ${0.85 * wave})`);
-    beam.addColorStop(0.75, `rgba(253, 224, 71, ${0.55 * wave})`);
-    beam.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = beam;
+    const wave = 0.75 + 0.25 * Math.sin(timeSec * 11);
+    const tint = power === 'row' ? '#fde047' : '#38bdf8';
+
+    // Bright glowing capsule backdrop
+    ctx.fillStyle = power === 'row' ? `rgba(250, 204, 21, ${0.42 * wave})` : `rgba(56, 189, 248, ${0.42 * wave})`;
     ctx.beginPath();
-    ctx.ellipse(0, 0, r * 1.22, r * 0.44, 0, 0, Math.PI * 2);
+    ctx.roundRect(-r * 1.14, -r * 0.56, r * 2.28, r * 1.12, r * 0.56);
     ctx.fill();
+
+    // Crisp glowing border ring
+    ctx.strokeStyle = tint;
+    ctx.lineWidth = Math.max(2.6, r * 0.15);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -427,13 +440,27 @@ export function drawCrushPiece(
     drawGemPiece(ctx, typeId, spec, r, power, timeSec + phaseSeed);
   }
 
-  // Little floating crown/sparkle badge on Animals for Row/Col so direction is super clear + adorable!
-  if (isAnimal && (power === 'row' || power === 'col')) {
+  // Crisp, unmistakable directional flare pips on Row/Col power-ups (works across all themes!)
+  if (power === 'row' || power === 'col') {
     ctx.save();
     if (power === 'col') ctx.rotate(Math.PI / 2);
-    const pulse = Math.sin(timeSec * 10) * r * 0.06;
-    drawMiniStar(ctx, -r * 1.0 - pulse, 0, r * 0.25, '#fde047');
-    drawMiniStar(ctx, r * 1.0 + pulse, 0, r * 0.25, '#fde047');
+    const pulse = Math.sin(timeSec * 11) * r * 0.08;
+    const pipColor = power === 'row' ? '#fde047' : '#38bdf8';
+    const pipStroke = power === 'row' ? '#92400e' : '#0369a1';
+    for (const dir of [-1, 1]) {
+      const px = dir * (r * 0.96 + pulse);
+      ctx.fillStyle = pipColor;
+      ctx.strokeStyle = pipStroke;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px + dir * r * 0.28, 0);
+      ctx.lineTo(px - dir * r * 0.14, -r * 0.26);
+      ctx.lineTo(px - dir * r * 0.04, 0);
+      ctx.lineTo(px - dir * r * 0.14, r * 0.26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -446,7 +473,19 @@ function drawRainbowPowerUp(
   radius: number,
   t: number,
 ): void {
-  const r = radius * 0.92;
+  const r = radius * 0.94;
+  // Vivid rotating rainbow halo behind EVERY Rainbow Color Bomb!
+  ctx.save();
+  ctx.rotate(t * 2.2);
+  const haloColors = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+  for (let i = 0; i < 6; i++) {
+    ctx.strokeStyle = haloColors[i];
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.04, (i * Math.PI) / 3, ((i + 0.78) * Math.PI) / 3);
+    ctx.stroke();
+  }
+  ctx.restore();
   if (themeId === 'candy') {
     // Classic Candy Crush Chocolate Sprinkle Truffle Bomb!
     const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
