@@ -474,3 +474,33 @@
   z-index: 40;
   white-space: nowrap;
 }
+
+
+/* Lush Ambient Scenic Backdrops for Flow Connect */
+.fc-root > * {
+  position: relative;
+  z-index: 1;
+}
+
+.fc-root::before,
+.fc-root::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.fc-root::before {
+  background-image:
+    radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.22) 0 85px, transparent 155px),
+    radial-gradient(circle at 84% 24%, rgba(244, 63, 94, 0.18) 0 85px, transparent 155px),
+    radial-gradient(circle at 50% 84%, rgba(129, 140, 248, 0.2) 0 110px, transparent 180px);
+}
+
+.fc-root::after {
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% auto;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 118 Q115 74 235 112 T400 98 L400 180 L0 180 Z' fill='rgba(56,189,248,0.14)'/%3E%3Cpath d='M0 144 Q145 108 280 142 T400 132 L400 180 L0 180 Z' fill='rgba(129,140,248,0.16)'/%3E%3C/svg%3E");
+}

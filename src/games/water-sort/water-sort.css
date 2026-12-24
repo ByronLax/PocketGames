@@ -1512,3 +1512,33 @@
 .ws-root.ws-theme-light .ws-range {
   accent-color: #ec4899;
 }
+
+
+/* Soft Scenic Clouds, Bokeh & Horizon Depth for Water Sort */
+.ws-root::before,
+.ws-root::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ws-root > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ws-root::before {
+  background-image:
+    radial-gradient(circle at 16% 14%, rgba(255, 255, 255, 0.36) 0 44px, transparent 74px),
+    radial-gradient(circle at 84% 18%, rgba(255, 255, 255, 0.3) 0 38px, transparent 68px),
+    radial-gradient(circle at 50% 8%, rgba(255, 255, 255, 0.22) 0 90px, transparent 155px);
+}
+
+.ws-root::after {
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% auto;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 116 Q110 72 225 110 T400 96 L400 180 L0 180 Z' fill='rgba(255,255,255,0.12)'/%3E%3Cpath d='M0 142 Q145 106 280 140 T400 130 L400 180 L0 180 Z' fill='rgba(56,189,248,0.14)'/%3E%3C/svg%3E");
+}

@@ -1039,3 +1039,33 @@
 .bb-root.bb-theme-light .bb-range {
   accent-color: #ec4899;
 }
+
+
+/* Soft Scenic Arcade Glow & Horizon Depth for Block Blast */
+.bb-root::before,
+.bb-root::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bb-root > * {
+  position: relative;
+  z-index: 1;
+}
+
+.bb-root::before {
+  background-image:
+    radial-gradient(circle at 18% 16%, rgba(245, 158, 11, 0.16) 0 85px, transparent 155px),
+    radial-gradient(circle at 84% 22%, rgba(56, 189, 248, 0.16) 0 85px, transparent 155px),
+    radial-gradient(circle at 50% 82%, rgba(236, 72, 153, 0.14) 0 110px, transparent 180px);
+}
+
+.bb-root::after {
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% auto;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 120 Q115 78 235 114 T400 102 L400 180 L0 180 Z' fill='rgba(255,255,255,0.08)'/%3E%3Cpath d='M0 146 Q145 112 280 144 T400 134 L400 180 L0 180 Z' fill='rgba(129,140,248,0.14)'/%3E%3C/svg%3E");
+}

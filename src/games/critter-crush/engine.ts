@@ -1,0 +1,1609 @@
+import type { GameSdk } from '../../sdk/gameSdk';
+import { CritterCrushAudio } from './audio';
+import {
+  CRUSH_THEMES,
+  drawCrushPiece,
+  getCrushTheme,
+  type CrushThemeId,
+  type PowerUpType,
+} from './themes';
+import './critter-crush.css';
+
+const GRID = 8;
+const STORAGE_KEY = 'pocketgames.critter-crush.v1';
+
+type ViewMode = 'home' | 'play';
+type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win' | 'fail';
+
+interface CellPiece {
+  id: number;
+  type: number;
+  power: PowerUpType;
+  yOffset: number; // smooth gravity drop offset in cells
+  scale: number;
+  phase: number;
+}
+
+interface LevelGoal {
+  kind: 'collect' | 'jelly';
+  typeId?: number;
+  target: number;
+  current: number;
+}
+
+interface SwapAnim {
+  r1: number;
+  c1: number;
+  r2: number;
+  c2: number;
+  progress: number;
+  reverting: boolean;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface BeamEffect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface FloatText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface SaveData {
+  unlockedLevel: number;
+  clearedLevels: number[];
+  theme: CrushThemeId;
+  muted: boolean;
+  sfxVolume: number;
+  bgmVolume: number;
+}
+
+const SVG_BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`;
+const SVG_HOME = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>`;
+const SVG_SOUND_ON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`;
+const SVG_SOUND_OFF = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+const SVG_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+const SVG_GRID = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`;
+const SVG_PALETTE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>`;
+const SVG_HELP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+const SVG_PLAY = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+const SVG_HAMMER = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12l-8.5 8.5a2.12 2.12 0 1 1-3-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></svg>`;
+const SVG_SHUFFLE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>`;
+
+export class CritterCrushEngine {
+  private container: HTMLElement;
+  private sdk: GameSdk;
+  private rootEl: HTMLDivElement;
+  private audio: CritterCrushAudio;
+  private save: SaveData;
+
+  private view: ViewMode = 'home';
+  private modal: ModalMode = 'none';
+  private currentLevel = 1;
+  private typeCount = 5;
+
+  // Board & level state
+  private board: (CellPiece | null)[][] = [];
+  private jelly: boolean[][] = [];
+  private goals: LevelGoal[] = [];
+  private movesLeft = 22;
+  private score = 0;
+  private combo = 0;
+  private nextPieceId = 1;
+  private freeHammers = 1;
+  private hammerArmed = false;
+  private extraMovesUsed = false;
+
+  // Interaction & animation state
+  private selected: { r: number; c: number } | null = null;
+  private dragStart: { r: number; c: number; x: number; y: number } | null = null;
+  private swapAnim: SwapAnim | null = null;
+  private resolveTimer = 0;
+  private idleSec = 0;
+  private hintPair: [{ r: number; c: number }, { r: number; c: number }] | null = null;
+  private gpCursor: { r: number; c: number } | null = null;
+  private particles: Particle[] = [];
+  private beams: BeamEffect[] = [];
+  private texts: FloatText[] = [];
+
+  // DOM & canvas
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private previewCanvas: HTMLCanvasElement | null = null;
+  private movesEl: HTMLElement | null = null;
+  private movesPillEl: HTMLElement | null = null;
+  private goalsEl: HTMLElement | null = null;
+  private scoreEl: HTMLElement | null = null;
+  private hammerBtnEl: HTMLButtonElement | null = null;
+  private resizeObs: ResizeObserver | null = null;
+  private boardPx = 320;
+  private cellPx = 40;
+
+  // Loop & lifecycle
+  private rafId: number | null = null;
+  private lastTime = 0;
+  private timeSec = 0;
+  private paused = false;
+  private destroyed = false;
+  private toastTimer: number | null = null;
+  private unsubAd: (() => void) | null = null;
+  private unsubBack: (() => void) | null = null;
+  private unsubGamepad: (() => void) | null = null;
+
+  constructor(container: HTMLElement, sdk: GameSdk) {
+    this.container = container;
+    this.sdk = sdk;
+    this.save = this.loadSave();
+    this.currentLevel = this.save.unlockedLevel;
+    this.audio = new CritterCrushAudio(
+      this.save.muted,
+      this.save.sfxVolume,
+      this.save.bgmVolume,
+      this.save.theme,
+    );
+
+    this.rootEl = document.createElement('div');
+    this.rootEl.className = 'cc-root';
+    this.applyThemeVars();
+    this.container.appendChild(this.rootEl);
+
+    this.rootEl.addEventListener('pointerdown', this.handleFirstUnlock, { passive: true });
+
+    this.unsubAd = this.sdk.onAdLifecycle({
+      onPause: () => {
+        this.paused = true;
+        this.audio.suspend();
+      },
+      onResume: () => {
+        this.paused = false;
+        this.lastTime = performance.now();
+        this.audio.resume();
+      },
+    });
+
+    this.unsubBack =
+      this.sdk.onBackRequest?.(() => {
+        if (this.modal !== 'none') {
+          this.modal = 'none';
+          this.renderModalOnly();
+          return true;
+        }
+        if (this.view === 'play') {
+          this.goHome();
+          return true;
+        }
+        return false;
+      }) ?? null;
+
+    this.unsubGamepad =
+      this.sdk.onGamepad?.((action) => {
+        if (this.paused || this.view !== 'play' || this.modal !== 'none') return false;
+        this.audio.unlock();
+        if (!this.gpCursor) this.gpCursor = { r: 3, c: 3 };
+        if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+          const dr = action === 'down' ? 1 : action === 'up' ? -1 : 0;
+          const dc = action === 'right' ? 1 : action === 'left' ? -1 : 0;
+          const nr = Math.max(0, Math.min(GRID - 1, this.gpCursor.r + dr));
+          const nc = Math.max(0, Math.min(GRID - 1, this.gpCursor.c + dc));
+          if (this.selected && !this.hammerArmed) {
+            this.trySwap(this.selected.r, this.selected.c, nr, nc);
+            this.selected = null;
+          } else {
+            this.gpCursor = { r: nr, c: nc };
+            this.audio.click();
+          }
+          return true;
+        }
+        if (action === 'confirm') {
+          if (this.hammerArmed) {
+            this.applyHammerAt(this.gpCursor.r, this.gpCursor.c);
+          } else if (this.selected && this.selected.r === this.gpCursor.r && this.selected.c === this.gpCursor.c) {
+            this.selected = null;
+          } else {
+            this.selected = { ...this.gpCursor };
+            this.audio.click();
+          }
+          return true;
+        }
+        if (action === 'x') {
+          void this.onHammerClick();
+          return true;
+        }
+        if (action === 'y') {
+          void this.onShuffleClick();
+          return true;
+        }
+        return false;
+      }) ?? null;
+
+    this.render();
+    this.startLoop();
+  }
+
+  private handleFirstUnlock = (): void => {
+    this.audio.unlock();
+  };
+
+  private loadSave(): SaveData {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw) as Partial<SaveData>;
+        return {
+          unlockedLevel: typeof p.unlockedLevel === 'number' && p.unlockedLevel >= 1 ? p.unlockedLevel : 1,
+          clearedLevels: Array.isArray(p.clearedLevels) ? p.clearedLevels : [],
+          theme: p.theme && CRUSH_THEMES.some((t) => t.id === p.theme) ? p.theme : 'farm',
+          muted: Boolean(p.muted),
+          sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
+          bgmVolume: typeof p.bgmVolume === 'number' ? p.bgmVolume : 0.4,
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return {
+      unlockedLevel: 1,
+      clearedLevels: [],
+      theme: 'farm',
+      muted: false,
+      sfxVolume: 0.85,
+      bgmVolume: 0.4,
+    };
+  }
+
+  private persistSave(): void {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.save));
+    } catch {
+      // ignore
+    }
+  }
+
+  private applyThemeVars(): void {
+    const theme = getCrushTheme(this.save.theme);
+    this.rootEl.dataset.dark = theme.isDark ? '1' : '0';
+    this.rootEl.dataset.theme = theme.id;
+    this.rootEl.style.setProperty('--cc-bg', theme.bgGradient);
+    this.rootEl.style.setProperty('--cc-accent', theme.accent);
+    this.rootEl.style.setProperty('--cc-accent-2', theme.accent2);
+    this.rootEl.style.setProperty('--cc-board-frame', theme.boardFrame);
+    this.audio.setTheme(this.save.theme);
+  }
+
+  private showToast(msg: string): void {
+    const old = this.rootEl.querySelector('.cc-toast');
+    if (old) old.remove();
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    const el = document.createElement('div');
+    el.className = 'cc-toast';
+    el.textContent = msg;
+    this.rootEl.appendChild(el);
+    this.toastTimer = window.setTimeout(() => {
+      el.remove();
+      this.toastTimer = null;
+    }, 1800);
+  }
+
+  private makePiece(type: number, power: PowerUpType = 'none', yOffset = 0): CellPiece {
+    return {
+      id: this.nextPieceId++,
+      type,
+      power,
+      yOffset,
+      scale: 1,
+      phase: Math.random() * Math.PI * 2,
+    };
+  }
+
+  private startLevel(levelNum: number): void {
+    this.currentLevel = Math.max(1, levelNum);
+    this.typeCount = this.currentLevel <= 3 ? 5 : 6;
+    this.movesLeft = Math.max(18, 25 - Math.floor((this.currentLevel - 1) / 4));
+    this.score = 0;
+    this.combo = 0;
+    this.freeHammers = 1;
+    this.hammerArmed = false;
+    this.extraMovesUsed = false;
+    this.selected = null;
+    this.dragStart = null;
+    this.swapAnim = null;
+    this.resolveTimer = 0;
+    this.idleSec = 0;
+    this.hintPair = null;
+    this.particles = [];
+    this.beams = [];
+    this.texts = [];
+
+    // Setup jelly & level objectives
+    this.jelly = Array.from({ length: GRID }, () => Array<boolean>(GRID).fill(false));
+    this.goals = [];
+
+    if (this.currentLevel % 2 === 0) {
+      // Even levels: Clear glowing Jelly/Frosting tiles + Collect 1 critter!
+      let jellyCount = 0;
+      const start = this.currentLevel <= 4 ? 2 : 1;
+      const end = this.currentLevel <= 4 ? 5 : 6;
+      for (let r = start; r <= end; r++) {
+        for (let c = start; c <= end; c++) {
+          if ((r + c) % 2 === 0 || this.currentLevel >= 6) {
+            this.jelly[r][c] = true;
+            jellyCount++;
+          }
+        }
+      }
+      this.goals.push({ kind: 'jelly', target: jellyCount, current: 0 });
+      this.goals.push({ kind: 'collect', typeId: 0, target: 10 + this.currentLevel * 2, current: 0 });
+    } else {
+      // Odd levels: Collect 2 featured critters/candies!
+      const t1 = (this.currentLevel - 1) % this.typeCount;
+      const t2 = (t1 + 1) % this.typeCount;
+      this.goals.push({ kind: 'collect', typeId: t1, target: 12 + this.currentLevel * 2, current: 0 });
+      this.goals.push({ kind: 'collect', typeId: t2, target: 10 + this.currentLevel * 2, current: 0 });
+    }
+
+    this.generateInitialBoard();
+    this.view = 'play';
+    this.modal = 'none';
+    this.render();
+  }
+
+  private generateInitialBoard(): void {
+    this.board = Array.from({ length: GRID }, () => Array<CellPiece | null>(GRID).fill(null));
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        let type = Math.floor(Math.random() * this.typeCount);
+        let guard = 0;
+        while (
+          guard < 20 &&
+          ((c >= 2 && this.board[r][c - 1]?.type === type && this.board[r][c - 2]?.type === type) ||
+            (r >= 2 && this.board[r - 1][c]?.type === type && this.board[r - 2][c]?.type === type))
+        ) {
+          type = (type + 1) % this.typeCount;
+          guard++;
+        }
+        this.board[r][c] = this.makePiece(type, 'none', -0.4 - r * 0.12);
+      }
+    }
+    if (!this.findAnyValidMove()) {
+      this.shuffleBoardSilent();
+    }
+  }
+
+  private goHome(): void {
+    this.view = 'home';
+    this.modal = 'none';
+    this.render();
+  }
+
+  private render(): void {
+    if (this.resizeObs) {
+      this.resizeObs.disconnect();
+      this.resizeObs = null;
+    }
+    this.rootEl.innerHTML = '';
+    this.applyThemeVars();
+
+    if (this.view === 'home') {
+      this.renderHome();
+    } else {
+      this.renderPlay();
+    }
+    this.renderModalOnly();
+  }
+
+  private renderHome(): void {
+    const theme = getCrushTheme(this.save.theme);
+    const home = document.createElement('div');
+    home.className = 'cc-home';
+    home.innerHTML = `
+      <div class="cc-home-top">
+        <button class="cc-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
+        <div class="cc-top-icons">
+          <button class="cc-icon-btn" data-act="mute" aria-label="Toggle sound">${this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
+          <button class="cc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+        </div>
+      </div>
+
+      <div class="cc-hero">
+        <canvas class="cc-preview-canvas" width="420" height="184" data-ref="preview"></canvas>
+        <h1 class="cc-title">Critter Crush</h1>
+        <p class="cc-subtitle">Match adorable animated animals, candies, ocean pals &amp; gems with explosive power-ups!</p>
+        <button class="cc-theme-chip" data-act="themes">Theme: <strong>${theme.name}</strong> ▾</button>
+      </div>
+
+      <div class="cc-home-actions">
+        <button class="cc-play-cta" data-act="play">${SVG_PLAY}<span>PLAY LEVEL ${this.save.unlockedLevel}</span></button>
+        <div class="cc-home-grid">
+          <button class="cc-secondary-btn" data-act="levels">${SVG_GRID}<span>Levels</span></button>
+          <button class="cc-secondary-btn" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
+          <button class="cc-secondary-btn" data-act="how">${SVG_HELP}<span>How to Play</span></button>
+        </div>
+      </div>
+    `;
+
+    home.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (!btn) return;
+      this.audio.unlock();
+      this.audio.click();
+      const act = btn.dataset.act;
+      if (act === 'hub') this.sdk.exitToHub?.();
+      else if (act === 'play') this.startLevel(this.save.unlockedLevel);
+      else if (act === 'mute') this.toggleMute();
+      else if (act === 'levels') {
+        this.modal = 'levels';
+        this.renderModalOnly();
+      } else if (act === 'themes') {
+        this.modal = 'themes';
+        this.renderModalOnly();
+      } else if (act === 'settings') {
+        this.modal = 'settings';
+        this.renderModalOnly();
+      } else if (act === 'how') {
+        this.modal = 'how';
+        this.renderModalOnly();
+      }
+    });
+
+    this.rootEl.appendChild(home);
+    this.previewCanvas = home.querySelector<HTMLCanvasElement>('[data-ref="preview"]');
+    this.canvas = null;
+    this.ctx = null;
+  }
+
+  private renderPlay(): void {
+    const play = document.createElement('div');
+    play.className = 'cc-play';
+    play.innerHTML = `
+      <div class="cc-hud">
+        <button class="cc-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
+        <div class="cc-hud-mid">
+          <div class="cc-moves-pill" data-ref="moves-pill">
+            <span class="cc-hud-label">Moves</span>
+            <span class="cc-hud-num" data-ref="moves">${this.movesLeft}</span>
+          </div>
+          <div style="text-align:center;">
+            <span class="cc-hud-label">Level</span>
+            <span class="cc-hud-num">${this.currentLevel}</span>
+          </div>
+        </div>
+        <button class="cc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+      </div>
+
+      <div class="cc-goals-bar">
+        <div class="cc-goals-list" data-ref="goals"></div>
+        <div class="cc-score-mini" data-ref="score">0 pts</div>
+      </div>
+
+      <div class="cc-board-wrap">
+        <canvas class="cc-canvas" data-ref="canvas"></canvas>
+      </div>
+
+      <div class="cc-dock">
+        <button class="cc-dock-btn" data-act="hammer" data-ref="hammer">${SVG_HAMMER}<span>Hammer</span><span class="cc-ad-tag">${this.freeHammers > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="cc-dock-btn" data-act="shuffle">${SVG_SHUFFLE}<span>Shuffle</span><span class="cc-ad-tag">AD</span></button>
+        <button class="cc-dock-btn" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
+      </div>
+    `;
+
+    this.rootEl.appendChild(play);
+    this.previewCanvas = null;
+    this.canvas = play.querySelector<HTMLCanvasElement>('[data-ref="canvas"]');
+    this.ctx = this.canvas?.getContext('2d') ?? null;
+    this.movesEl = play.querySelector<HTMLElement>('[data-ref="moves"]');
+    this.movesPillEl = play.querySelector<HTMLElement>('[data-ref="moves-pill"]');
+    this.goalsEl = play.querySelector<HTMLElement>('[data-ref="goals"]');
+    this.scoreEl = play.querySelector<HTMLElement>('[data-ref="score"]');
+    this.hammerBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="hammer"]');
+
+    play.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (!btn) return;
+      this.audio.unlock();
+      const act = btn.dataset.act;
+      if (act === 'home') {
+        this.audio.click();
+        this.goHome();
+      } else if (act === 'settings') {
+        this.audio.click();
+        this.modal = 'settings';
+        this.renderModalOnly();
+      } else if (act === 'themes') {
+        this.audio.click();
+        this.modal = 'themes';
+        this.renderModalOnly();
+      } else if (act === 'hammer') {
+        void this.onHammerClick();
+      } else if (act === 'shuffle') {
+        void this.onShuffleClick();
+      }
+    });
+
+    if (this.canvas) {
+      this.canvas.addEventListener('pointerdown', this.onPointerDown);
+      this.canvas.addEventListener('pointermove', this.onPointerMove);
+      this.canvas.addEventListener('pointerup', this.onPointerUp);
+      this.canvas.addEventListener('pointercancel', this.onPointerUp);
+
+      const wrap = this.canvas.parentElement;
+      if (wrap) {
+        this.resizeObs = new ResizeObserver(() => {
+          window.requestAnimationFrame(() => {
+            if (!this.destroyed) this.resizeCanvas();
+          });
+        });
+        this.resizeObs.observe(wrap);
+      }
+      this.resizeCanvas();
+    }
+
+    this.syncHud();
+  }
+
+  private renderModalOnly(): void {
+    const old = this.rootEl.querySelector('.cc-modal-backdrop');
+    if (old) old.remove();
+    if (this.modal === 'none') return;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'cc-modal-backdrop';
+    const card = document.createElement('div');
+    card.className = 'cc-modal';
+
+    if (this.modal === 'themes') {
+      card.innerHTML = `
+        <div class="cc-modal-head">
+          <h2 class="cc-modal-title">Themes</h2>
+          <button class="cc-close-btn" data-close="1">✕</button>
+        </div>
+        <div class="cc-theme-list">
+          ${CRUSH_THEMES.map(
+            (t) => `
+            <button class="cc-theme-opt ${this.save.theme === t.id ? 'active' : ''}" data-theme-id="${t.id}">
+              <div class="cc-theme-meta">
+                <strong>${t.name}</strong>
+                <span>${t.tagline}</span>
+              </div>
+              <span class="cc-swatch-row">${t.swatches.map((s) => `<span class="cc-swatch" style="background:${s}"></span>`).join('')}</span>
+            </button>
+          `,
+          ).join('')}
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        const opt = (e.target as HTMLElement).closest<HTMLElement>('[data-theme-id]');
+        if (opt?.dataset.themeId) {
+          this.save.theme = opt.dataset.themeId as CrushThemeId;
+          this.persistSave();
+          this.applyThemeVars();
+          this.audio.match(2, 0); // Instant preview of the theme's unique sound!
+          if (this.view === 'home') {
+            this.render();
+          } else {
+            this.syncHud();
+            this.renderModalOnly();
+          }
+        }
+      });
+    } else if (this.modal === 'levels') {
+      const maxShown = Math.max(20, this.save.unlockedLevel + 5);
+      card.innerHTML = `
+        <div class="cc-modal-head">
+          <h2 class="cc-modal-title">Select Level</h2>
+          <button class="cc-close-btn" data-close="1">✕</button>
+        </div>
+        <div class="cc-level-grid">
+          ${Array.from({ length: maxShown }, (_, i) => {
+            const lvl = i + 1;
+            const unlocked = lvl <= this.save.unlockedLevel;
+            const cleared = this.save.clearedLevels.includes(lvl);
+            return `<button class="cc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" data-lvl="${lvl}" ${!unlocked ? 'disabled' : ''}>${unlocked ? lvl : '🔒'}</button>`;
+          }).join('')}
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-lvl]');
+        if (!btn) return;
+        const lvl = Number(btn.dataset.lvl);
+        if (lvl <= this.save.unlockedLevel) {
+          this.audio.click();
+          this.startLevel(lvl);
+        }
+      });
+    } else if (this.modal === 'settings') {
+      card.innerHTML = `
+        <div class="cc-modal-head">
+          <h2 class="cc-modal-title">Sound &amp; Settings</h2>
+          <button class="cc-close-btn" data-close="1">✕</button>
+        </div>
+        <div class="cc-slider-group">
+          <div class="cc-slider-label"><span>Background Music</span><span data-ref="bgm-pct">${Math.round(this.save.bgmVolume * 100)}%</span></div>
+          <input class="cc-slider" type="range" min="0" max="100" value="${Math.round(this.save.bgmVolume * 100)}" data-slider="bgm" />
+        </div>
+        <div class="cc-slider-group">
+          <div class="cc-slider-label"><span>Sound Effects</span><span data-ref="sfx-pct">${Math.round(this.save.sfxVolume * 100)}%</span></div>
+          <input class="cc-slider" type="range" min="0" max="100" value="${Math.round(this.save.sfxVolume * 100)}" data-slider="sfx" />
+        </div>
+        <button class="cc-btn-secondary" data-act="toggle-mute">${this.save.muted ? 'Unmute All Audio' : 'Mute All Audio'}</button>
+        <button class="cc-btn-secondary" data-act="open-themes">Switch Theme (${getCrushTheme(this.save.theme).name})</button>
+      `;
+      card.addEventListener('input', (e) => {
+        const input = e.target as HTMLInputElement;
+        if (input.dataset.slider === 'bgm') {
+          this.save.bgmVolume = Number(input.value) / 100;
+          this.save.muted = false;
+          this.audio.setMuted(false);
+          this.audio.setBgmVolume(this.save.bgmVolume);
+          const lbl = card.querySelector('[data-ref="bgm-pct"]');
+          if (lbl) lbl.textContent = `${input.value}%`;
+          this.persistSave();
+        } else if (input.dataset.slider === 'sfx') {
+          this.save.sfxVolume = Number(input.value) / 100;
+          this.save.muted = false;
+          this.audio.setMuted(false);
+          this.audio.setSfxVolume(this.save.sfxVolume);
+          const lbl = card.querySelector('[data-ref="sfx-pct"]');
+          if (lbl) lbl.textContent = `${input.value}%`;
+          this.persistSave();
+        }
+      });
+      card.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+        if (!btn) return;
+        if (btn.dataset.act === 'toggle-mute') {
+          this.toggleMute();
+          this.renderModalOnly();
+        } else if (btn.dataset.act === 'open-themes') {
+          this.audio.click();
+          this.modal = 'themes';
+          this.renderModalOnly();
+        }
+      });
+    } else if (this.modal === 'how') {
+      card.innerHTML = `
+        <div class="cc-modal-head">
+          <h2 class="cc-modal-title">How to Play</h2>
+          <button class="cc-close-btn" data-close="1">✕</button>
+        </div>
+        <ul class="cc-rules-list">
+          <li>Swipe or tap two neighboring pieces to match <strong>3 or more</strong> in a row!</li>
+          <li><strong>Match 4</strong> creates a Striped Rocket that blasts an entire row or column.</li>
+          <li><strong>Match 5 (L/T)</strong> creates a Bomb that blasts a 3×3 area; <strong>5 in a line</strong> makes a Rainbow Star!</li>
+          <li>Combine two Power-Ups next to each other for giant chain blasts!</li>
+          <li>Switch between <strong>Farm Friends, Cute Pets, Sweet Candy, Ocean, Space &amp; Gems</strong> — each has its own animations &amp; sounds!</li>
+        </ul>
+        <button class="cc-btn-primary" data-close="1">Let's Play!</button>
+      `;
+    } else if (this.modal === 'win') {
+      card.innerHTML = `
+        <div class="cc-modal-head">
+          <h2 class="cc-modal-title">Level ${this.currentLevel} Clear!</h2>
+        </div>
+        <p style="margin:0;font-weight:800;color:var(--cc-muted);">Score: ${this.score.toLocaleString()} pts • ${this.movesLeft} moves left!</p>
+        <button class="cc-btn-primary" data-act="next">Next Level →</button>
+        <button class="cc-btn-secondary" data-act="go-home">Back to Home</button>
+      `;
+      card.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+        if (!btn) return;
+        this.audio.click();
+        if (btn.dataset.act === 'next') void this.goNextLevel();
+        else if (btn.dataset.act === 'go-home') this.goHome();
+      });
+    } else if (this.modal === 'fail') {
+      card.innerHTML = `
+        <div class="cc-modal-head">
+          <h2 class="cc-modal-title">Out of Moves!</h2>
+        </div>
+        <p style="margin:0;font-weight:700;color:var(--cc-muted);">You were so close! Grab 5 extra moves or try again.</p>
+        ${!this.extraMovesUsed ? `<button class="cc-btn-primary" data-act="extra">+5 Extra Moves (AD)</button>` : ''}
+        <button class="cc-btn-secondary" data-act="retry">Retry Level</button>
+        <button class="cc-btn-secondary" data-act="go-home">Back to Home</button>
+      `;
+      card.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+        if (!btn) return;
+        this.audio.click();
+        if (btn.dataset.act === 'extra') void this.handleExtraMoves();
+        else if (btn.dataset.act === 'retry') this.startLevel(this.currentLevel);
+        else if (btn.dataset.act === 'go-home') this.goHome();
+      });
+    }
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop && this.modal !== 'win' && this.modal !== 'fail') {
+        this.modal = 'none';
+        this.renderModalOnly();
+      } else if ((e.target as HTMLElement).closest('[data-close]')) {
+        this.audio.click();
+        this.modal = 'none';
+        this.renderModalOnly();
+      }
+    });
+
+    backdrop.appendChild(card);
+    this.rootEl.appendChild(backdrop);
+  }
+
+  private toggleMute(): void {
+    this.save.muted = !this.save.muted;
+    this.audio.setMuted(this.save.muted);
+    this.persistSave();
+    const btn = this.rootEl.querySelector('[data-act="mute"]');
+    if (btn) btn.innerHTML = this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
+  }
+
+  private syncHud(): void {
+    if (this.movesEl) this.movesEl.textContent = String(this.movesLeft);
+    if (this.movesPillEl) this.movesPillEl.classList.toggle('is-low', this.movesLeft <= 5);
+    if (this.scoreEl) this.scoreEl.textContent = `${this.score.toLocaleString()} pts`;
+
+    if (this.goalsEl) {
+      const theme = getCrushTheme(this.save.theme);
+      this.goalsEl.innerHTML = this.goals
+        .map((g, idx) => {
+          const done = g.current >= g.target;
+          const rem = Math.max(0, g.target - g.current);
+          if (g.kind === 'jelly') {
+            return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><span class="cc-goal-dot" style="background:#38bdf8"></span>${done ? '✓' : `Ice ${rem}`}</span>`;
+          }
+          const spec = theme.pieces[(g.typeId ?? 0) % theme.pieces.length];
+          return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="40" height="40" data-goal-idx="${idx}"></canvas>${done ? '✓' : `${spec.name} ${rem}`}</span>`;
+        })
+        .join('');
+      // Render mini live-themed character icons into the goal chips!
+      this.goals.forEach((g, idx) => {
+        if (g.kind !== 'collect') return;
+        const c = this.goalsEl?.querySelector<HTMLCanvasElement>(`[data-goal-idx="${idx}"]`);
+        const gctx = c?.getContext('2d');
+        if (gctx) {
+          gctx.clearRect(0, 0, 40, 40);
+          drawCrushPiece(gctx, this.save.theme, g.typeId ?? 0, 'none', 20, 21, 16, 0, 0, 1, false);
+        }
+      });
+    }
+
+    if (this.hammerBtnEl) {
+      this.hammerBtnEl.classList.toggle('is-armed', this.hammerArmed);
+      const tag = this.hammerBtnEl.querySelector('.cc-ad-tag');
+      if (tag) {
+        tag.textContent = this.hammerArmed ? 'TAP' : this.freeHammers > 0 ? 'FREE' : 'AD';
+      }
+    }
+  }
+
+  private resizeCanvas(): void {
+    if (!this.canvas || !this.canvas.parentElement) return;
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const side = Math.max(220, Math.floor(Math.min(rect.width, rect.height)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.boardPx = side;
+    this.cellPx = side / GRID;
+    this.canvas.style.width = `${side}px`;
+    this.canvas.style.height = `${side}px`;
+    this.canvas.width = Math.floor(side * dpr);
+    this.canvas.height = Math.floor(side * dpr);
+    if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  private cellFromPointer(e: PointerEvent): { r: number; c: number } | null {
+    if (!this.canvas) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const c = Math.floor((e.clientX - rect.left) / this.cellPx);
+    const r = Math.floor((e.clientY - rect.top) / this.cellPx);
+    if (r < 0 || r >= GRID || c < 0 || c >= GRID) return null;
+    return { r, c };
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (this.modal !== 'none' || this.swapAnim || this.resolveTimer > 0) return;
+    this.audio.unlock();
+    const cell = this.cellFromPointer(e);
+    if (!cell) return;
+    this.gpCursor = null;
+    this.idleSec = 0;
+    this.hintPair = null;
+
+    if (this.hammerArmed) {
+      this.applyHammerAt(cell.r, cell.c);
+      return;
+    }
+
+    this.dragStart = { r: cell.r, c: cell.c, x: e.clientX, y: e.clientY };
+    this.canvas?.setPointerCapture?.(e.pointerId);
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (!this.dragStart || this.swapAnim || this.resolveTimer > 0) return;
+    const dx = e.clientX - this.dragStart.x;
+    const dy = e.clientY - this.dragStart.y;
+    const threshold = Math.max(14, this.cellPx * 0.35);
+    if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
+
+    const { r, c } = this.dragStart;
+    const nr = Math.abs(dy) > Math.abs(dx) ? r + (dy > 0 ? 1 : -1) : r;
+    const nc = Math.abs(dx) >= Math.abs(dy) ? c + (dx > 0 ? 1 : -1) : c;
+    this.dragStart = null;
+    this.selected = null;
+    if (nr >= 0 && nr < GRID && nc >= 0 && nc < GRID) {
+      this.trySwap(r, c, nr, nc);
+    }
+  };
+
+  private onPointerUp = (): void => {
+    if (!this.dragStart) return;
+    const { r, c } = this.dragStart;
+    this.dragStart = null;
+
+    if (!this.selected) {
+      this.selected = { r, c };
+      this.audio.click();
+    } else if (this.selected.r === r && this.selected.c === c) {
+      this.selected = null;
+    } else if (Math.abs(this.selected.r - r) + Math.abs(this.selected.c - c) === 1) {
+      const s = this.selected;
+      this.selected = null;
+      this.trySwap(s.r, s.c, r, c);
+    } else {
+      this.selected = { r, c };
+      this.audio.click();
+    }
+  };
+
+  private trySwap(r1: number, c1: number, r2: number, c2: number): void {
+    if (this.swapAnim || this.resolveTimer > 0 || this.movesLeft <= 0) return;
+    if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+    if (!this.board[r1][c1] || !this.board[r2][c2]) return;
+
+    this.audio.swap();
+    this.swapAnim = { r1, c1, r2, c2, progress: 0, reverting: false };
+  }
+
+  private finishSwap(anim: SwapAnim): void {
+    const { r1, c1, r2, c2 } = anim;
+    const a = this.board[r1][c1];
+    const b = this.board[r2][c2];
+    if (!a || !b) return;
+
+    // Perform swap in grid
+    this.board[r1][c1] = b;
+    this.board[r2][c2] = a;
+
+    // Check special Power-Up + Power-Up or Rainbow swaps!
+    const isRainbowSwap = a.power === 'rainbow' || b.power === 'rainbow';
+    const isDoublePower = a.power !== 'none' && b.power !== 'none';
+
+    if (isRainbowSwap || isDoublePower) {
+      this.movesLeft = Math.max(0, this.movesLeft - 1);
+      this.combo = 1;
+      const toClear = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
+
+      if (isRainbowSwap) {
+        const targetType = a.power === 'rainbow' ? b.type : a.type;
+        const originR = a.power === 'rainbow' ? r2 : r1;
+        const originC = a.power === 'rainbow' ? c2 : c1;
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (this.board[r][c]?.type === targetType) {
+              toClear.add(`${r},${c}`);
+              this.beams.push({
+                x1: (originC + 0.5) * this.cellPx,
+                y1: (originR + 0.5) * this.cellPx,
+                x2: (c + 0.5) * this.cellPx,
+                y2: (r + 0.5) * this.cellPx,
+                color: '#facc15',
+                life: 0,
+                maxLife: 0.35,
+              });
+            }
+          }
+        }
+      } else {
+        // Double power-up combo!
+        const rad = a.power === 'bomb' && b.power === 'bomb' ? 2 : 1;
+        if (a.power === 'bomb' || b.power === 'bomb') {
+          for (let dr = -rad; dr <= rad; dr++) {
+            for (let dc = -rad; dc <= rad; dc++) {
+              const rr = r2 + dr;
+              const cc = c2 + dc;
+              if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID) toClear.add(`${rr},${cc}`);
+            }
+          }
+        }
+        if (a.power === 'row' || a.power === 'col' || b.power === 'row' || b.power === 'col') {
+          for (let i = 0; i < GRID; i++) {
+            toClear.add(`${r2},${i}`);
+            toClear.add(`${i},${c2}`);
+          }
+        }
+      }
+
+      this.audio.powerBlast();
+      this.clearCellsAndCascade(toClear, null);
+      return;
+    }
+
+    const groups = this.findMatchGroups();
+    if (groups.length === 0) {
+      // Revert swap with wobble!
+      this.board[r1][c1] = a;
+      this.board[r2][c2] = b;
+      this.audio.invalid();
+      this.swapAnim = { r1, c1, r2, c2, progress: 0, reverting: true };
+      return;
+    }
+
+    this.movesLeft = Math.max(0, this.movesLeft - 1);
+    this.combo = 0;
+    this.processMatches(groups, { r: r2, c: c2 });
+  }
+
+  private findMatchGroups(): { cells: { r: number; c: number }[]; dir: 'h' | 'v'; type: number }[] {
+    const groups: { cells: { r: number; c: number }[]; dir: 'h' | 'v'; type: number }[] = [];
+
+    // Horizontal runs
+    for (let r = 0; r < GRID; r++) {
+      let c = 0;
+      while (c < GRID) {
+        const p = this.board[r][c];
+        if (!p || p.power === 'rainbow') {
+          c++;
+          continue;
+        }
+        let end = c + 1;
+        while (end < GRID && this.board[r][end]?.type === p.type && this.board[r][end]?.power !== 'rainbow') {
+          end++;
+        }
+        if (end - c >= 3) {
+          const cells = [];
+          for (let k = c; k < end; k++) cells.push({ r, c: k });
+          groups.push({ cells, dir: 'h', type: p.type });
+        }
+        c = end;
+      }
+    }
+
+    // Vertical runs
+    for (let c = 0; c < GRID; c++) {
+      let r = 0;
+      while (r < GRID) {
+        const p = this.board[r][c];
+        if (!p || p.power === 'rainbow') {
+          r++;
+          continue;
+        }
+        let end = r + 1;
+        while (end < GRID && this.board[end][c]?.type === p.type && this.board[end][c]?.power !== 'rainbow') {
+          end++;
+        }
+        if (end - r >= 3) {
+          const cells = [];
+          for (let k = r; k < end; k++) cells.push({ r: k, c });
+          groups.push({ cells, dir: 'v', type: p.type });
+        }
+        r = end;
+      }
+    }
+
+    return groups;
+  }
+
+  private processMatches(
+    groups: { cells: { r: number; c: number }[]; dir: 'h' | 'v'; type: number }[],
+    pivot: { r: number; c: number } | null,
+  ): void {
+    this.combo += 1;
+    const toClear = new Set<string>();
+    const cellHitCount = new Map<string, number>();
+    let spawnPower: { r: number; c: number; type: number; power: PowerUpType } | null = null;
+    let mainType = groups[0]?.type ?? 0;
+
+    for (const g of groups) {
+      for (const cell of g.cells) {
+        const key = `${cell.r},${cell.c}`;
+        toClear.add(key);
+        cellHitCount.set(key, (cellHitCount.get(key) ?? 0) + 1);
+      }
+      if (g.cells.length >= 5) {
+        const pos = g.cells[Math.floor(g.cells.length / 2)];
+        spawnPower = { r: pos.r, c: pos.c, type: g.type, power: 'rainbow' };
+      } else if (g.cells.length === 4 && (!spawnPower || spawnPower.power !== 'rainbow')) {
+        const pos =
+          pivot && g.cells.some((x) => x.r === pivot.r && x.c === pivot.c)
+            ? pivot
+            : g.cells[1];
+        spawnPower = {
+          r: pos.r,
+          c: pos.c,
+          type: g.type,
+          power: g.dir === 'h' ? 'col' : 'row',
+        };
+      }
+    }
+
+    // L/T intersection -> Wrapped Bomb!
+    if (!spawnPower || (spawnPower.power !== 'rainbow' && spawnPower.power !== 'bomb')) {
+      for (const [key, count] of cellHitCount.entries()) {
+        if (count >= 2) {
+          const [rs, cs] = key.split(',').map(Number);
+          const p = this.board[rs][cs];
+          if (p) {
+            spawnPower = { r: rs, c: cs, type: p.type, power: 'bomb' };
+            break;
+          }
+        }
+      }
+    }
+
+    this.audio.match(this.combo, mainType);
+    this.clearCellsAndCascade(toClear, spawnPower);
+  }
+
+  private clearCellsAndCascade(
+    initialClear: Set<string>,
+    spawnPower: { r: number; c: number; type: number; power: PowerUpType } | null,
+  ): void {
+    // Expand any triggered power-ups inside the cleared set
+    const toClear = new Set<string>(initialClear);
+    const queue = Array.from(initialClear);
+    const expanded = new Set<string>();
+
+    while (queue.length > 0) {
+      const key = queue.shift()!;
+      if (expanded.has(key)) continue;
+      expanded.add(key);
+      const [r, c] = key.split(',').map(Number);
+      const p = this.board[r][c];
+      if (!p || p.power === 'none') continue;
+
+      this.audio.powerBlast();
+      if (p.power === 'row') {
+        this.beams.push({
+          x1: 0,
+          y1: (r + 0.5) * this.cellPx,
+          x2: this.boardPx,
+          y2: (r + 0.5) * this.cellPx,
+          color: '#ffffff',
+          life: 0,
+          maxLife: 0.28,
+        });
+        for (let k = 0; k < GRID; k++) {
+          const nk = `${r},${k}`;
+          if (!toClear.has(nk)) {
+            toClear.add(nk);
+            queue.push(nk);
+          }
+        }
+      } else if (p.power === 'col') {
+        this.beams.push({
+          x1: (c + 0.5) * this.cellPx,
+          y1: 0,
+          x2: (c + 0.5) * this.cellPx,
+          y2: this.boardPx,
+          color: '#ffffff',
+          life: 0,
+          maxLife: 0.28,
+        });
+        for (let k = 0; k < GRID; k++) {
+          const nk = `${k},${c}`;
+          if (!toClear.has(nk)) {
+            toClear.add(nk);
+            queue.push(nk);
+          }
+        }
+      } else if (p.power === 'bomb') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const rr = r + dr;
+            const cc = c + dc;
+            if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID) {
+              const nk = `${rr},${cc}`;
+              if (!toClear.has(nk)) {
+                toClear.add(nk);
+                queue.push(nk);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const theme = getCrushTheme(this.save.theme);
+    let sumX = 0;
+    let sumY = 0;
+    let clearedCount = 0;
+
+    for (const key of toClear) {
+      const [r, c] = key.split(',').map(Number);
+      const p = this.board[r][c];
+      if (!p) continue;
+      clearedCount++;
+      const cx = (c + 0.5) * this.cellPx;
+      const cy = (r + 0.5) * this.cellPx;
+      sumX += cx;
+      sumY += cy;
+
+      const spec = theme.pieces[p.type % theme.pieces.length];
+      this.spawnBurst(cx, cy, spec.color, 6);
+
+      // Update goals
+      for (const g of this.goals) {
+        if (g.kind === 'collect' && g.typeId === p.type) {
+          g.current = Math.min(g.target, g.current + 1);
+        }
+      }
+      if (this.jelly[r][c]) {
+        this.jelly[r][c] = false;
+        for (const g of this.goals) {
+          if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
+        }
+      }
+
+      this.board[r][c] = null;
+    }
+
+    if (spawnPower) {
+      this.board[spawnPower.r][spawnPower.c] = this.makePiece(
+        spawnPower.type,
+        spawnPower.power,
+        0,
+      );
+    }
+
+    const gained = clearedCount * 30 * Math.max(1, this.combo);
+    this.score += gained;
+    if (clearedCount > 0) {
+      const avgX = sumX / clearedCount;
+      const avgY = sumY / clearedCount;
+      const callout =
+        this.combo >= 4
+          ? 'UNSTOPPABLE!'
+          : this.combo === 3
+            ? 'AWESOME!'
+            : this.combo === 2
+              ? 'SWEET!'
+              : `+${gained}`;
+      this.texts.push({ x: avgX, y: avgY, text: callout, color: '#ffffff', life: 0, maxLife: 0.78 });
+    }
+
+    // Apply gravity and refill columns smoothly
+    for (let c = 0; c < GRID; c++) {
+      let writeR = GRID - 1;
+      for (let r = GRID - 1; r >= 0; r--) {
+        const p = this.board[r][c];
+        if (p) {
+          if (writeR !== r) {
+            p.yOffset -= writeR - r;
+            this.board[writeR][c] = p;
+            this.board[r][c] = null;
+          }
+          writeR--;
+        }
+      }
+      let spawnIdx = 1;
+      for (let r = writeR; r >= 0; r--) {
+        const t = Math.floor(Math.random() * this.typeCount);
+        this.board[r][c] = this.makePiece(t, 'none', -(writeR + 1 + spawnIdx * 0.25));
+        spawnIdx++;
+      }
+    }
+
+    this.syncHud();
+    this.resolveTimer = 0.24;
+  }
+
+  private findAnyValidMove(): [{ r: number; c: number }, { r: number; c: number }] | null {
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const p = this.board[r][c];
+        if (!p) continue;
+        const dirs = [
+          { r: r, c: c + 1 },
+          { r: r + 1, c: c },
+        ];
+        for (const d of dirs) {
+          if (d.r >= GRID || d.c >= GRID) continue;
+          const q = this.board[d.r][d.c];
+          if (!q) continue;
+          if (p.power === 'rainbow' || q.power === 'rainbow' || (p.power !== 'none' && q.power !== 'none')) {
+            return [{ r, c }, d];
+          }
+          this.board[r][c] = q;
+          this.board[d.r][d.c] = p;
+          const hasMatch = this.findMatchGroups().length > 0;
+          this.board[r][c] = p;
+          this.board[d.r][d.c] = q;
+          if (hasMatch) return [{ r, c }, d];
+        }
+      }
+    }
+    return null;
+  }
+
+  private shuffleBoardSilent(): void {
+    const types: number[] = [];
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const p = this.board[r][c];
+        if (p && p.power === 'none') types.push(p.type);
+      }
+    }
+    for (let i = types.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = types[i];
+      types[i] = types[j];
+      types[j] = tmp;
+    }
+    let idx = 0;
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const p = this.board[r][c];
+        if (p && p.power === 'none') {
+          p.type = types[idx++];
+          p.yOffset = -0.35;
+        }
+      }
+    }
+  }
+
+  private async onHammerClick(): Promise<void> {
+    if (this.modal !== 'none') return;
+    if (this.hammerArmed) {
+      this.hammerArmed = false;
+      this.syncHud();
+      return;
+    }
+    if (this.freeHammers <= 0) {
+      const res = await this.sdk.requestRewarded('critter_crush_hammer');
+      if (res === 'dismissed') {
+        this.showToast('Hammer cancelled');
+        return;
+      }
+    }
+    this.hammerArmed = true;
+    this.audio.click();
+    this.showToast('Tap any piece to smash it!');
+    this.syncHud();
+  }
+
+  private applyHammerAt(r: number, c: number): void {
+    this.hammerArmed = false;
+    if (this.freeHammers > 0) this.freeHammers -= 1;
+    this.combo = 1;
+    this.audio.powerBlast();
+    this.clearCellsAndCascade(new Set([`${r},${c}`]), null);
+  }
+
+  private async onShuffleClick(): Promise<void> {
+    if (this.modal !== 'none') return;
+    const res = await this.sdk.requestRewarded('critter_crush_shuffle');
+    if (res === 'dismissed') return;
+    this.shuffleBoardSilent();
+    this.audio.powerBlast();
+    this.showToast('Board shuffled!');
+  }
+
+  private async handleExtraMoves(): Promise<void> {
+    const res = await this.sdk.requestRewarded('critter_crush_extra_moves');
+    if (res === 'dismissed') return;
+    this.extraMovesUsed = true;
+    this.movesLeft += 5;
+    this.modal = 'none';
+    this.renderModalOnly();
+    this.syncHud();
+    this.audio.powerBlast();
+    this.showToast('+5 Extra Moves added!');
+  }
+
+  private async goNextLevel(): Promise<void> {
+    await this.sdk.showInterstitial('critter_crush_next_level');
+    this.startLevel(this.currentLevel + 1);
+  }
+
+  private spawnBurst(x: number, y: number, color: string, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 65 + Math.random() * 130;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 30,
+        r: 3 + Math.random() * 3.5,
+        color,
+        life: 0,
+        maxLife: 0.42 + Math.random() * 0.2,
+      });
+    }
+  }
+
+  private startLoop(): void {
+    this.stopLoop();
+    this.lastTime = performance.now();
+    const tick = (now: number) => {
+      if (this.destroyed) return;
+      const dt = Math.min(0.033, Math.max(0.001, (now - this.lastTime) / 1000));
+      this.lastTime = now;
+      if (!this.paused) {
+        this.timeSec += dt;
+        this.update(dt);
+        this.draw();
+      }
+      this.rafId = window.requestAnimationFrame(tick);
+    };
+    this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private update(dt: number): void {
+    if (this.view !== 'play') return;
+
+    // Smooth gravity fall
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const p = this.board[r][c];
+        if (p && p.yOffset < 0) {
+          p.yOffset = Math.min(0, p.yOffset + dt * 15);
+        }
+      }
+    }
+
+    // Swap animation
+    if (this.swapAnim) {
+      this.swapAnim.progress += dt * 6.5;
+      if (this.swapAnim.progress >= 1) {
+        const done = this.swapAnim;
+        this.swapAnim = null;
+        if (!done.reverting) {
+          this.finishSwap(done);
+        }
+      }
+    }
+
+    // Cascade match resolution
+    if (this.resolveTimer > 0) {
+      this.resolveTimer -= dt;
+      if (this.resolveTimer <= 0) {
+        const groups = this.findMatchGroups();
+        if (groups.length > 0) {
+          this.processMatches(groups, null);
+        } else {
+          // Check win / fail / deadlock
+          const allDone = this.goals.every((g) => g.current >= g.target);
+          if (allDone && this.modal === 'none') {
+            this.score += this.movesLeft * 100;
+            this.syncHud();
+            this.audio.win();
+            if (!this.save.clearedLevels.includes(this.currentLevel)) {
+              this.save.clearedLevels.push(this.currentLevel);
+            }
+            if (this.currentLevel >= this.save.unlockedLevel) {
+              this.save.unlockedLevel = this.currentLevel + 1;
+            }
+            this.sdk.reportScore(this.save.unlockedLevel);
+            this.persistSave();
+            this.modal = 'win';
+            this.renderModalOnly();
+          } else if (this.movesLeft <= 0 && this.modal === 'none') {
+            this.audio.fail();
+            this.modal = 'fail';
+            this.renderModalOnly();
+          } else if (!this.findAnyValidMove()) {
+            this.shuffleBoardSilent();
+            this.showToast('No moves — auto-shuffled!');
+          }
+        }
+      }
+    } else if (this.modal === 'none' && !this.swapAnim) {
+      this.idleSec += dt;
+      if (this.idleSec > 4.5 && !this.hintPair) {
+        this.hintPair = this.findAnyValidMove();
+      }
+    }
+
+    // Particles, beams & floating text
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      p.vy += 320 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.life >= p.maxLife) this.particles.splice(i, 1);
+    }
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      this.beams[i].life += dt;
+      if (this.beams[i].life >= this.beams[i].maxLife) this.beams.splice(i, 1);
+    }
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      this.texts[i].life += dt;
+      this.texts[i].y -= 36 * dt;
+      if (this.texts[i].life >= this.texts[i].maxLife) this.texts.splice(i, 1);
+    }
+  }
+
+  private draw(): void {
+    // Animate Home live character showcase!
+    if (this.view === 'home' && this.previewCanvas) {
+      const pctx = this.previewCanvas.getContext('2d');
+      if (pctx) {
+        pctx.clearRect(0, 0, 420, 184);
+        for (let i = 0; i < 4; i++) {
+          drawCrushPiece(pctx, this.save.theme, i, 'none', 64 + i * 98, 94, 42, this.timeSec, i * 1.4, 1, false);
+        }
+      }
+      return;
+    }
+
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const theme = getCrushTheme(this.save.theme);
+    const cs = this.cellPx;
+
+    ctx.clearRect(0, 0, this.boardPx, this.boardPx);
+
+    // Board frame
+    ctx.fillStyle = theme.boardBg;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
+    ctx.fill();
+
+    // Checkerboard cells + glowing Jelly/Ice overlays
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? theme.cellA : theme.cellB;
+        ctx.fillRect(c * cs + 1, r * cs + 1, cs - 2, cs - 2);
+
+        if (this.jelly[r][c]) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+          ctx.beginPath();
+          ctx.roundRect(c * cs + 3, r * cs + 3, cs - 6, cs - 6, 8);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Idle hint shimmer ring
+    if (this.hintPair) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.timeSec * 8);
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + pulse * 0.5})`;
+      ctx.lineWidth = 3;
+      for (const h of this.hintPair) {
+        ctx.beginPath();
+        ctx.roundRect(h.c * cs + 3, h.r * cs + 3, cs - 6, cs - 6, 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Pieces
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const p = this.board[r][c];
+        if (!p) continue;
+        let cx = (c + 0.5) * cs;
+        let cy = (r + 0.5 + p.yOffset) * cs;
+
+        if (this.swapAnim) {
+          const t = this.swapAnim.reverting
+            ? Math.sin(this.swapAnim.progress * Math.PI) * 0.5
+            : this.swapAnim.progress;
+          if (r === this.swapAnim.r1 && c === this.swapAnim.c1) {
+            cx += (this.swapAnim.c2 - this.swapAnim.c1) * cs * t;
+            cy += (this.swapAnim.r2 - this.swapAnim.r1) * cs * t;
+          } else if (r === this.swapAnim.r2 && c === this.swapAnim.c2) {
+            cx += (this.swapAnim.c1 - this.swapAnim.c2) * cs * t;
+            cy += (this.swapAnim.r1 - this.swapAnim.r2) * cs * t;
+          }
+        }
+
+        const isSel = Boolean(this.selected && this.selected.r === r && this.selected.c === c);
+        drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.45, this.timeSec, p.phase, p.scale, isSel);
+      }
+    }
+
+    // Beams
+    for (const b of this.beams) {
+      const alpha = Math.max(0, 1 - b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 10 * alpha;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of this.particles) {
+      const alpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating callouts
+    for (const t of this.texts) {
+      const alpha = Math.max(0, 1 - t.life / t.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '800 18px Fredoka, Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(20, 16, 36, 0.72)';
+      ctx.strokeText(t.text, t.x, t.y);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
+
+    // Controller cursor
+    if (this.gpCursor) {
+      ctx.save();
+      ctx.strokeStyle = this.selected ? '#facc15' : '#38bdf8';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(this.gpCursor.c * cs + 2, this.gpCursor.r * cs + 2, cs - 4, cs - 4, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.stopLoop();
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    if (this.resizeObs) this.resizeObs.disconnect();
+    if (this.canvas) {
+      this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+      this.canvas.removeEventListener('pointermove', this.onPointerMove);
+      this.canvas.removeEventListener('pointerup', this.onPointerUp);
+      this.canvas.removeEventListener('pointercancel', this.onPointerUp);
+    }
+    this.rootEl.removeEventListener('pointerdown', this.handleFirstUnlock);
+    this.unsubAd?.();
+    this.unsubBack?.();
+    this.unsubGamepad?.();
+    this.sdk.setBanner?.(false);
+    this.audio.dispose();
+    this.rootEl.remove();
+  }
+}

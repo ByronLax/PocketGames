@@ -74,6 +74,21 @@ export const GAMES: GameRegistryEntry[] = [
     // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.flowconnect',
     load: () => import('./flow-connect'),
   },
+  {
+    slug: 'critter-crush',
+    title: 'Critter Crush',
+    genre: 'Puzzle',
+    description:
+      'Match adorable animated cats, dogs, cows, sheep, candies, ocean pals & gems with rockets, bombs, and rainbow stars!',
+    controlsHint: 'Swipe or tap neighboring pieces to match 3+',
+    accent: '#ec4899',
+    badgeLabel: 'Best Level',
+    scoreUnit: 'Lvl',
+    customChrome: true,
+    // Paste your Google Play Store URL once published:
+    // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.crittercrush',
+    load: () => import('./critter-crush'),
+  },
 ];
 
 export function getGameBySlug(slug: string): GameRegistryEntry | undefined {

@@ -154,6 +154,41 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
+  if (game.slug === 'critter-crush') {
+    return (
+      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
+        <defs>
+          <linearGradient id="cc-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#dff6ff" />
+            <stop offset="52%" stopColor="#fef9c3" />
+            <stop offset="100%" stopColor="#fce7f3" />
+          </linearGradient>
+        </defs>
+        <rect width="240" height="140" fill="url(#cc-bg)" />
+        <polygon points="44,48 48,26 62,40" fill="#fb923c" />
+        <polygon points="88,48 84,26 70,40" fill="#fb923c" />
+        <circle cx="66" cy="60" r="24" fill="#fb923c" stroke="#fff" strokeWidth="2.5" />
+        <circle cx="58" cy="57" r="3" fill="#1e293b" />
+        <circle cx="74" cy="57" r="3" fill="#1e293b" />
+        <circle cx="66" cy="63" r="2.5" fill="#f43f5e" />
+        <circle cx="120" cy="52" r="14" fill="#fff" />
+        <circle cx="136" cy="60" r="14" fill="#fff" />
+        <circle cx="104" cy="60" r="14" fill="#fff" />
+        <circle cx="120" cy="74" r="14" fill="#fff" />
+        <circle cx="120" cy="62" r="17" fill="#fde68a" />
+        <circle cx="114" cy="60" r="2.6" fill="#1e293b" />
+        <circle cx="126" cy="60" r="2.6" fill="#1e293b" />
+        <circle cx="156" cy="44" r="9" fill="#db2777" />
+        <circle cx="192" cy="44" r="9" fill="#db2777" />
+        <circle cx="174" cy="62" r="24" fill="#f9a8d4" stroke="#fff" strokeWidth="2.5" />
+        <circle cx="166" cy="58" r="3" fill="#1e293b" />
+        <circle cx="182" cy="58" r="3" fill="#1e293b" />
+        <ellipse cx="174" cy="68" rx="8" ry="5" fill="#f472b6" />
+        <polygon points="120,94 124,105 136,105 126,112 130,123 120,116 110,123 114,112 104,105 116,105" fill="#facc15" stroke="#fff" strokeWidth="2" />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
       <defs>

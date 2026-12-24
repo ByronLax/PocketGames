@@ -145,6 +145,45 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
+  if (game.slug === 'critter-crush') {
+    return (
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
+        <defs>
+          <linearGradient id="cc-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#dff6ff" />
+            <stop offset="52%" stopColor="#fef9c3" />
+            <stop offset="100%" stopColor="#fce7f3" />
+          </linearGradient>
+        </defs>
+        <rect width="240" height="128" rx="16" fill="url(#cc-bg)" />
+        {/* Cute Cat */}
+        <polygon points="44,44 48,22 62,36" fill="#fb923c" />
+        <polygon points="88,44 84,22 70,36" fill="#fb923c" />
+        <circle cx="66" cy="56" r="24" fill="#fb923c" stroke="#fff" strokeWidth="2.5" />
+        <circle cx="58" cy="53" r="3" fill="#1e293b" />
+        <circle cx="74" cy="53" r="3" fill="#1e293b" />
+        <circle cx="66" cy="59" r="2.5" fill="#f43f5e" />
+        {/* Cute Sheep */}
+        <circle cx="120" cy="48" r="14" fill="#fff" />
+        <circle cx="136" cy="56" r="14" fill="#fff" />
+        <circle cx="104" cy="56" r="14" fill="#fff" />
+        <circle cx="120" cy="70" r="14" fill="#fff" />
+        <circle cx="120" cy="58" r="17" fill="#fde68a" />
+        <circle cx="114" cy="56" r="2.6" fill="#1e293b" />
+        <circle cx="126" cy="56" r="2.6" fill="#1e293b" />
+        {/* Cute Piggy */}
+        <circle cx="156" cy="40" r="9" fill="#db2777" />
+        <circle cx="192" cy="40" r="9" fill="#db2777" />
+        <circle cx="174" cy="58" r="24" fill="#f9a8d4" stroke="#fff" strokeWidth="2.5" />
+        <circle cx="166" cy="54" r="3" fill="#1e293b" />
+        <circle cx="182" cy="54" r="3" fill="#1e293b" />
+        <ellipse cx="174" cy="64" rx="8" ry="5" fill="#f472b6" />
+        {/* Rainbow Star */}
+        <polygon points="120,88 124,99 136,99 126,106 130,117 120,110 110,117 114,106 104,99 116,99" fill="#facc15" stroke="#fff" strokeWidth="2" />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
       <defs>
@@ -185,6 +224,7 @@ const GAME_HIGHLIGHTS: Record<string, string[]> = {
   'tile-match': ['3D Layered Tiles', '7-Slot Tray', 'Zen Themes'],
   'fruit-merge': ['Kawaii Physics', '11 Fruit Tiers', 'Juicy Combos'],
   'flow-connect': ['Neon Pipes', '100% Solvable', 'Colorblind Assist'],
+  'critter-crush': ['6 Animated Themes', 'Theme Sounds', 'Power-Up Combos'],
 };
 
 export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
@@ -641,6 +681,13 @@ export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {
                 onClick={() => onSelectGame('flow-connect')}
               >
                 Flow Connect
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => onSelectGame('critter-crush')}
+              >
+                Critter Crush
               </button>
             </div>
 
