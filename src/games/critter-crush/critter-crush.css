@@ -541,7 +541,8 @@
    Lush Illustrated Scenic Backdrops & 3D Board Frame
    ========================================================================== */
 
-.cc-root > * {
+.cc-home,
+.cc-play {
   position: relative;
   z-index: 1;
 }

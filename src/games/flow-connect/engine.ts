@@ -408,6 +408,8 @@ export class FlowConnectEngine {
 
     const backdrop = document.createElement('div');
     backdrop.className = 'fc-modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
     const card = document.createElement('div');
     card.className = 'fc-modal';
 

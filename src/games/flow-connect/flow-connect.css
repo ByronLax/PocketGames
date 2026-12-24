@@ -477,7 +477,8 @@
 
 
 /* Lush Ambient Scenic Backdrops for Flow Connect */
-.fc-root > * {
+.fc-home,
+.fc-play {
   position: relative;
   z-index: 1;
 }

@@ -593,7 +593,8 @@
 
 
 /* Lush Scenic Illustrated Backdrops for Tile Match */
-.tm-root > * {
+.tm-home,
+.tm-play {
   position: relative;
   z-index: 1;
 }

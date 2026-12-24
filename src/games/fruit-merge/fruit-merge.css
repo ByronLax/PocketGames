@@ -541,7 +541,8 @@
 
 
 /* Lush Scenic Illustrated Backdrops for Fruit Merge */
-.fm-root > * {
+.fm-home,
+.fm-play {
   position: relative;
   z-index: 1;
 }

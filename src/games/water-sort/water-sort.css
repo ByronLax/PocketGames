@@ -1524,7 +1524,8 @@
   z-index: 0;
 }
 
-.ws-root > * {
+.ws-home,
+.ws-play {
   position: relative;
   z-index: 1;
 }

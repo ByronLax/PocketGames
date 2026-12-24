@@ -462,6 +462,12 @@ input {
   z-index: 30;
 }
 
+.pg-site .pg-overlay,
+.pg-app-shell .pg-overlay {
+  position: fixed;
+  z-index: 60;
+}
+
 .pg-error-fallback {
   position: fixed;
 }
