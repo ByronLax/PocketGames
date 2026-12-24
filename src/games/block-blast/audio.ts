@@ -10,6 +10,7 @@ export class BlockBlastAudio {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
   private bgmGain: GainNode | null = null;
+  private bgmFilter: BiquadFilterNode | null = null;
   private activeNodes = new Set<AudioNode>();
   private bgmTimerId: number | null = null;
   private bgmStep = 0;
@@ -20,18 +21,18 @@ export class BlockBlastAudio {
   private readonly getSfxVolume: () => number;
   private readonly getBgmVolume: () => number;
 
-  // Bouncy cozy lofi-arcade chord plucks & warm bass (~105 BPM, 16th-step pattern)
-  private static readonly BGM_PLUCK: readonly (number | null)[] = [
-    523.25, null, 659.25, null, 783.99, null, 659.25, 587.33,
-    440.0, null, 523.25, null, 659.25, null, 523.25, null,
-    349.23, null, 440.0, null, 523.25, null, 659.25, 587.33,
-    392.0, null, 493.88, null, 587.33, null, 493.88, null,
+  // Warm aesthetic chillhop Rhodes progression: Cmaj9 -> Am9 -> Fmaj7 -> G6
+  private static readonly BGM_CHORDS: readonly (readonly number[])[] = [
+    [130.81, 196.0, 246.94, 293.66], // Cmaj9
+    [110.0, 164.81, 220.0, 246.94],  // Am9
+    [174.61, 220.0, 261.63, 329.63], // Fmaj7
+    [196.0, 246.94, 293.66, 329.63], // G6
   ];
-  private static readonly BGM_BASS: readonly (number | null)[] = [
-    130.81, null, null, null, 130.81, null, 146.83, null,
-    110.0, null, null, null, 110.0, null, 130.81, null,
-    174.61, null, null, null, 174.61, null, 164.81, null,
-    196.0, null, null, null, 146.83, null, 196.0, null,
+  private static readonly BGM_MELODY: readonly (number | null)[] = [
+    523.25, null, 587.33, null, 659.25, null, 587.33, null,
+    440.0, null, 523.25, null, 493.88, null, null, null,
+    523.25, null, 659.25, null, 587.33, null, 440.0, null,
+    493.88, null, 587.33, null, 523.25, null, null, null,
   ];
 
   constructor(
@@ -65,7 +66,7 @@ export class BlockBlastAudio {
       this.sfxGain.gain.setTargetAtTime(sfxVol * 0.85, now, 0.02);
     }
     if (this.bgmGain) {
-      this.bgmGain.gain.setTargetAtTime(bgmVol * 0.28, now, 0.04);
+      this.bgmGain.gain.setTargetAtTime(bgmVol * 0.4, now, 0.05);
     }
     if (bgmVol > 0 && !muted && !this.bgmPaused) {
       this.ensureBgmLoop();
@@ -101,10 +102,17 @@ export class BlockBlastAudio {
         : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.85;
       this.sfxGain.connect(this.ctx.destination);
 
+      this.bgmFilter = this.ctx.createBiquadFilter();
+      this.bgmFilter.type = 'lowpass';
+      this.bgmFilter.frequency.value = 1150;
+      this.bgmFilter.Q.value = 0.65;
+
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.value = this.isGlobalMuted()
         ? 0
-        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.28;
+        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.4;
+
+      this.bgmFilter.connect(this.bgmGain);
       this.bgmGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
@@ -115,23 +123,39 @@ export class BlockBlastAudio {
 
   private ensureBgmLoop(): void {
     if (this.disposed || this.bgmTimerId !== null) return;
-    const stepMs = 285; // ~105 BPM bouncy chill arcade groove
+    const stepMs = 365; // ~82 BPM warm cozy chillhop feel
     this.bgmTimerId = window.setInterval(() => {
       if (this.disposed || !this.canPlayBgm()) return;
       const ctx = this.ctx;
-      if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
+      if (!ctx || ctx.state !== 'running' || !this.bgmFilter) return;
 
-      const idx = this.bgmStep % BlockBlastAudio.BGM_PLUCK.length;
+      const idx = this.bgmStep % BlockBlastAudio.BGM_MELODY.length;
       this.bgmStep++;
 
-      const pluck = BlockBlastAudio.BGM_PLUCK[idx];
-      if (pluck !== null) {
-        this.playBgmNote(ctx, pluck, 0.24, 'triangle', 0.22);
+      // Warm strummed Rhodes pad chord every 8 steps
+      if (idx % 8 === 0) {
+        const chord =
+          BlockBlastAudio.BGM_CHORDS[
+            Math.floor(idx / 8) % BlockBlastAudio.BGM_CHORDS.length
+          ];
+        chord.forEach((freq, nIdx) => {
+          this.playBgmNote(
+            ctx,
+            freq,
+            2.9,
+            nIdx === 0 ? 'sine' : 'triangle',
+            nIdx === 0 ? 0.18 : 0.09,
+            nIdx * 0.035,
+            0.35
+          );
+        });
       }
 
-      const bass = BlockBlastAudio.BGM_BASS[idx];
-      if (bass !== null) {
-        this.playBgmNote(ctx, bass, 0.42, 'sine', 0.34);
+      // Soft warm felt-piano melody pluck
+      const mel = BlockBlastAudio.BGM_MELODY[idx];
+      if (mel !== null) {
+        this.playBgmNote(ctx, mel, 0.95, 'sine', 0.15, 0, 0.025);
+        this.playBgmNote(ctx, mel * 2, 0.22, 'triangle', 0.035, 0, 0.012);
       }
     }, stepMs);
   }
@@ -141,10 +165,12 @@ export class BlockBlastAudio {
     freq: number,
     duration: number,
     type: OscillatorType,
-    volume: number
+    volume: number,
+    delay = 0,
+    attack = 0.025
   ): void {
-    if (!this.bgmGain || this.disposed) return;
-    const now = ctx.currentTime;
+    if (!this.bgmFilter || this.disposed) return;
+    const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     this.activeNodes.add(osc);
@@ -154,11 +180,11 @@ export class BlockBlastAudio {
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.018);
+    gain.gain.linearRampToValueAtTime(volume, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this.bgmGain);
+    gain.connect(this.bgmFilter);
 
     osc.onended = () => {
       this.activeNodes.delete(osc);
@@ -399,7 +425,7 @@ export class BlockBlastAudio {
     }
     this.activeNodes.clear();
 
-    for (const bus of [this.sfxGain, this.bgmGain]) {
+    for (const bus of [this.sfxGain, this.bgmFilter, this.bgmGain]) {
       if (bus) {
         try {
           bus.disconnect();
@@ -409,6 +435,7 @@ export class BlockBlastAudio {
       }
     }
     this.sfxGain = null;
+    this.bgmFilter = null;
     this.bgmGain = null;
 
     if (this.ctx) {

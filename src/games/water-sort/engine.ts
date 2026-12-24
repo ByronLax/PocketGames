@@ -1678,7 +1678,7 @@ export class WaterSortEngine {
       color: LIQUID_PALETTE[color % LIQUID_PALETTE.length].light,
     });
 
-    this.audio.playPour(duration);
+    this.audio.playPour(duration, this.tubes[dstIdx].length, this.capacity);
     this.syncUI();
   };
 
