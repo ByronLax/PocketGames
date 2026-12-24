@@ -108,5 +108,6 @@ export interface GameRegistryEntry {
   badgeLabel?: string;
   scoreUnit?: string;
   customChrome?: boolean;
+  playStoreUrl?: string;
   load: () => Promise<GameModule>;
 }

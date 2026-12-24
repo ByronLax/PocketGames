@@ -12,6 +12,8 @@ export const GAMES: GameRegistryEntry[] = [
     badgeLabel: 'Best Level',
     scoreUnit: 'Lvl',
     customChrome: true,
+    // Paste your Google Play Store URL once published:
+    // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.watersort',
     load: () => import('./water-sort'),
   },
   {
@@ -24,6 +26,8 @@ export const GAMES: GameRegistryEntry[] = [
     accent: '#f59e0b',
     badgeLabel: 'Best Score',
     customChrome: true,
+    // Paste your Google Play Store URL once published:
+    // playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pocketgames.blockblast',
     load: () => import('./block-blast'),
   },
 ];

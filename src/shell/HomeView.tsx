@@ -14,67 +14,96 @@ interface HomeViewProps {
 function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'water-sort') {
     return (
-      <svg viewBox="0 0 180 96" className="pg-card-art" aria-hidden="true">
+      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
         <defs>
           <linearGradient id="ws-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0.12" />
+            <stop offset="0%" stopColor="#bae6fd" />
+            <stop offset="55%" stopColor="#fce7f3" />
+            <stop offset="100%" stopColor="#fef9c3" />
           </linearGradient>
         </defs>
-        <rect width="180" height="96" rx="14" fill="url(#ws-bg)" />
+        <rect width="240" height="128" rx="16" fill="url(#ws-bg)" />
+        {/* Rainbow arc */}
+        <path
+          d="M 28 106 A 92 78 0 0 1 212 106"
+          fill="none"
+          stroke="rgba(244,114,182,0.35)"
+          strokeWidth="12"
+        />
+        <path
+          d="M 40 106 A 80 66 0 0 1 200 106"
+          fill="none"
+          stroke="rgba(56,189,248,0.35)"
+          strokeWidth="12"
+        />
         {/* Tube 1 */}
-        <rect x="34" y="18" width="24" height="62" rx="12" fill="#0f172a" stroke="#94a3b8" strokeWidth="2.5" />
-        <rect x="37" y="58" width="18" height="19" rx="7" fill="#38bdf8" />
-        <rect x="37" y="42" width="18" height="16" fill="#f43f5e" />
-        <rect x="37" y="28" width="18" height="14" fill="#fbbf24" />
-        {/* Tube 2 */}
-        <rect x="78" y="12" width="24" height="62" rx="12" fill="#0f172a" stroke="#38bdf8" strokeWidth="2.5" />
-        <rect x="81" y="52" width="18" height="19" rx="7" fill="#a855f7" />
-        <rect x="81" y="36" width="18" height="16" fill="#38bdf8" />
-        <rect x="81" y="22" width="18" height="14" fill="#38bdf8" />
+        <rect x="52" y="24" width="32" height="82" rx="16" fill="rgba(255,255,255,0.55)" stroke="#64748b" strokeWidth="2.5" />
+        <rect x="56" y="76" width="24" height="26" rx="10" fill="#38bdf8" />
+        <rect x="56" y="56" width="24" height="22" fill="#f43f5e" />
+        <rect x="56" y="38" width="24" height="20" fill="#fbbf24" />
+        <rect x="49" y="21" width="38" height="6" rx="3" fill="#e2e8f0" stroke="#64748b" strokeWidth="1.5" />
+        {/* Tube 2 (lifted) */}
+        <rect x="104" y="14" width="32" height="82" rx="16" fill="rgba(255,255,255,0.65)" stroke="#0284c7" strokeWidth="2.8" />
+        <rect x="108" y="66" width="24" height="26" rx="10" fill="#a855f7" />
+        <rect x="108" y="46" width="24" height="22" fill="#38bdf8" />
+        <rect x="108" y="28" width="24" height="20" fill="#38bdf8" />
+        <rect x="101" y="11" width="38" height="6" rx="3" fill="#7dd3fc" stroke="#0284c7" strokeWidth="1.5" />
         {/* Tube 3 */}
-        <rect x="122" y="18" width="24" height="62" rx="12" fill="#0f172a" stroke="#94a3b8" strokeWidth="2.5" />
-        <rect x="125" y="58" width="18" height="19" rx="7" fill="#22c55e" />
-        <rect x="125" y="42" width="18" height="16" fill="#22c55e" />
+        <rect x="156" y="24" width="32" height="82" rx="16" fill="rgba(255,255,255,0.55)" stroke="#64748b" strokeWidth="2.5" />
+        <rect x="160" y="76" width="24" height="26" rx="10" fill="#22c55e" />
+        <rect x="160" y="56" width="24" height="22" fill="#22c55e" />
+        <rect x="153" y="21" width="38" height="6" rx="3" fill="#e2e8f0" stroke="#64748b" strokeWidth="1.5" />
       </svg>
     );
   }
 
   return (
-    <svg viewBox="0 0 180 96" className="pg-card-art" aria-hidden="true">
+    <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
       <defs>
         <linearGradient id="bb-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#ec4899" stopOpacity="0.14" />
+          <stop offset="0%" stopColor="#1e1b4b" />
+          <stop offset="55%" stopColor="#312e81" />
+          <stop offset="100%" stopColor="#0f172a" />
         </linearGradient>
       </defs>
-      <rect width="180" height="96" rx="14" fill="url(#bb-bg)" />
-      {/* Mini 4x4 block cluster */}
-      <g transform="translate(50, 14)">
-        <rect x="0" y="0" width="18" height="18" rx="4" fill="#f59e0b" />
-        <rect x="21" y="0" width="18" height="18" rx="4" fill="#f59e0b" />
-        <rect x="42" y="0" width="18" height="18" rx="4" fill="#1e293b" stroke="#334155" />
-        <rect x="63" y="0" width="18" height="18" rx="4" fill="#38bdf8" />
+      <rect width="240" height="128" rx="16" fill="url(#bb-bg)" />
+      {/* Mini 4x3 glossy block cluster */}
+      <g transform="translate(56, 18)">
+        <rect x="0" y="0" width="28" height="28" rx="7" fill="#f59e0b" />
+        <rect x="4" y="4" width="20" height="5" rx="2.5" fill="rgba(255,255,255,0.38)" />
+        <rect x="33" y="0" width="28" height="28" rx="7" fill="#f59e0b" />
+        <rect x="37" y="4" width="20" height="5" rx="2.5" fill="rgba(255,255,255,0.38)" />
+        <rect x="66" y="0" width="28" height="28" rx="7" fill="rgba(30,41,59,0.75)" stroke="rgba(148,163,184,0.22)" />
+        <rect x="99" y="0" width="28" height="28" rx="7" fill="#38bdf8" />
+        <rect x="103" y="4" width="20" height="5" rx="2.5" fill="rgba(255,255,255,0.38)" />
 
-        <rect x="0" y="21" width="18" height="18" rx="4" fill="#f59e0b" />
-        <rect x="21" y="21" width="18" height="18" rx="4" fill="#ec4899" />
-        <rect x="42" y="21" width="18" height="18" rx="4" fill="#ec4899" />
-        <rect x="63" y="21" width="18" height="18" rx="4" fill="#38bdf8" />
+        <rect x="0" y="33" width="28" height="28" rx="7" fill="#f59e0b" />
+        <rect x="33" y="33" width="28" height="28" rx="7" fill="#ec4899" />
+        <rect x="66" y="33" width="28" height="28" rx="7" fill="#ec4899" />
+        <rect x="99" y="33" width="28" height="28" rx="7" fill="#38bdf8" />
 
-        <rect x="0" y="42" width="18" height="18" rx="4" fill="#22c55e" />
-        <rect x="21" y="42" width="18" height="18" rx="4" fill="#22c55e" />
-        <rect x="42" y="42" width="18" height="18" rx="4" fill="#ec4899" />
-        <rect x="63" y="42" width="18" height="18" rx="4" fill="#1e293b" stroke="#334155" />
+        <rect x="0" y="66" width="28" height="28" rx="7" fill="#22c55e" />
+        <rect x="33" y="66" width="28" height="28" rx="7" fill="#22c55e" />
+        <rect x="66" y="66" width="28" height="28" rx="7" fill="#a855f7" />
+        <rect x="99" y="66" width="28" height="28" rx="7" fill="rgba(30,41,59,0.75)" stroke="rgba(148,163,184,0.22)" />
       </g>
     </svg>
   );
 }
+
+const GAME_HIGHLIGHTS: Record<string, string[]> = {
+  'water-sort': ['Playful Themes', 'Hint & Undo', 'Mystery Levels'],
+  'block-blast': ['5 Block Styles', 'Combo Streaks', 'Board Themes'],
+};
 
 export function HomeView({ onSelectGame }: HomeViewProps) {
   const [query, setQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [muted, setMuted] = useState<boolean>(() => getGlobalMuted());
   const [infoModal, setInfoModal] = useState<'none' | 'privacy' | 'about'>('none');
+
+  const waterSortBest = getBestScoreForGame('water-sort');
+  const blockBlastBest = getBestScoreForGame('block-blast');
 
   const genres = useMemo(() => {
     const unique = Array.from(new Set(GAMES.map((g) => g.genre)));
@@ -101,154 +130,433 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
     setGlobalMuted(next);
   };
 
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <div className="pg-home">
-      <header className="pg-header">
-        <div className="pg-brand">
-          <div className="pg-logo-badge" aria-hidden="true">
-            PG
-          </div>
-          <div>
-            <h1 className="pg-title">PocketGames</h1>
-            <p className="pg-subtitle">Instant-play mobile arcade</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="pg-icon-btn"
-          onClick={toggleMute}
-          aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-          title={muted ? 'Unmute audio' : 'Mute audio'}
-        >
-          {muted ? '🔇' : '🔊'}
-        </button>
-      </header>
+    <div className="pg-site">
+      {/* Sticky Website Navigation Bar */}
+      <nav className="pg-navbar" aria-label="Main navigation">
+        <div className="pg-navbar-inner">
+          <a
+            href="#top"
+            className="pg-brand"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            <div className="pg-logo-badge" aria-hidden="true">
+              PG
+            </div>
+            <div>
+              <span className="pg-title">PocketGames</span>
+              <span className="pg-subtitle">Instant Web Arcade</span>
+            </div>
+          </a>
 
-      <section className="pg-controls" aria-label="Search and filter games">
-        <div className="pg-search-wrap">
-          <input
-            type="search"
-            className="pg-search-input"
-            placeholder="Search games or genres..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search games"
-          />
-          {query && (
+          <div className="pg-nav-links">
             <button
               type="button"
-              className="pg-search-clear"
-              onClick={() => setQuery('')}
-              aria-label="Clear search"
+              className="pg-nav-link"
+              onClick={() => scrollToSection('pg-games')}
             >
-              ×
+              Games
             </button>
-          )}
-        </div>
-
-        <div className="pg-genre-pills" role="tablist" aria-label="Filter by genre">
-          {genres.map((genre) => (
-            <button
-              key={genre}
-              type="button"
-              role="tab"
-              aria-selected={selectedGenre === genre}
-              className={`pg-pill ${selectedGenre === genre ? 'is-active' : ''}`}
-              onClick={() => setSelectedGenre(genre)}
-            >
-              {genre}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <main className="pg-grid" aria-label="Available games">
-        {filteredGames.length === 0 ? (
-          <div className="pg-empty-state">
-            <p>No games match "{query}".</p>
             <button
               type="button"
-              className="pg-btn pg-btn-secondary"
-              onClick={() => {
-                setQuery('');
-                setSelectedGenre('All');
-              }}
+              className="pg-nav-link"
+              onClick={() => scrollToSection('pg-features')}
             >
-              Reset filters
+              Features
+            </button>
+            <button
+              type="button"
+              className="pg-nav-link"
+              onClick={() => setInfoModal('privacy')}
+            >
+              Privacy
             </button>
           </div>
-        ) : (
-          filteredGames.map((game) => {
-            const best = getBestScoreForGame(game.slug);
-            const bestText =
-              best > 0
-                ? game.scoreUnit
-                  ? `${game.scoreUnit} ${best}`
-                  : best.toLocaleString()
-                : 'New';
 
-            return (
-              <article
-                key={game.slug}
-                className="pg-game-card"
-                style={{ '--game-accent': game.accent } as React.CSSProperties}
+          <div className="pg-nav-actions">
+            <button
+              type="button"
+              className="pg-icon-btn"
+              onClick={toggleMute}
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+              title={muted ? 'Unmute audio' : 'Mute audio'}
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+            <button
+              type="button"
+              className="pg-nav-play-btn"
+              onClick={() => onSelectGame('water-sort')}
+            >
+              Play Now
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div id="top" className="pg-container">
+        {/* Hero Banner */}
+        <section className="pg-hero" aria-label="Welcome to PocketGames">
+          <div className="pg-hero-copy">
+            <div className="pg-hero-pill">
+              ✨ Free • Instant Play • Works Offline
+            </div>
+            <h1 className="pg-hero-heading">
+              Playful Puzzles,
+              <br />
+              <span>Ready in One Tap.</span>
+            </h1>
+            <p className="pg-hero-desc">
+              Jump straight into colorful, relaxing browser games crafted for
+              phones and desktops—with unlockable themes, crisp sound effects,
+              and zero downloads or sign-ups.
+            </p>
+            <div className="pg-hero-ctas">
+              <button
+                type="button"
+                className="pg-cta-primary"
+                onClick={() => onSelectGame('water-sort')}
               >
-                <div
-                  className="pg-card-clickable"
-                  onClick={() => onSelectGame(game.slug)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectGame(game.slug);
-                    }
+                ▶ Play Water Sort
+              </button>
+              <button
+                type="button"
+                className="pg-cta-secondary"
+                onClick={() => onSelectGame('block-blast')}
+              >
+                Play Block Blast
+              </button>
+            </div>
+
+            <div className="pg-hero-stats">
+              <div className="pg-hero-stat">
+                <strong>{GAMES.length}</strong>
+                <span>Instant Games</span>
+              </div>
+              <div className="pg-hero-stat">
+                <strong>{waterSortBest > 0 ? `Lvl ${waterSortBest}` : 'New'}</strong>
+                <span>Water Sort Best</span>
+              </div>
+              <div className="pg-hero-stat">
+                <strong>
+                  {blockBlastBest > 0 ? blockBlastBest.toLocaleString() : 'New'}
+                </strong>
+                <span>Block Blast Best</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="pg-hero-visual" aria-hidden="true">
+            <div className="pg-hero-preview-card">
+              <div className="pg-preview-mini-grid">
+                <div className="pg-mini-block" style={{ background: '#38bdf8' }} />
+                <div className="pg-mini-block" style={{ background: '#f43f5e' }} />
+                <div className="pg-mini-block" style={{ background: '#fbbf24' }} />
+                <div className="pg-mini-block" style={{ background: '#22c55e' }} />
+                <div className="pg-mini-block" style={{ background: '#a855f7' }} />
+                <div className="pg-mini-block" style={{ background: '#ec4899' }} />
+              </div>
+              <div className="pg-preview-caption">
+                <strong>Pick a Game & Play</strong>
+                <span>Progress saves automatically</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Games Catalog Section */}
+        <section id="pg-games" className="pg-section" aria-label="Featured games">
+          <div className="pg-section-head">
+            <div>
+              <h2 className="pg-section-title">Featured Games</h2>
+              <p className="pg-section-sub">
+                Handcrafted arcade & puzzle favorites for all ages
+              </p>
+            </div>
+
+            <div className="pg-controls">
+              <div className="pg-search-wrap">
+                <input
+                  type="search"
+                  className="pg-search-input"
+                  placeholder="Search games..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search games"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="pg-search-clear"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              <div className="pg-genre-pills" role="tablist" aria-label="Filter by genre">
+                {genres.map((genre) => (
+                  <button
+                    key={genre}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedGenre === genre}
+                    className={`pg-pill ${selectedGenre === genre ? 'is-active' : ''}`}
+                    onClick={() => setSelectedGenre(genre)}
+                  >
+                    {genre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <main className="pg-grid" aria-label="Available games">
+            {filteredGames.length === 0 ? (
+              <div className="pg-empty-state">
+                <p>No games match "{query}".</p>
+                <button
+                  type="button"
+                  className="pg-btn pg-btn-secondary"
+                  onClick={() => {
+                    setQuery('');
+                    setSelectedGenre('All');
                   }}
                 >
-                  <div className="pg-card-media">
-                    <GameCardArtwork game={game} />
-                    <span className="pg-best-badge">
-                      {game.badgeLabel ?? 'Best'}: <strong>{bestText}</strong>
-                    </span>
-                  </div>
+                  Reset filters
+                </button>
+              </div>
+            ) : (
+              filteredGames.map((game) => {
+                const best = getBestScoreForGame(game.slug);
+                const bestText =
+                  best > 0
+                    ? game.scoreUnit
+                      ? `${game.scoreUnit} ${best}`
+                      : best.toLocaleString()
+                    : 'New';
+                const tags = GAME_HIGHLIGHTS[game.slug] ?? [];
 
-                  <div className="pg-card-body">
-                    <div className="pg-card-top">
-                      <h2 className="pg-card-title">{game.title}</h2>
-                      <span className="pg-genre-tag">{game.genre}</span>
+                return (
+                  <article
+                    key={game.slug}
+                    className="pg-game-card"
+                    style={{ '--game-accent': game.accent } as React.CSSProperties}
+                  >
+                    <div
+                      className="pg-card-clickable"
+                      onClick={() => onSelectGame(game.slug)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectGame(game.slug);
+                        }
+                      }}
+                    >
+                      <div className="pg-card-media">
+                        <GameCardArtwork game={game} />
+                        <span className="pg-best-badge">
+                          {game.badgeLabel ?? 'Best'}: <strong>{bestText}</strong>
+                        </span>
+                      </div>
+
+                      <div className="pg-card-body">
+                        <div className="pg-card-top">
+                          <h3 className="pg-card-title">{game.title}</h3>
+                          <span className="pg-genre-tag">{game.genre}</span>
+                        </div>
+                        <p className="pg-card-desc">{game.description}</p>
+                        {tags.length > 0 && (
+                          <div className="pg-card-tags">
+                            {tags.map((t) => (
+                              <span key={t} className="pg-feature-tag">
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pg-card-footer">
+                        {game.playStoreUrl ? (
+                          <a
+                            href={game.playStoreUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="pg-store-btn"
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Get ${game.title} on Google Play`}
+                          >
+                            <svg
+                              className="pg-store-icon"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M3.6 2.4c-.4.4-.6 1-.6 1.7v15.8c0 .7.2 1.3.6 1.7l.1.1 8.9-8.9v-.2L3.7 2.3l-.1.1zm11.9 11.9l-2.9-2.9v-.2l2.9-2.9.1.1 3.5 2c1 .6 1 1.5 0 2.1l-3.5 2-.1-.2zm-3 3l-8.9 5c.6.4 1.5.4 2.4-.1l9.5-5.4-3-2.9v3.4zm0-10.6V3.3l3-2.9-9.5 5.4c-.9-.5-1.8-.5-2.4-.1l8.9 5z" />
+                            </svg>
+                            <span>Google Play</span>
+                          </a>
+                        ) : (
+                          <span
+                            className="pg-store-btn is-soon"
+                            title="Android Play Store release coming soon"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <svg
+                              className="pg-store-icon"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M3.6 2.4c-.4.4-.6 1-.6 1.7v15.8c0 .7.2 1.3.6 1.7l.1.1 8.9-8.9v-.2L3.7 2.3l-.1.1zm11.9 11.9l-2.9-2.9v-.2l2.9-2.9.1.1 3.5 2c1 .6 1 1.5 0 2.1l-3.5 2-.1-.2zm-3 3l-8.9 5c.6.4 1.5.4 2.4-.1l9.5-5.4-3-2.9v3.4zm0-10.6V3.3l3-2.9-9.5 5.4c-.9-.5-1.8-.5-2.4-.1l8.9 5z" />
+                            </svg>
+                            <span>Play Store · Soon</span>
+                          </span>
+                        )}
+                        <span className="pg-play-cta">Play Now →</span>
+                      </div>
                     </div>
-                    <p className="pg-card-desc">{game.description}</p>
-                    <p className="pg-card-hint">{game.controlsHint}</p>
-                  </div>
+                  </article>
+                );
+              })
+            )}
 
-                  <div className="pg-card-footer">
-                    <span className="pg-play-cta">Play Now →</span>
-                  </div>
+            {/* Coming Soon Teaser Card */}
+            {!query && selectedGenre === 'All' && (
+              <article className="pg-game-card pg-coming-soon">
+                <div className="pg-coming-inner">
+                  <span className="pg-coming-badge">Coming Soon</span>
+                  <h3>More Pocket Games on the Way!</h3>
+                  <p>
+                    New bite-sized puzzles and cozy arcade classics are being
+                    crafted for PocketGames.
+                  </p>
                 </div>
               </article>
-            );
-          })
-        )}
-      </main>
+            )}
+          </main>
+        </section>
 
-      <footer className="pg-footer" aria-label="App information">
-        <span>PocketGames v1.0</span>
-        <span aria-hidden="true">•</span>
-        <button
-          type="button"
-          className="pg-footer-link"
-          onClick={() => setInfoModal('privacy')}
-        >
-          Privacy Policy
-        </button>
-        <span aria-hidden="true">•</span>
-        <button
-          type="button"
-          className="pg-footer-link"
-          onClick={() => setInfoModal('about')}
-        >
-          About
-        </button>
+        {/* Why PocketGames Feature Strip */}
+        <section id="pg-features" className="pg-section" aria-label="Why PocketGames">
+          <div className="pg-section-head">
+            <div>
+              <h2 className="pg-section-title">Made for Everyone</h2>
+              <p className="pg-section-sub">
+                Fun, safe, and smooth on every screen
+              </p>
+            </div>
+          </div>
+
+          <div className="pg-features-grid">
+            <div className="pg-feature-card">
+              <div className="pg-feature-icon" style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8' }}>
+                ⚡
+              </div>
+              <h3>Instant Play</h3>
+              <p>
+                No app store waiting, no accounts, and no sign-ups. Tap any game
+                and start playing in under a second.
+              </p>
+            </div>
+            <div className="pg-feature-card">
+              <div className="pg-feature-icon" style={{ background: 'rgba(236, 72, 153, 0.16)', color: '#f472b6' }}>
+                🎨
+              </div>
+              <h3>Playful Themes</h3>
+              <p>
+                Customize bottles, boards, and smiling Kawaii blocks with
+                bright pastel worlds and dark arcade styles.
+              </p>
+            </div>
+            <div className="pg-feature-card">
+              <div className="pg-feature-icon" style={{ background: 'rgba(34, 197, 94, 0.16)', color: '#4ade80' }}>
+                📱
+              </div>
+              <h3>Works Offline</h3>
+              <p>
+                Your levels, coins, stars, and high scores save right on your
+                device so you can play anywhere.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Proper Website Footer */}
+      <footer className="pg-site-footer" aria-label="Site footer">
+        <div className="pg-footer-inner">
+          <div className="pg-footer-brand">
+            <div className="pg-brand">
+              <div className="pg-logo-badge" aria-hidden="true">
+                PG
+              </div>
+              <div>
+                <span className="pg-title">PocketGames</span>
+                <span className="pg-subtitle">Playful browser arcade</span>
+              </div>
+            </div>
+            <p className="pg-footer-copy">
+              Built for instant fun on mobile and desktop. All progress stays
+              privately on your device.
+            </p>
+          </div>
+
+          <div className="pg-footer-cols">
+            <div className="pg-footer-col">
+              <h4>Games</h4>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => onSelectGame('water-sort')}
+              >
+                Water Sort
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => onSelectGame('block-blast')}
+              >
+                Block Blast
+              </button>
+            </div>
+
+            <div className="pg-footer-col">
+              <h4>Info</h4>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => setInfoModal('about')}
+              >
+                About PocketGames
+              </button>
+              <button
+                type="button"
+                className="pg-footer-link"
+                onClick={() => setInfoModal('privacy')}
+              >
+                Privacy Policy
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="pg-footer-bottom">
+          <span>© {new Date().getFullYear()} PocketGames Arcade</span>
+          <span>•</span>
+          <span>v1.0</span>
+        </div>
       </footer>
 
       {infoModal !== 'none' && (
