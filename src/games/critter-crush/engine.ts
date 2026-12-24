@@ -94,6 +94,7 @@ interface FloatText {
 interface SaveData {
   unlockedLevel: number;
   clearedLevels: number[];
+  starsByLevel: Record<number, number>;
   theme: CrushThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -277,6 +278,7 @@ export class CritterCrushEngine {
         return {
           unlockedLevel: typeof p.unlockedLevel === 'number' && p.unlockedLevel >= 1 ? p.unlockedLevel : 1,
           clearedLevels: Array.isArray(p.clearedLevels) ? p.clearedLevels : [],
+          starsByLevel: p.starsByLevel && typeof p.starsByLevel === 'object' ? p.starsByLevel : {},
           theme: p.theme && CRUSH_THEMES.some((t) => t.id === p.theme) ? p.theme : 'farm',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -289,6 +291,7 @@ export class CritterCrushEngine {
     return {
       unlockedLevel: 1,
       clearedLevels: [],
+      starsByLevel: {},
       theme: 'farm',
       muted: false,
       sfxVolume: 0.85,
@@ -650,7 +653,9 @@ export class CritterCrushEngine {
             const lvl = i + 1;
             const unlocked = lvl <= this.save.unlockedLevel;
             const cleared = this.save.clearedLevels.includes(lvl);
-            return `<button class="cc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" data-lvl="${lvl}" ${!unlocked ? 'disabled' : ''}>${unlocked ? lvl : '🔒'}</button>`;
+            const stars = this.save.starsByLevel[lvl] ?? (cleared ? 1 : 0);
+            const starTxt = cleared ? `<span style="display:block;font-size:0.55rem;line-height:1;color:#fde047;">${'★'.repeat(stars)}</span>` : '';
+            return `<button class="cc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" style="flex-direction:column;gap:1px;" data-lvl="${lvl}" ${!unlocked ? 'disabled' : ''}><span>${unlocked ? lvl : '🔒'}</span>${starTxt}</button>`;
           }).join('')}
         </div>
       `;
@@ -728,11 +733,13 @@ export class CritterCrushEngine {
         <button class="cc-btn-primary" data-close="1">Let's Play!</button>
       `;
     } else if (this.modal === 'win') {
+      const earnedStars = this.computeEarnedStars();
       card.innerHTML = `
         <div class="cc-modal-head">
           <h2 class="cc-modal-title">Level ${this.currentLevel} Clear!</h2>
         </div>
-        <p style="margin:0;font-weight:800;color:var(--cc-muted);">Score: ${this.score.toLocaleString()} pts • ${this.movesLeft} moves left!</p>
+        <div style="text-align:center;font-size:2rem;letter-spacing:6px;color:#facc15;text-shadow:0 2px 8px rgba(234,179,8,0.45);">${'★'.repeat(earnedStars)}<span style="opacity:0.28;">${'★'.repeat(3 - earnedStars)}</span></div>
+        <p style="margin:0;text-align:center;font-weight:800;color:var(--cc-muted);">Score: ${this.score.toLocaleString()} pts</p>
         <button class="cc-btn-primary" data-act="next">Next Level →</button>
         <button class="cc-btn-secondary" data-act="go-home">Back to Home</button>
       `;
@@ -776,6 +783,12 @@ export class CritterCrushEngine {
 
     backdrop.appendChild(card);
     this.rootEl.appendChild(backdrop);
+  }
+
+  private computeEarnedStars(): number {
+    const starTarget = 1200 + this.currentLevel * 350;
+    const pct = Math.min(100, Math.round((this.score / starTarget) * 100));
+    return pct >= 90 ? 3 : pct >= 50 ? 2 : 1;
   }
 
   private toggleMute(): void {
@@ -1000,6 +1013,7 @@ export class CritterCrushEngine {
       }
 
       this.audio.powerBlast();
+      this.sdk.vibrate?.('heavy');
       this.clearCellsAndCascade(toClear, null);
       return;
     }
@@ -1117,6 +1131,23 @@ export class CritterCrushEngine {
     }
 
     this.audio.match(this.combo, mainType);
+    this.sdk.vibrate?.(spawnPower ? 'medium' : 'light');
+    if (spawnPower) {
+      const label =
+        spawnPower.power === 'rainbow'
+          ? 'RAINBOW!'
+          : spawnPower.power === 'bomb'
+            ? 'BOMB!'
+            : 'ROCKET!';
+      this.texts.push({
+        x: (spawnPower.c + 0.5) * this.cellPx,
+        y: (spawnPower.r + 0.3) * this.cellPx,
+        text: label,
+        color: '#fde047',
+        life: 0,
+        maxLife: 0.95,
+      });
+    }
     this.clearCellsAndCascade(toClear, spawnPower);
   }
 
@@ -1138,6 +1169,7 @@ export class CritterCrushEngine {
       if (!p || p.power === 'none') continue;
 
       this.audio.powerBlast();
+      this.sdk.vibrate?.('heavy');
       const ox = (c + 0.5) * this.cellPx;
       const oy = (r + 0.5) * this.cellPx;
       if (p.power === 'row') {
@@ -1458,9 +1490,34 @@ export class CritterCrushEngine {
           // Check win / fail / deadlock
           const allDone = this.goals.every((g) => g.current >= g.target);
           if (allDone && this.modal === 'none') {
-            this.score += this.movesLeft * 100;
+            // Celebratory Bonus Moves Party fireworks!
+            const bonusMoves = Math.min(5, this.movesLeft);
+            for (let b = 0; b < bonusMoves; b++) {
+              const bx = (0.15 + Math.random() * 0.7) * this.boardPx;
+              const by = (0.15 + Math.random() * 0.7) * this.boardPx;
+              this.shockwaves.push({ x: bx, y: by, maxR: this.cellPx * 1.9, color: '#fde047', life: 0, maxLife: 0.48 });
+              this.spawnBurst(bx, by, b % 2 === 0 ? '#facc15' : '#38bdf8', 14, true);
+            }
+            if (this.movesLeft > 0) {
+              this.score += this.movesLeft * 150;
+              this.texts.push({
+                x: this.boardPx / 2,
+                y: this.boardPx * 0.42,
+                text: `BONUS +${this.movesLeft * 150}!`,
+                color: '#fde047',
+                life: 0,
+                maxLife: 1.0,
+              });
+              this.movesLeft = 0;
+            }
             this.syncHud();
             this.audio.win();
+            this.sdk.vibrate?.('success');
+            const earned = this.computeEarnedStars();
+            this.save.starsByLevel[this.currentLevel] = Math.max(
+              this.save.starsByLevel[this.currentLevel] ?? 0,
+              earned,
+            );
             if (!this.save.clearedLevels.includes(this.currentLevel)) {
               this.save.clearedLevels.push(this.currentLevel);
             }

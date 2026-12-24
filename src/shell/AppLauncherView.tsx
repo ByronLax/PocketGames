@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { GAMES } from '../games/registry';
+import { getDailyState } from '../sdk/dailyQuests';
 import {
   getBestScoreForGame,
   getGlobalMuted,
   setGlobalMuted,
   type GameRegistryEntry,
 } from '../sdk/gameSdk';
+import { getHapticsEnabled, setHapticsEnabled, triggerHaptic } from '../sdk/haptics';
 
 interface AppLauncherViewProps {
   onSelectGame: (slug: string) => void;
@@ -229,8 +231,10 @@ export function AppLauncherView({ onSelectGame }: AppLauncherViewProps) {
   const [query, setQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [muted, setMuted] = useState<boolean>(() => getGlobalMuted());
+  const [haptics, setHaptics] = useState<boolean>(() => getHapticsEnabled());
   const [infoModal, setInfoModal] = useState<InfoModal>('none');
   const [lastPlayedSlug] = useState<string>(() => getLastPlayedSlug());
+  const daily = getDailyState();
   const mainRef = useRef<HTMLElement | null>(null);
 
   const switchTab = (tab: AppTab) => {
@@ -444,6 +448,21 @@ export function AppLauncherView({ onSelectGame }: AppLauncherViewProps) {
 
         {activeTab === 'stats' && (
           <div className="pg-app-content">
+            <div className="pg-daily-card">
+              <div className="pg-daily-head">
+                <strong>Daily Quests</strong>
+                <span className="pg-streak-badge">🔥 {daily.streak} Day Streak</span>
+              </div>
+              <div className="pg-quest-list">
+                {daily.quests.map((q) => (
+                  <div key={q.id} className={`pg-quest-row ${q.done ? 'is-done' : ''}`}>
+                    <span className="pg-quest-check">{q.done ? '✓' : '○'}</span>
+                    <span>{q.title}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <h1 className="pg-app-page-title">Your Progress</h1>
             <div className="pg-stats-list">
               {GAMES.map((game) => (
@@ -488,6 +507,21 @@ export function AppLauncherView({ onSelectGame }: AppLauncherViewProps) {
                 <span>Master Sound</span>
                 <span className={`pg-settings-pill ${muted ? '' : 'is-on'}`}>
                   {muted ? 'Muted' : 'On'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="pg-settings-item"
+                onClick={() => {
+                  const next = !haptics;
+                  setHaptics(next);
+                  setHapticsEnabled(next);
+                  if (next) triggerHaptic('medium');
+                }}
+              >
+                <span>Haptic Vibration</span>
+                <span className={`pg-settings-pill ${haptics ? 'is-on' : ''}`}>
+                  {haptics ? 'On' : 'Off'}
                 </span>
               </button>
             </div>

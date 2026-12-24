@@ -4,7 +4,7 @@ import './fruit-merge.css';
 
 type ThemeId = 'sunny-picnic' | 'berry-cream' | 'midnight-neon';
 type ViewMode = 'home' | 'play';
-type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'gameover';
+type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'evo' | 'gameover';
 
 interface FruitSpec {
   tier: number;
@@ -404,22 +404,22 @@ export class FruitMergeEngine {
             <span class="fm-score-label">Best</span>
             <span class="fm-score-val" data-ref="best">${this.save.bestScore.toLocaleString()}</span>
           </div>
-          <div class="fm-next-box">
-            <span class="fm-score-label">Next</span>
+          <button class="fm-next-box" data-act="swap-next" title="Tap to swap Current & Next fruit">
+            <span class="fm-score-label">Next ⇄</span>
             <canvas class="fm-next-canvas" width="56" height="56" data-ref="next"></canvas>
-          </div>
+          </button>
         </div>
         <button class="fm-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
-      <div class="fm-evo-bar" aria-label="Fruit evolution order">
+      <button class="fm-evo-bar" data-act="evo" aria-label="View fruit evolution chart" title="Tap for Fruit Chart">
         ${FRUITS.slice(0, 10)
           .map(
             (f, i) =>
               `<span class="fm-evo-dot" style="background:radial-gradient(circle at 30% 30%, ${f.highlight}, ${f.color} 55%, ${f.shade});width:${9 + i}px;height:${9 + i}px;" title="${f.name}"></span>${i < 9 ? '<span class="fm-evo-arrow">›</span>' : ''}`,
           )
           .join('')}
-      </div>
+      </button>
 
       <div class="fm-stage-wrap">
         <canvas class="fm-canvas" data-ref="canvas"></canvas>
@@ -460,6 +460,20 @@ export class FruitMergeEngine {
       } else if (act === 'restart') {
         this.audio.click();
         this.startNewGame();
+      } else if (act === 'swap-next') {
+        if (!this.gameOverTriggered && this.modal === 'none') {
+          const tmp = this.currentTier;
+          this.currentTier = this.nextTier;
+          this.nextTier = tmp;
+          this.audio.click();
+          this.sdk.vibrate?.('light');
+          this.drawNextPreview();
+          this.showToast('Swapped fruit!');
+        }
+      } else if (act === 'evo') {
+        this.audio.click();
+        this.modal = 'evo';
+        this.renderModalOnly();
       }
     });
 
@@ -573,6 +587,25 @@ export class FruitMergeEngine {
           this.renderModalOnly();
         }
       });
+    } else if (this.modal === 'evo') {
+      card.innerHTML = `
+        <div class="fm-modal-head">
+          <h2 class="fm-modal-title">Fruit Evolution</h2>
+          <button class="fm-close-btn" data-close="1">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:280px;overflow-y:auto;">
+          ${FRUITS.map(
+            (f) => `
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(128,128,128,0.1);">
+              <span style="width:18px;height:18px;border-radius:50%;background:${f.color};border:2px solid #fff;flex-shrink:0;"></span>
+              <span style="font-size:0.8rem;font-weight:800;flex:1;">${f.name}</span>
+              <span style="font-size:0.72rem;font-weight:800;opacity:0.7;">+${f.points}</span>
+            </div>
+          `,
+          ).join('')}
+        </div>
+        <button class="fm-btn-primary" data-close="1">Back to Jar</button>
+      `;
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="fm-modal-head">
@@ -733,6 +766,7 @@ export class FruitMergeEngine {
       aboveTime: 0,
     });
     this.audio.drop();
+    this.sdk.vibrate?.('light');
     this.dropCooldown = 0.42;
     this.currentTier = this.nextTier;
     this.nextTier = this.pickSpawnTier();
@@ -817,6 +851,7 @@ export class FruitMergeEngine {
       this.save.bestScore = this.score;
       this.persistSave();
     }
+    this.sdk.reportScore(this.score);
     if (this.scoreValEl) this.scoreValEl.textContent = this.score.toLocaleString();
     if (this.bestValEl) this.bestValEl.textContent = this.save.bestScore.toLocaleString();
 
@@ -1043,6 +1078,11 @@ export class FruitMergeEngine {
         this.addScore(bonus, clampedX, clampedY - spec.radius * 0.5, this.comboCount > 1 ? `${this.comboCount}x COMBO` : undefined);
         this.spawnBurst(clampedX, clampedY, spec.color, 10 + m.tier * 2);
         this.audio.merge(m.tier, this.comboCount);
+        this.sdk.vibrate?.(m.tier >= 7 ? 'heavy' : 'medium');
+        if (m.tier >= 9) {
+          this.showToast(`🎉 ${spec.name.toUpperCase()} MASTER!`);
+          this.sdk.vibrate?.('success');
+        }
       }
     }
 

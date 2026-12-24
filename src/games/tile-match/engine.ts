@@ -472,7 +472,7 @@ export class TileMatchEngine {
     const backHome = document.createElement('button');
     backHome.type = 'button';
     backHome.className = 'tm-icon-btn';
-    backHome.textContent = '⌂';
+    backHome.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>`;
     backHome.setAttribute('aria-label', 'Tile Match Home');
     backHome.addEventListener('click', () => {
       this.audio.playTap();
@@ -499,7 +499,7 @@ export class TileMatchEngine {
     const playSettings = document.createElement('button');
     playSettings.type = 'button';
     playSettings.className = 'tm-icon-btn';
-    playSettings.textContent = '⚙';
+    playSettings.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
     playSettings.setAttribute('aria-label', 'Settings');
     playSettings.addEventListener('click', () => {
       this.audio.playTap();
@@ -793,6 +793,7 @@ export class TileMatchEngine {
     if (this.tray.length >= TRAY_CAPACITY) return;
     tile.removed = true;
     this.audio.playTilePick();
+    this.sdk.vibrate?.('light');
 
     const trayItem: TrayTile = {
       id: Date.now() + Math.random(),
@@ -840,6 +841,7 @@ export class TileMatchEngine {
 
         this.combo++;
         this.audio.playMatch(this.combo);
+        this.sdk.vibrate?.('medium');
         for (const item of removedItems) {
           this.spawnBurst(item.targetX + 20, item.targetY + 22, '#34d399', 8);
         }
@@ -1314,15 +1316,29 @@ export class TileMatchEngine {
       this.tray.length >= TRAY_CAPACITY - 1 ? '#f43f5e' : theme.trayBorder;
     ctx.stroke();
 
-    // Subtle 7 slot dividers
+    // Subtle 7 slot dividers + danger pulse on slots 6-7 when tray >= 5!
     const slotW = (tr.w - 16) / TRAY_CAPACITY;
+    const inDanger = this.tray.length >= TRAY_CAPACITY - 2;
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.009);
     for (let i = 0; i < TRAY_CAPACITY; i++) {
       ctx.beginPath();
-      ctx.roundRect(tr.x + 8 + i * slotW + 2, tr.y + 8, slotW - 4, tr.h - 16, 10);
-      ctx.fillStyle = theme.isDark
-        ? 'rgba(30, 41, 59, 0.6)'
-        : 'rgba(148, 163, 184, 0.14)';
-      ctx.fill();
+      const sx = tr.x + 8 + i * slotW + 3;
+      const sy = tr.y + 8;
+      const sw = slotW - 6;
+      const sh = tr.h - 16;
+      ctx.roundRect(sx, sy, sw, sh, 10);
+      if (inDanger && i >= TRAY_CAPACITY - 2) {
+        ctx.fillStyle = `rgba(244, 63, 94, ${0.14 + pulse * 0.18})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(244, 63, 94, ${0.45 + pulse * 0.45})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = theme.isDark
+          ? 'rgba(30, 41, 59, 0.6)'
+          : 'rgba(148, 163, 184, 0.16)';
+        ctx.fill();
+      }
     }
     ctx.restore();
 

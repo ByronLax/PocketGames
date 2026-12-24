@@ -1702,6 +1702,7 @@ export class WaterSortEngine {
       this.selectedIndex = hitIndex;
       this.selectAnimProgress = 0;
       this.audio.playSelect();
+      this.sdk.vibrate?.('light');
       return;
     }
 
@@ -1744,6 +1745,7 @@ export class WaterSortEngine {
 
     this.selectedIndex = null;
     this.hintMove = null;
+    this.sdk.vibrate?.('medium');
     this.pourAnim = {
       fromIndex: srcIdx,
       toIndex: dstIdx,

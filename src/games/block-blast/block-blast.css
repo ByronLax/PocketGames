@@ -1073,6 +1073,7 @@
 
 
 /* Play Store Hero Score Hierarchy & Tactile 3D Controls */
+.bb-score-main,
 .bb-score-val {
   font-size: 1.95rem !important;
   line-height: 1.02 !important;

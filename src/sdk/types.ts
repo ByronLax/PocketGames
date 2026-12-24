@@ -1,4 +1,5 @@
 import type { GamepadActionHandler, GamepadStateSnapshot } from './gamepad';
+import type { HapticStyle } from './haptics';
 
 export type GameEventMap = {
   ready: { title?: string };
@@ -86,6 +87,7 @@ export interface GameSdk {
   handleBack?: () => boolean;
   onGamepad?: (handler: GamepadActionHandler) => () => void;
   getGamepadState?: () => GamepadStateSnapshot;
+  vibrate?: (style?: HapticStyle) => void;
   requestRewarded(placement: string): Promise<RewardedAdResult>;
   showInterstitial(placement: string): Promise<void>;
   onAdLifecycle(handlers: AdLifecycleHandlers): () => void;

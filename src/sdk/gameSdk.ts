@@ -6,7 +6,9 @@ import {
   showInterstitialAd,
 } from './ads';
 import { createGameAudio } from './audio';
+import { recordDailyActivity } from './dailyQuests';
 import { gamepadManager, type GamepadActionHandler } from './gamepad';
+import { triggerHaptic, type HapticStyle } from './haptics';
 import { createNamespacedStorage } from './storage';
 import type {
   AdLifecycleHandlers,
@@ -176,8 +178,12 @@ export function createGameSdk(
     reportScore(score: number, meta?: Record<string, unknown>) {
       const clean = Math.max(0, Math.floor(score));
       const bestScore = setBestScore(clean);
+      recordDailyActivity(slug, clean);
       emit('score', { score: clean, bestScore, meta });
       return bestScore;
+    },
+    vibrate(style: HapticStyle = 'light') {
+      triggerHaptic(style);
     },
     reportGameOver(score: number, reason?: string) {
       const clean = Math.max(0, Math.floor(score));

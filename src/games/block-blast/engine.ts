@@ -638,7 +638,18 @@ export class BlockBlastEngine {
       this.startFreshRun();
     });
 
-    right.append(this.soundBtn, restartBtn);
+    const playSettingsBtn = document.createElement('button');
+    playSettingsBtn.type = 'button';
+    playSettingsBtn.className = 'bb-icon-btn';
+    playSettingsBtn.innerHTML = BB_ICONS.settings;
+    playSettingsBtn.setAttribute('aria-label', 'Settings');
+    playSettingsBtn.title = 'Settings & Themes';
+    playSettingsBtn.addEventListener('click', () => {
+      this.audio.playTap();
+      this.openModal('settings');
+    });
+
+    right.append(this.soundBtn, playSettingsBtn, restartBtn);
     hud.append(left, center, right);
 
     // Canvas Stage
@@ -1685,6 +1696,7 @@ export class BlockBlastEngine {
     }
 
     const totalLines = fullRows.length + fullCols.length;
+    this.sdk.vibrate?.(totalLines >= 2 ? 'heavy' : totalLines === 1 ? 'medium' : 'light');
     const placePoints = piece.cells.length * 10;
     let gained = placePoints;
 

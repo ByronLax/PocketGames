@@ -10,6 +10,7 @@ type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win';
 interface SaveData {
   unlockedLevel: number;
   clearedLevels: number[];
+  starsByLevel: Record<number, number>;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -57,6 +58,7 @@ export class FlowConnectEngine {
   private currentLevelNum = 1;
   private level: FlowLevel;
   private paths = new Map<number, GridPos[]>();
+  private undoStack: Map<number, GridPos[]>[] = [];
   private activePairId: number | null = null;
   private moves = 0;
   private freeHintsLeft = 1;
@@ -178,6 +180,7 @@ export class FlowConnectEngine {
         return {
           unlockedLevel: typeof p.unlockedLevel === 'number' && p.unlockedLevel >= 1 ? p.unlockedLevel : 1,
           clearedLevels: Array.isArray(p.clearedLevels) ? p.clearedLevels : [],
+          starsByLevel: p.starsByLevel && typeof p.starsByLevel === 'object' ? p.starsByLevel : {},
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'neon-arcade',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -191,6 +194,7 @@ export class FlowConnectEngine {
     return {
       unlockedLevel: 1,
       clearedLevels: [],
+      starsByLevel: {},
       theme: 'neon-arcade',
       muted: false,
       sfxVolume: 0.85,
@@ -225,6 +229,7 @@ export class FlowConnectEngine {
     this.currentLevelNum = Math.max(1, levelNum);
     this.level = generateFlowLevel(this.currentLevelNum);
     this.paths.clear();
+    this.undoStack = [];
     this.activePairId = null;
     this.moves = 0;
     this.freeHintsLeft = 1;
@@ -328,7 +333,11 @@ export class FlowConnectEngine {
       <div class="fc-hud">
         <button class="fc-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
         <div class="fc-hud-center">
-          <div class="fc-hud-level">Level ${this.level.level} · ${this.level.size}×${this.level.size}</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
+            <button style="padding:2px 6px;font-weight:900;opacity:${this.level.level > 1 ? 1 : 0.3};" data-act="prev-lvl" ${this.level.level <= 1 ? 'disabled' : ''} aria-label="Previous level">‹</button>
+            <button class="fc-hud-level" data-act="levels">Level ${this.level.level} · ${this.level.size}×${this.level.size}</button>
+            <button style="padding:2px 6px;font-weight:900;opacity:${this.level.level < this.save.unlockedLevel ? 1 : 0.3};" data-act="next-lvl" ${this.level.level >= this.save.unlockedLevel ? 'disabled' : ''} aria-label="Next level">›</button>
+          </div>
           <div class="fc-hud-stats">
             <span data-ref="flows">Flows 0/${this.level.pairs.length}</span>
             <span>•</span>
@@ -349,8 +358,8 @@ export class FlowConnectEngine {
 
       <div class="fc-dock">
         <button class="fc-dock-btn fc-dock-primary" data-act="hint" data-ref="hint">${SVG_HINT}<span>Hint</span><span class="fc-corner-badge is-free">${this.freeHintsLeft > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="fc-dock-btn" data-act="undo">${SVG_BACK}<span>Undo</span></button>
         <button class="fc-dock-btn" data-act="reset">${SVG_RESET}<span>Reset</span></button>
-        <button class="fc-dock-btn" data-act="levels">${SVG_GRID}<span>Levels</span></button>
       </div>
     `;
 
@@ -382,6 +391,21 @@ export class FlowConnectEngine {
         this.moves = 0;
         this.updateStats();
         this.draw();
+      } else if (act === 'undo') {
+        const snap = this.undoStack.pop();
+        if (snap) {
+          this.audio.click();
+          this.paths = snap;
+          this.activePairId = null;
+          this.updateStats();
+          this.draw();
+        }
+      } else if (act === 'prev-lvl' && this.level.level > 1) {
+        this.audio.click();
+        this.startLevel(this.level.level - 1);
+      } else if (act === 'next-lvl' && this.level.level < this.save.unlockedLevel) {
+        this.audio.click();
+        this.startLevel(this.level.level + 1);
       } else if (act === 'levels') {
         this.audio.click();
         this.modal = 'levels';
@@ -431,7 +455,9 @@ export class FlowConnectEngine {
             const num = idx + 1;
             const unlocked = num <= this.save.unlockedLevel;
             const cleared = this.save.clearedLevels.includes(num);
-            return `<button class="fc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" data-lvl="${num}" ${!unlocked ? 'disabled' : ''}>${num}</button>`;
+            const st = this.save.starsByLevel[num] ?? (cleared ? 1 : 0);
+            const starHtml = cleared ? `<span style="display:block;font-size:0.52rem;line-height:1;color:#fde047;">${'★'.repeat(st)}</span>` : '';
+            return `<button class="fc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" style="flex-direction:column;gap:1px;" data-lvl="${num}" ${!unlocked ? 'disabled' : ''}><span>${num}</span>${starHtml}</button>`;
           }).join('')}
         </div>
       `;
@@ -547,11 +573,13 @@ export class FlowConnectEngine {
         <button class="fc-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
+      const stars = this.moves <= this.level.pairs.length ? 3 : this.moves <= this.level.pairs.length + 3 ? 2 : 1;
       card.innerHTML = `
         <div class="fc-modal-head">
           <h2 class="fc-modal-title">Level ${this.level.level} Cleared!</h2>
         </div>
-        <p style="margin:0;font-weight:700;color:var(--fc-muted);">Perfect 100% pipe flow in ${this.moves} moves!</p>
+        <div style="text-align:center;font-size:2rem;letter-spacing:6px;color:#facc15;">${'★'.repeat(stars)}<span style="opacity:0.28;">${'★'.repeat(3 - stars)}</span></div>
+        <p style="margin:0;text-align:center;font-weight:700;color:var(--fc-muted);">Perfect 100% pipe flow in ${this.moves} moves!</p>
         <button class="fc-btn-primary" data-act="next">Next Level →</button>
         <button class="fc-btn-secondary" data-act="go-home">Back to Home</button>
       `;
@@ -639,9 +667,19 @@ export class FlowConnectEngine {
     }
   };
 
+  private pushUndoSnapshot(): void {
+    const clone = new Map<number, GridPos[]>();
+    for (const [k, v] of this.paths.entries()) {
+      clone.set(k, v.map((p) => ({ ...p })));
+    }
+    this.undoStack.push(clone);
+    if (this.undoStack.length > 20) this.undoStack.shift();
+  }
+
   private startPathAtCell(cell: GridPos): boolean {
     const ep = this.endpointPairAt(cell);
     if (ep !== null) {
+      this.pushUndoSnapshot();
       this.activePairId = ep;
       this.paths.set(ep, [cell]);
       this.moves += 1;
@@ -710,6 +748,7 @@ export class FlowConnectEngine {
     const connected = path.length > 1 && (samePos(cell, pair.start) || samePos(cell, pair.end));
     if (connected) {
       this.audio.connect();
+      this.sdk.vibrate?.('medium');
       if (this.gpCursor) this.activePairId = null;
     } else {
       this.audio.step(path.length);
@@ -773,12 +812,16 @@ export class FlowConnectEngine {
     this.won = true;
     this.activePairId = null;
     this.audio.win();
+    this.sdk.vibrate?.('success');
+    const stars = this.moves <= this.level.pairs.length ? 3 : this.moves <= this.level.pairs.length + 3 ? 2 : 1;
+    this.save.starsByLevel[this.level.level] = Math.max(this.save.starsByLevel[this.level.level] ?? 0, stars);
     if (!this.save.clearedLevels.includes(this.level.level)) {
       this.save.clearedLevels.push(this.level.level);
     }
     if (this.level.level >= this.save.unlockedLevel) {
       this.save.unlockedLevel = this.level.level + 1;
     }
+    this.sdk.reportScore(this.save.unlockedLevel);
     this.persistSave();
     this.modal = 'win';
     this.renderModalOnly();
