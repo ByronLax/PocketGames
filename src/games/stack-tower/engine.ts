@@ -119,6 +119,7 @@ export class StackTowerEngine {
   private scene3d: StackTowerScene3D | null = null;
   private scoreEl: HTMLElement | null = null;
   private bestHudEl: HTMLElement | null = null;
+  private streakMeterEl: HTMLElement | null = null;
   private perfectEl: HTMLElement | null = null;
   private resizeObs: ResizeObserver | null = null;
   private w = 320;
@@ -425,11 +426,29 @@ export class StackTowerEngine {
       this.scoreEl.classList.add('is-pop');
       window.setTimeout(() => this.scoreEl?.classList.remove('is-pop'), 140);
     }
-    if (this.bestHudEl) this.bestHudEl.textContent = `Best ${this.save.bestByDiff[diff.id]}`;
+    this.updateStreakHud();
+    if (this.bestHudEl) this.bestHudEl.textContent = `🏆 ${this.save.bestByDiff[diff.id]}`;
     const hint = this.rootEl.querySelector<HTMLElement>('[data-ref="hint"]');
     if (hint && this.score >= 2) hint.style.opacity = '0';
 
     this.spawnNextGlider();
+  }
+
+  private updateStreakHud(): void {
+    if (!this.streakMeterEl) return;
+    if (this.perfectStreak <= 0) {
+      this.streakMeterEl.classList.remove('is-active', 'is-growth');
+      this.streakMeterEl.innerHTML = '';
+      return;
+    }
+    const filled = Math.min(4, this.perfectStreak);
+    const isGrowth = this.perfectStreak >= 4;
+    const dots = [1, 2, 3, 4]
+      .map((n) => `<span class="st-streak-dot ${n <= filled ? 'is-on' : ''}"></span>`)
+      .join('');
+    this.streakMeterEl.classList.add('is-active');
+    this.streakMeterEl.classList.toggle('is-growth', isGrowth);
+    this.streakMeterEl.innerHTML = `<span>${isGrowth ? '✨ GROWING ×' + this.perfectStreak : '🔥 STREAK ×' + this.perfectStreak}</span><span class="st-streak-dots">${dots}</span>`;
   }
 
   private render(): void {
@@ -440,6 +459,7 @@ export class StackTowerEngine {
     this.scene3d = null;
     this.canvas = null;
     this.perfectEl = null;
+    this.streakMeterEl = null;
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
 
@@ -508,23 +528,28 @@ export class StackTowerEngine {
           <button class="st-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="st-hud-pill">
             <span class="st-diff-tag">${diff.label}</span>
-            <span data-ref="best">Best ${this.save.bestByDiff[diff.id] ?? 0}</span>
+            <span class="st-hud-best" data-ref="best">🏆 ${this.save.bestByDiff[diff.id] ?? 0}</span>
           </div>
-          <div style="display:flex;gap:6px;">
-            <button class="st-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+          <div class="st-top-right">
+            <button class="st-icon-btn st-btn-theme" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
             <button class="st-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
           </div>
         </div>
-        <div class="st-score-hero" data-ref="score">${this.score}</div>
+        <div class="st-score-cluster">
+          <div class="st-score-hero" data-ref="score">${this.score}</div>
+          <div class="st-streak-meter" data-ref="streak"></div>
+        </div>
         <div class="st-perfect-callout" data-ref="perfect"></div>
         <canvas class="st-canvas" data-ref="canvas"></canvas>
-        <div class="st-tap-hint" data-ref="hint">Tap anywhere or press Space / A to drop 3D block</div>
+        <div class="st-tap-hint" data-ref="hint">👆 Tap anywhere or press Space to drop</div>
       `;
       this.rootEl.appendChild(play);
       this.canvas = play.querySelector<HTMLCanvasElement>('[data-ref="canvas"]');
       this.scoreEl = play.querySelector('[data-ref="score"]');
       this.bestHudEl = play.querySelector('[data-ref="best"]');
+      this.streakMeterEl = play.querySelector('[data-ref="streak"]');
       this.perfectEl = play.querySelector('[data-ref="perfect"]');
+      this.updateStreakHud();
 
       play.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -583,6 +608,11 @@ export class StackTowerEngine {
         for (const s of this.stack) {
           s.hue = (nextBase + s.layer * 22) % 360;
         }
+        const diffNote = this.rootEl.querySelector('.st-diff-note');
+        if (diffNote) {
+          const tName = THEMES.find((t) => t.id === tid)?.name ?? THEMES[0].name;
+          diffNote.innerHTML = `${this.getDiff().desc} • Theme: <strong>${tName}</strong>`;
+        }
         this.audio.setTheme(tid);
         this.persist();
         this.renderModal();
@@ -639,28 +669,30 @@ export class StackTowerEngine {
       const pct = Math.min(100, Math.round(((this.score - tier.min) / Math.max(1, tier.next - tier.min)) * 100));
       card.classList.add('st-modal-result');
       card.innerHTML = `
-        <div class="st-result-banner">
+        <div class="st-result-header">
           <div class="st-result-emblem">${this.wasNewBest ? '👑' : tier.icon}</div>
-          ${this.wasNewBest ? `<div class="st-new-best-pill">NEW ${diff.label.toUpperCase()} RECORD!</div>` : `<div class="st-rank-pill">${tier.icon} ${tier.label}</div>`}
+          ${this.wasNewBest ? `<div class="st-new-best-pill">✨ NEW ${diff.label.toUpperCase()} RECORD!</div>` : `<div class="st-rank-pill">${tier.icon} ${tier.label}</div>`}
           <h2 class="st-result-title">Tower Complete!</h2>
+          <div class="st-score-showcase">
+            <span class="st-score-showcase-label">FINAL HEIGHT</span>
+            <strong class="st-score-showcase-val">${this.score}</strong>
+          </div>
         </div>
-        <div class="st-score-showcase">
-          <span class="st-score-showcase-label">FINAL HEIGHT</span>
-          <strong class="st-score-showcase-val">${this.score}</strong>
-        </div>
-        <div class="st-stat-row">
-          <div class="st-stat-tile"><span>${diff.label} Best</span><strong>${diffBest}</strong></div>
-          <div class="st-stat-tile"><span>Best Streak</span><strong>×${this.maxRunStreak}</strong></div>
-          <div class="st-stat-tile"><span>All-Time</span><strong>${this.save.bestScore}</strong></div>
-        </div>
-        <div class="st-progress-wrap">
-          <div class="st-progress-labels"><span>${tier.label}</span><span>Next: ${tier.next}</span></div>
-          <div class="st-progress-track"><div class="st-progress-fill" style="width:${pct}%"></div></div>
-        </div>
-        <div class="st-modal-actions">
-          ${!this.revived ? `<button class="st-btn-primary st-btn-revive" data-act="revive">✨ Restore Full Block &amp; Continue <span class="st-ad-tag">AD</span></button>` : ''}
-          <button class="st-btn-primary" data-act="retry">▶ Play Again</button>
-          <button class="st-btn-sec" data-act="home">🏠 Home &amp; Difficulty</button>
+        <div class="st-result-body">
+          <div class="st-stat-row">
+            <div class="st-stat-tile is-best"><span>${diff.label} Best</span><strong>${diffBest}</strong></div>
+            <div class="st-stat-tile is-streak"><span>Max Streak</span><strong>×${this.maxRunStreak}</strong></div>
+            <div class="st-stat-tile is-all"><span>All-Time</span><strong>${this.save.bestScore}</strong></div>
+          </div>
+          <div class="st-progress-wrap">
+            <div class="st-progress-labels"><span>${tier.icon} ${tier.label}</span><span>Next Rank: ${tier.next}</span></div>
+            <div class="st-progress-track"><div class="st-progress-fill" style="width:${pct}%"></div></div>
+          </div>
+          <div class="st-modal-actions">
+            ${!this.revived ? `<button class="st-btn-primary st-btn-revive" data-act="revive">✨ Restore Full Block &amp; Continue <span class="st-ad-tag">AD</span></button>` : ''}
+            <button class="st-btn-primary" data-act="retry">▶ Play Again</button>
+            <button class="st-btn-sec" data-act="home">🏠 Home &amp; Difficulty</button>
+          </div>
         </div>
       `;
       card.addEventListener('click', (e) => {

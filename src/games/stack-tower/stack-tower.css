@@ -24,38 +24,45 @@
 }
 
 .st-root[data-theme='pastel-sky']::before {
-  background: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.22), transparent 70%);
+  background:
+    radial-gradient(ellipse 90% 42% at 50% -4%, rgba(254, 240, 138, 0.34), transparent 68%),
+    radial-gradient(circle at 14% 26%, rgba(255, 255, 255, 0.65) 0 2px, transparent 3.5px),
+    radial-gradient(circle at 86% 22%, rgba(254, 240, 138, 0.78) 0 2.2px, transparent 4px),
+    radial-gradient(circle at 76% 42%, rgba(255, 255, 255, 0.55) 0 1.8px, transparent 3.2px);
 }
 
 .st-root[data-theme='pastel-sky']::after {
   background:
-    radial-gradient(ellipse 95% 28% at 24% 104%, rgba(236, 72, 153, 0.35), transparent 72%),
-    radial-gradient(ellipse 95% 28% at 78% 104%, rgba(124, 58, 237, 0.36), transparent 72%);
+    radial-gradient(ellipse 95% 32% at 20% 102%, rgba(236, 72, 153, 0.45), transparent 70%),
+    radial-gradient(ellipse 95% 32% at 82% 102%, rgba(124, 58, 237, 0.45), transparent 70%);
 }
 
 .st-root[data-theme='neon-cyber']::before {
   background:
-    radial-gradient(circle at 16% 16%, rgba(56, 189, 248, 0.85) 0 2.2px, transparent 3.5px),
-    radial-gradient(circle at 78% 14%, rgba(244, 114, 182, 0.9) 0 2.2px, transparent 3.5px),
-    radial-gradient(circle at 34% 38%, rgba(250, 204, 21, 0.75) 0 1.8px, transparent 3px),
-    radial-gradient(circle at 86% 42%, rgba(56, 189, 248, 0.7) 0 1.8px, transparent 3px),
-    radial-gradient(circle at 50% 18%, rgba(99, 102, 241, 0.28) 0 130px, transparent 132px);
+    radial-gradient(circle at 14% 16%, rgba(34, 211, 238, 0.95) 0 2.5px, transparent 4px),
+    radial-gradient(circle at 82% 14%, rgba(244, 63, 94, 0.95) 0 2.5px, transparent 4px),
+    radial-gradient(circle at 28% 36%, rgba(250, 204, 21, 0.85) 0 2px, transparent 3.5px),
+    radial-gradient(circle at 88% 44%, rgba(56, 189, 248, 0.8) 0 2px, transparent 3.5px),
+    radial-gradient(circle at 50% 18%, rgba(139, 92, 246, 0.38) 0 160px, transparent 162px);
 }
 
 .st-root[data-theme='neon-cyber']::after {
   background:
-    radial-gradient(ellipse 95% 26% at 26% 104%, rgba(6, 182, 212, 0.32), transparent 72%),
-    radial-gradient(ellipse 95% 26% at 78% 104%, rgba(244, 63, 94, 0.32), transparent 72%);
+    radial-gradient(ellipse 95% 30% at 22% 104%, rgba(6, 182, 212, 0.4), transparent 70%),
+    radial-gradient(ellipse 95% 30% at 80% 104%, rgba(244, 63, 94, 0.4), transparent 70%);
 }
 
 .st-root[data-theme='sweet-cake']::before {
-  background: radial-gradient(ellipse 80% 38% at 50% 0%, rgba(255, 255, 255, 0.22), transparent 70%);
+  background:
+    radial-gradient(ellipse 85% 40% at 50% -2%, rgba(254, 240, 138, 0.45), transparent 68%),
+    radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.72) 0 2.2px, transparent 3.8px),
+    radial-gradient(circle at 84% 28%, rgba(254, 240, 138, 0.82) 0 2.4px, transparent 4px);
 }
 
 .st-root[data-theme='sweet-cake']::after {
   background:
-    radial-gradient(ellipse 95% 28% at 24% 104%, rgba(249, 115, 22, 0.36), transparent 72%),
-    radial-gradient(ellipse 95% 28% at 78% 104%, rgba(236, 72, 153, 0.36), transparent 72%);
+    radial-gradient(ellipse 95% 32% at 22% 102%, rgba(234, 88, 12, 0.45), transparent 70%),
+    radial-gradient(ellipse 95% 32% at 80% 102%, rgba(219, 39, 119, 0.45), transparent 70%);
 }
 
 :where(.st-root button) {
@@ -69,31 +76,40 @@
 }
 
 .st-root[data-theme='pastel-sky'] {
-  --st-bg: linear-gradient(180deg, #38bdf8 0%, #818cf8 48%, #f472b6 86%, #fb923c 100%);
+  --st-bg: linear-gradient(180deg, #0284c7 0%, #6366f1 44%, #ec4899 82%, #f97316 100%);
   --st-text: #1e1b4b;
-  --st-muted: #312e81;
-  --st-card: rgba(255, 255, 255, 0.92);
-  --st-border: rgba(255, 255, 255, 0.88);
+  --st-muted: #4338ca;
+  --st-card: rgba(255, 255, 255, 0.94);
+  --st-card-glass: rgba(255, 255, 255, 0.2);
+  --st-modal-bg: linear-gradient(180deg, #fdf4ff 0%, #ffffff 100%);
+  --st-modal-head-bg: linear-gradient(135deg, #4f46e5 0%, #ec4899 60%, #f97316 100%);
+  --st-border: rgba(255, 255, 255, 0.82);
   --st-accent: #ec4899;
   --st-accent-2: #7c3aed;
 }
 
 .st-root[data-theme='neon-cyber'] {
-  --st-bg: radial-gradient(circle at 50% 0%, #2e1065 0%, #0f1029 52%, #04060e 100%);
+  --st-bg: radial-gradient(circle at 50% 0%, #4c1d95 0%, #1e1b4b 44%, #090d1f 80%, #03050c 100%);
   --st-text: #f8fafc;
   --st-muted: #a5b4fc;
-  --st-card: rgba(20, 22, 52, 0.92);
-  --st-border: rgba(56, 189, 248, 0.35);
+  --st-card: rgba(22, 25, 62, 0.92);
+  --st-card-glass: rgba(30, 27, 75, 0.55);
+  --st-modal-bg: linear-gradient(180deg, #16193b 0%, #0d1028 100%);
+  --st-modal-head-bg: linear-gradient(135deg, #06b6d4 0%, #6366f1 55%, #f43f5e 100%);
+  --st-border: rgba(56, 189, 248, 0.45);
   --st-accent: #06b6d4;
   --st-accent-2: #f43f5e;
 }
 
 .st-root[data-theme='sweet-cake'] {
-  --st-bg: linear-gradient(180deg, #fb923c 0%, #f472b6 50%, #fbbf24 100%);
-  --st-text: #3b1910;
-  --st-muted: #5c2818;
-  --st-card: rgba(255, 255, 255, 0.93);
-  --st-border: rgba(255, 255, 255, 0.88);
+  --st-bg: linear-gradient(180deg, #ea580c 0%, #ec4899 48%, #f59e0b 92%, #fde047 100%);
+  --st-text: #451a03;
+  --st-muted: #9a3412;
+  --st-card: rgba(255, 251, 235, 0.95);
+  --st-card-glass: rgba(255, 255, 255, 0.22);
+  --st-modal-bg: linear-gradient(180deg, #fff7ed 0%, #fffbeb 100%);
+  --st-modal-head-bg: linear-gradient(135deg, #ea580c 0%, #db2777 58%, #f59e0b 100%);
+  --st-border: rgba(255, 255, 255, 0.85);
   --st-accent: #ea580c;
   --st-accent-2: #db2777;
 }
@@ -163,26 +179,94 @@
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.65);
 }
 
+.st-top-right {
+  display: flex;
+  gap: 7px;
+}
+
 .st-hud-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
+  gap: 9px;
+  padding: 6px 14px 6px 7px;
   border-radius: 999px;
   background: var(--st-card);
   border: 2px solid var(--st-border);
-  font-weight: 800;
+  font-weight: 900;
   font-size: 0.84rem;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), 0 8px 18px rgba(0, 0, 0, 0.16);
+}
+
+.st-hud-best {
+  font-weight: 900;
 }
 
 .st-diff-tag {
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: linear-gradient(135deg, var(--st-accent), var(--st-accent-2));
   color: #fff;
   font-size: 0.72rem;
   font-weight: 900;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+}
+
+.st-score-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.st-streak-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  color: #fef08a;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+  min-height: 24px;
+}
+
+.st-streak-meter.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.st-streak-meter.is-growth {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(236, 72, 153, 0.92));
+  color: #ffffff;
+  border-color: #fef08a;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.65);
+}
+
+.st-streak-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.st-streak-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.st-streak-dot.is-on {
+  background: #fde047;
+  box-shadow: 0 0 8px #fde047;
 }
 
 .st-hero {
@@ -445,19 +529,24 @@
 }
 
 .st-tap-hint {
-  text-align: center;
-  font-size: 0.82rem;
+  align-self: center;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  font-size: 0.8rem;
   font-weight: 800;
-  color: var(--st-muted);
-  padding-top: 4px;
+  margin-bottom: 4px;
   transition: opacity 0.3s ease;
 }
 
 .st-modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(10, 12, 26, 0.65);
-  backdrop-filter: blur(6px);
+  background: rgba(8, 10, 26, 0.72);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -467,15 +556,15 @@
 
 .st-modal {
   width: 100%;
-  max-width: 345px;
-  background: var(--st-card);
+  max-width: 350px;
+  background: var(--st-modal-bg, var(--st-card));
   border: 2.5px solid var(--st-border);
-  border-radius: 26px;
+  border-radius: 28px;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
 
 .st-modal-head {
@@ -518,10 +607,12 @@
   font-weight: 800;
 }
 
-/* Upgraded Score / Game Over Modal */
+/* Upgraded Theme-Matched Score / Game Over Modal */
 .st-modal-result {
+  padding: 0;
+  overflow: hidden;
   text-align: center;
-  gap: 12px;
+  gap: 0;
   animation: st-modal-pop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
@@ -530,34 +621,47 @@
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-.st-result-banner {
+.st-result-header {
+  padding: 20px 18px 18px;
+  background: var(--st-modal-head-bg);
+  color: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
+  position: relative;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+}
+
+.st-result-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .st-result-emblem {
-  width: 60px;
-  height: 60px;
+  width: 58px;
+  height: 58px;
   border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
-  background: linear-gradient(135deg, rgba(250, 204, 21, 0.28), rgba(236, 72, 153, 0.22));
-  border: 2px solid rgba(250, 204, 21, 0.65);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
+  font-size: 1.95rem;
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
 }
 
 .st-new-best-pill {
-  padding: 3px 12px;
+  padding: 4px 13px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #facc15, #f97316);
+  background: linear-gradient(135deg, #fde047, #f59e0b);
   color: #1e1b4b;
   font-size: 0.7rem;
   font-weight: 900;
   letter-spacing: 0.05em;
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.5);
   animation: st-pulse-pill 1.3s ease-in-out infinite;
 }
 
@@ -567,9 +671,11 @@
 }
 
 .st-rank-pill {
-  padding: 3px 11px;
+  padding: 3px 12px;
   border-radius: 999px;
-  background: rgba(128, 128, 128, 0.14);
+  background: rgba(15, 23, 42, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
   font-size: 0.74rem;
   font-weight: 900;
 }
@@ -577,18 +683,21 @@
 .st-result-title {
   margin: 0;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 1.5rem;
+  font-size: 1.52rem;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
 }
 
 .st-score-showcase {
-  padding: 12px 14px;
+  width: 100%;
+  padding: 10px 14px;
+  margin-top: 2px;
   border-radius: 18px;
-  background: linear-gradient(135deg, var(--st-accent), var(--st-accent-2));
+  background: rgba(15, 23, 42, 0.26);
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
   color: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.38);
 }
 
 .st-score-showcase-label {
@@ -600,9 +709,10 @@
 
 .st-score-showcase-val {
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 3rem;
+  font-size: 3.1rem;
   line-height: 1.05;
-  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+  color: #fde047;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.32), 0 0 18px rgba(250, 204, 21, 0.45);
 }
 
 .st-stat-row {
@@ -612,12 +722,28 @@
 }
 
 .st-stat-tile {
-  padding: 8px 6px;
-  border-radius: 14px;
+  padding: 9px 6px;
+  border-radius: 15px;
   background: rgba(128, 128, 128, 0.12);
+  border: 1.5px solid rgba(128, 128, 128, 0.18);
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.st-stat-tile.is-best {
+  background: rgba(236, 72, 153, 0.14);
+  border-color: rgba(236, 72, 153, 0.34);
+}
+
+.st-stat-tile.is-streak {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+.st-stat-tile.is-all {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.36);
 }
 
 .st-stat-tile span {

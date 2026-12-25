@@ -142,6 +142,7 @@ export class ParkingJamEngine {
   private canvas: HTMLCanvasElement | null = null;
   private scene3d: ParkingJamScene3D | null = null;
   private movesEl: HTMLElement | null = null;
+  private paceStarsEl: HTMLElement | null = null;
   private resizeObs: ResizeObserver | null = null;
 
   private unsubAd: (() => void) | null = null;
@@ -306,6 +307,18 @@ export class ParkingJamEngine {
     }, 150);
   }
 
+  private updateMovesHud(): void {
+    if (this.movesEl) {
+      this.movesEl.textContent = `Moves ${this.moves} • Par ${this.parMoves}`;
+    }
+    if (this.paceStarsEl) {
+      const liveStars = this.moves <= this.parMoves + 2 ? 3 : this.moves <= this.parMoves + 6 ? 2 : 1;
+      this.paceStarsEl.innerHTML = [1, 2, 3]
+        .map((n) => `<span class="pj-pace-star ${n <= liveStars ? 'is-on' : ''}">★</span>`)
+        .join('');
+    }
+  }
+
   private nudgeCar(car: Car, dr: number, dc: number): void {
     const nr = car.r + dr;
     const nc = car.c + dc;
@@ -322,7 +335,7 @@ export class ParkingJamEngine {
     car.r = nr;
     car.c = nc;
     this.moves += 1;
-    if (this.movesEl) this.movesEl.textContent = `Moves ${this.moves}`;
+    this.updateMovesHud();
     this.audio.carSlideStep(car.len >= 3);
     this.sdk.vibrate?.('light');
     this.draw();
@@ -374,6 +387,7 @@ export class ParkingJamEngine {
     this.scene3d?.dispose();
     this.scene3d = null;
     this.canvas = null;
+    this.paceStarsEl = null;
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
 
@@ -439,25 +453,32 @@ export class ParkingJamEngine {
       play.innerHTML = `
         <div class="pj-top">
           <button class="pj-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
-          <div style="text-align:center;">
-            <button class="pj-lvl-pill" data-act="levels" title="Select Level"><span>Level ${this.save.level}</span><span style="font-size:0.75rem;opacity:0.75;">▾</span></button>
-            <div style="font-size:0.78rem;font-weight:800;color:var(--pj-muted);margin-top:2px;" data-ref="moves">Moves ${this.moves}</div>
+          <div class="pj-hud-center">
+            <button class="pj-lvl-pill" data-act="levels" title="Select Level">
+              <span class="pj-lvl-badge">LV</span>
+              <span>${this.save.level}</span>
+              <span class="pj-pace-stars" data-ref="stars"></span>
+              <span style="font-size:0.75rem;opacity:0.75;">▾</span>
+            </button>
+            <div class="pj-moves-chip" data-ref="moves">Moves ${this.moves} • Par ${this.parMoves}</div>
           </div>
-          <div style="display:flex;gap:6px;">
+          <div class="pj-top-right">
             <button class="pj-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
             <button class="pj-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
           </div>
         </div>
         <div class="pj-board-wrap"><canvas class="pj-canvas" data-ref="canvas"></canvas></div>
         <div class="pj-dock">
-          <button class="pj-dock-btn" data-act="undo">Undo</button>
-          <button class="pj-dock-btn" data-act="reset">Reset</button>
-          <button class="pj-dock-btn" data-act="skip">Skip<span class="pj-badge">AD</span></button>
+          <button class="pj-dock-btn is-undo" data-act="undo"><span>↩</span><span>Undo</span></button>
+          <button class="pj-dock-btn is-reset" data-act="reset"><span>↻</span><span>Reset</span></button>
+          <button class="pj-dock-btn is-skip" data-act="skip"><span>⏭</span><span>Skip</span><span class="pj-badge">AD</span></button>
         </div>
       `;
       this.rootEl.appendChild(play);
       this.canvas = play.querySelector<HTMLCanvasElement>('[data-ref="canvas"]');
       this.movesEl = play.querySelector('[data-ref="moves"]');
+      this.paceStarsEl = play.querySelector('[data-ref="stars"]');
+      this.updateMovesHud();
 
       play.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -482,7 +503,7 @@ export class ParkingJamEngine {
           if (prev) {
             this.cars = prev;
             this.moves = Math.max(0, this.moves - 1);
-            if (this.movesEl) this.movesEl.textContent = `Moves ${this.moves}`;
+            this.updateMovesHud();
             this.audio.undo();
             this.draw();
           }
@@ -596,7 +617,7 @@ export class ParkingJamEngine {
           this.draw();
           if (car && (car.r !== dc.origR || car.c !== dc.origC)) {
             this.moves += 1;
-            if (this.movesEl) this.movesEl.textContent = `Moves ${this.moves}`;
+            this.updateMovesHud();
             this.audio.carSnap();
             this.sdk.vibrate?.('light');
             this.checkWin();
@@ -674,6 +695,12 @@ export class ParkingJamEngine {
         this.rootEl.dataset.theme = tid;
         this.audio.setTheme(tid);
         this.persist();
+        const chip = this.rootEl.querySelector('.pj-chapter-chip');
+        if (chip) {
+          const ch = Math.floor((this.save.level - 1) / 30) + 1;
+          const tName = THEMES.find((t) => t.id === tid)?.name ?? THEMES[0].name;
+          chip.textContent = `Ch. ${ch} • ${tName}`;
+        }
         this.draw();
         this.renderModal();
       });
@@ -721,24 +748,27 @@ export class ParkingJamEngine {
       const pct = Math.min(100, Math.round((this.save.unlockedLevel / TOTAL_PARKING_LEVELS) * 100));
       card.classList.add('pj-modal-win');
       card.innerHTML = `
-        <div class="pj-win-banner">
-          <div class="pj-win-badge">${rating}</div>
+        <div class="pj-win-header">
+          <div class="pj-win-checkers"></div>
+          <div class="pj-win-badge">🏁 ${rating}</div>
           <h2 class="pj-win-title">Level ${this.clearedLevel} Cleared!</h2>
           <div class="pj-stars-stage" aria-label="${stars} out of 3 stars">
-            ${[1, 2, 3].map((n) => `<span class="pj-star ${n <= stars ? 'is-lit' : ''}" style="--d:${n * 90}ms">★</span>`).join('')}
+            ${[1, 2, 3].map((n) => `<span class="pj-star ${n <= stars ? 'is-lit' : ''}" style="--d:${n * 95}ms">★</span>`).join('')}
           </div>
         </div>
-        <div class="pj-stat-row">
-          <div class="pj-stat-tile"><span>Your Moves</span><strong>${this.moves}</strong></div>
-          <div class="pj-stat-tile"><span>Target Par</span><strong>${this.parMoves}</strong></div>
-          <div class="pj-stat-tile"><span>Progress</span><strong>${pct}%</strong></div>
-        </div>
-        <div class="pj-progress-track"><div class="pj-progress-fill" style="width:${pct}%"></div></div>
-        <div class="pj-win-actions">
-          <button class="pj-btn-primary" data-act="next">Next Level (${this.save.level}) →</button>
-          <div class="pj-win-subrow">
-            <button class="pj-btn-sec" data-act="replay">↺ Replay</button>
-            <button class="pj-btn-sec" data-act="levels">🗺️ Levels</button>
+        <div class="pj-win-body">
+          <div class="pj-stat-row">
+            <div class="pj-stat-tile is-moves"><span>Your Moves</span><strong>${this.moves}</strong></div>
+            <div class="pj-stat-tile is-par"><span>Target Par</span><strong>${this.parMoves}</strong></div>
+            <div class="pj-stat-tile is-prog"><span>Campaign</span><strong>${pct}%</strong></div>
+          </div>
+          <div class="pj-progress-track"><div class="pj-progress-fill" style="width:${pct}%"></div></div>
+          <div class="pj-win-actions">
+            <button class="pj-btn-primary" data-act="next">▶ Next Level (${this.save.level}) →</button>
+            <div class="pj-win-subrow">
+              <button class="pj-btn-sec" data-act="replay">↺ Replay</button>
+              <button class="pj-btn-sec" data-act="levels">🗺️ Levels</button>
+            </div>
           </div>
         </div>
       `;
