@@ -1,5 +1,6 @@
-import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
+import { BrickBreakerAudio } from './audio';
 import './brick-breaker.css';
 
 type ThemeId = 'neon-arcade' | 'candy-blocks' | 'ocean-glow';
@@ -58,19 +59,20 @@ interface BrickPalette {
   glow: string;
 }
 
+// Deeply saturated jewel tones (no pastel wash-out) with bright rim highlights
 const BRICK_PALETTES: BrickPalette[] = [
   // Cyan Crystal
-  { top: '#cffafe', faceTop: '#22d3ee', faceBot: '#0284c7', side: '#0369a1', base: '#083344', glow: '#38bdf8' },
+  { top: '#67e8f9', faceTop: '#06b6d4', faceBot: '#0369a1', side: '#075985', base: '#082f49', glow: '#22d3ee' },
   // Emerald Gem
-  { top: '#d1fae5', faceTop: '#34d399', faceBot: '#059669', side: '#047857', base: '#022c22', glow: '#4ade80' },
+  { top: '#6ee7b7', faceTop: '#10b981', faceBot: '#047857', side: '#065f46', base: '#022c22', glow: '#34d399' },
   // Golden Amber
-  { top: '#fef3c7', faceTop: '#fbbf24', faceBot: '#d97706', side: '#b45309', base: '#451a03', glow: '#facc15' },
+  { top: '#fde047', faceTop: '#f59e0b', faceBot: '#b45309', side: '#92400e', base: '#451a03', glow: '#fbbf24' },
   // Blaze Coral
-  { top: '#ffedd5', faceTop: '#fb923c', faceBot: '#ea580c', side: '#c2410c', base: '#431407', glow: '#fb923c' },
+  { top: '#fdba74', faceTop: '#f97316', faceBot: '#c2410c', side: '#9a3412', base: '#431407', glow: '#fb923c' },
   // Ruby Rose
-  { top: '#ffe4e6', faceTop: '#fb7185', faceBot: '#e11d48', side: '#be123c', base: '#4c0519', glow: '#f43f5e' },
+  { top: '#fda4af', faceTop: '#f43f5e', faceBot: '#be123c', side: '#9f1239', base: '#4c0519', glow: '#fb7185' },
   // Amethyst Prism
-  { top: '#f3e8ff', faceTop: '#c084fc', faceBot: '#7c3aed', side: '#6d28d9', base: '#2e1065', glow: '#a855f7' },
+  { top: '#d8b4fe', faceTop: '#a855f7', faceBot: '#6d28d9', side: '#5b21b6', base: '#2e1065', glow: '#c084fc' },
 ];
 
 function getBrickPalette(hp: number): BrickPalette {
@@ -153,8 +155,11 @@ export class BrickBreakerEngine {
   private container: HTMLElement;
   private sdk: GameSdk;
   private rootEl: HTMLDivElement;
-  private audio: ArcadeAudio;
+  private audio: BrickBreakerAudio;
   private save: SaveData;
+  private runStartBest = 0;
+  private shake = 0;
+  private combo = 0;
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
@@ -203,8 +208,7 @@ export class BrickBreakerEngine {
     this.container = container;
     this.sdk = sdk;
     this.save = this.loadSave();
-    const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'neon';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'synthwave');
+    this.audio = new BrickBreakerAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, this.save.theme);
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'br-root';
@@ -332,6 +336,9 @@ export class BrickBreakerEngine {
     this.rings = [];
     this.popups = [];
     this.freeClear = diff.id === 'chill' ? 2 : 1;
+    this.runStartBest = this.save.bestByDiff[diff.id] ?? 0;
+    this.shake = 0;
+    this.combo = 0;
     this.aimAngle = -Math.PI / 2;
     this.spawnWaveRow(false);
     this.render();
@@ -381,7 +388,7 @@ export class BrickBreakerEngine {
     this.sdk.reportScore(this.save.bestWave);
 
     if (this.bricks.some((b) => b.r >= this.maxRows)) {
-      this.audio.fail();
+      this.audio.gameOver();
       this.modal = 'gameover';
       this.renderModal();
       void this.sdk.showInterstitial('brick_breaker_game_over');
@@ -396,7 +403,8 @@ export class BrickBreakerEngine {
     this.spawnTimer = 0;
     this.nextLaunchX = null;
     this.hitPitch = 0;
-    this.audio.tone(420, 620, 0.06, 'sine', 0.16);
+    this.combo = 0;
+    this.audio.launch();
   }
 
   private recallBalls(): void {
@@ -415,7 +423,10 @@ export class BrickBreakerEngine {
     this.wave += 1;
     if (this.waveEl) this.waveEl.textContent = String(this.wave);
     if (this.ballsEl) this.ballsEl.textContent = `×${this.ballCount}`;
+    this.audio.waveAdvance();
     this.spawnWaveRow(true);
+    const bestEl = this.rootEl.querySelector('[data-ref="best"]');
+    if (bestEl) bestEl.textContent = String(this.save.bestByDiff[this.getDiff().id] ?? this.wave);
   }
 
   private syncRecallBtn(): void {
@@ -427,7 +438,9 @@ export class BrickBreakerEngine {
   }
 
   private spawnBrickShatter(cx: number, cy: number, pal: BrickPalette, count: number): void {
-    this.rings.push({ x: cx, y: cy, maxR: this.cellW * 0.85, color: pal.glow, life: 0, maxLife: 0.34 });
+    this.rings.push({ x: cx, y: cy, maxR: this.cellW * 1.05, color: pal.glow, life: 0, maxLife: 0.38 });
+    this.rings.push({ x: cx, y: cy, maxR: this.cellW * 0.6, color: '#ffffff', life: 0, maxLife: 0.24 });
+    this.shake = Math.min(9, this.shake + (count >= 14 ? 3.4 : 2));
     for (let k = 0; k < count; k++) {
       const a = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.45;
       const spd = 85 + Math.random() * 185;
@@ -466,7 +479,8 @@ export class BrickBreakerEngine {
       }
     }
     this.bricks = this.bricks.filter((b) => b.r < maxR);
-    this.audio.fanfare();
+    this.shake = 10;
+    this.audio.rowClear();
     this.sdk.vibrate?.('heavy');
     this.modal = 'none';
     this.renderModal();
@@ -487,59 +501,39 @@ export class BrickBreakerEngine {
     if (this.view === 'home') {
       const home = document.createElement('div');
       home.className = 'br-home';
+      const best = this.save.bestByDiff[this.getDiff().id] ?? 0;
+      const bestAll = this.save.bestWave;
+      const pct = Math.min(100, Math.round((bestAll / 50) * 100));
+      const heroSrc = publicAssetUrl('models/brick-breaker/hero.png');
       home.innerHTML = `
         <div class="br-top">
           <button class="br-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
+          <div class="br-record-chip">🏆 Best Wave <strong>${bestAll}</strong></div>
           <button class="br-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="br-hero">
-          <div class="br-logo">
-            <svg width="78" height="78" viewBox="0 0 84 84">
-              <defs>
-                <linearGradient id="br-ruby" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#fda4af"/>
-                  <stop offset="100%" stop-color="#e11d48"/>
-                </linearGradient>
-                <linearGradient id="br-gold" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#fef08a"/>
-                  <stop offset="100%" stop-color="#d97706"/>
-                </linearGradient>
-                <linearGradient id="br-cyan" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#a5f3fc"/>
-                  <stop offset="100%" stop-color="#0284c7"/>
-                </linearGradient>
-                <radialGradient id="br-orb" cx="35%" cy="35%" r="65%">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="55%" stop-color="#7dd3fc"/>
-                  <stop offset="100%" stop-color="#0284c7"/>
-                </radialGradient>
-              </defs>
-              <rect x="8" y="15" width="30" height="20" rx="6" fill="#4c0519"/>
-              <rect x="8" y="12" width="30" height="19" rx="6" fill="url(#br-ruby)"/>
-              <rect x="12" y="14" width="22" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
-              <rect x="46" y="15" width="30" height="20" rx="6" fill="#451a03"/>
-              <rect x="46" y="12" width="30" height="19" rx="6" fill="url(#br-gold)"/>
-              <rect x="50" y="14" width="22" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
-              <rect x="25" y="39" width="34" height="20" rx="6" fill="#083344"/>
-              <rect x="25" y="36" width="34" height="19" rx="6" fill="url(#br-cyan)"/>
-              <rect x="29" y="38" width="26" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
-              <path d="M42 70 L32 82 L52 82 Z" fill="#38bdf8" opacity="0.35"/>
-              <circle cx="42" cy="69" r="8.5" fill="url(#br-orb)"/>
-            </svg>
+          <div class="br-hero-stage">
+            <div class="br-hero-glow"></div>
+            <img class="br-hero-img" src="${heroSrc}" alt="Brick Breaker 3D" draggable="false" />
+            <span class="br-edition-badge">3D EDITION</span>
           </div>
-          <h1 class="br-title">Brick Breaker 3D</h1>
-          <p class="br-sub">Fire streams of glowing plasma orbs to shatter 3D crystal waves!</p>
+          <h1 class="br-title">Brick Breaker</h1>
+          <p class="br-sub">Fire streams of glowing plasma orbs to shatter crystal waves!</p>
+          <div class="br-home-progress">
+            <div class="br-home-progress-top"><span>⚡ ${this.getDiff().label} best: Wave <strong>${best}</strong></span><span>${pct}% to Wave 50</span></div>
+            <div class="br-progress-track"><div class="br-progress-fill" style="width:${pct}%"></div></div>
+          </div>
           <div class="br-diff-bar" role="group" aria-label="Difficulty">
-            ${DIFFICULTIES.map((d) => `<button class="br-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Wave ${this.save.bestByDiff[d.id] ?? 0}</span></button>`).join('')}
+            ${DIFFICULTIES.map((d) => `<button class="br-diff-pill is-${d.id} ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Wave ${this.save.bestByDiff[d.id] ?? 0}</span></button>`).join('')}
           </div>
-          <div style="font-size:0.78rem;font-weight:800;color:var(--br-muted);">${this.getDiff().desc}</div>
+          <div class="br-diff-desc">${this.getDiff().desc}</div>
         </div>
         <div class="br-actions">
-          <button class="br-play-cta" data-act="play">PLAY ${this.getDiff().label.toUpperCase()}</button>
+          <button class="br-play-cta" data-act="play"><span>▶</span><span>PLAY ${this.getDiff().label.toUpperCase()}</span></button>
           <div class="br-home-grid">
-            <button class="br-sec-btn" data-act="themes">Themes</button>
-            <button class="br-sec-btn" data-act="settings">Sound</button>
-            <button class="br-sec-btn" data-act="how">How to Play</button>
+            <button class="br-sec-btn is-themes" data-act="themes"><span class="br-sec-ic">🎨</span><span>Themes</span></button>
+            <button class="br-sec-btn is-sound" data-act="settings"><span class="br-sec-ic">🔊</span><span>Sound</span></button>
+            <button class="br-sec-btn is-how" data-act="how"><span class="br-sec-ic">❓</span><span>How to Play</span></button>
           </div>
         </div>
       `;
@@ -572,8 +566,9 @@ export class BrickBreakerEngine {
         <div class="br-top">
           <button class="br-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="br-hud-mid">
-            <div class="br-stat"><span class="br-stat-lbl">Wave</span><span class="br-stat-val" data-ref="wave">${this.wave}</span></div>
-            <div class="br-stat"><span class="br-stat-lbl">Balls</span><span class="br-stat-val" data-ref="balls">×${this.ballCount}</span></div>
+            <div class="br-stat is-wave"><span class="br-stat-lbl">Wave</span><span class="br-stat-val" data-ref="wave">${this.wave}</span></div>
+            <div class="br-stat is-balls"><span class="br-stat-lbl">Balls</span><span class="br-stat-val" data-ref="balls">×${this.ballCount}</span></div>
+            <div class="br-stat is-best"><span class="br-stat-lbl">Best</span><span class="br-stat-val" data-ref="best">${this.save.bestByDiff[this.getDiff().id] ?? 0}</span></div>
           </div>
           <div style="display:flex;gap:6px;">
             <button class="br-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
@@ -582,9 +577,9 @@ export class BrickBreakerEngine {
         </div>
         <div class="br-stage"><canvas class="br-canvas" data-ref="canvas"></canvas></div>
         <div class="br-dock">
-          <button class="br-dock-btn" data-act="recall" data-ref="recall" disabled style="opacity:0.45;">Fast Return</button>
-          <button class="br-dock-btn" data-act="clear" data-ref="clr">Clear Row<span class="br-badge ${this.freeClear > 0 ? 'is-free' : 'is-ad'}">${this.freeClear > 0 ? 'FREE' : 'AD'}</span></button>
-          <button class="br-dock-btn" data-act="restart">Restart</button>
+          <button class="br-dock-btn is-recall" data-act="recall" data-ref="recall" disabled style="opacity:0.45;"><span>⚡</span><span>Fast Return</span></button>
+          <button class="br-dock-btn is-clear" data-act="clear" data-ref="clr"><span>💥</span><span>Clear Row</span><span class="br-badge ${this.freeClear > 0 ? 'is-free' : 'is-ad'}">${this.freeClear > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="br-dock-btn is-restart" data-act="restart"><span>↻</span><span>Restart</span></button>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -663,7 +658,7 @@ export class BrickBreakerEngine {
         if (!tid) return;
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
-        this.audio.setPalette(THEMES.find((t) => t.id === tid)?.palette ?? 'neon');
+        this.audio.setTheme(tid);
         this.persist();
         this.renderModal();
       });
@@ -706,10 +701,34 @@ export class BrickBreakerEngine {
         <button class="br-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'gameover') {
+      const diffId = this.getDiff().id;
+      const bestNow = this.save.bestByDiff[diffId] ?? this.wave;
+      const isRecord = this.wave > this.runStartBest && this.wave > 1;
+      const rank =
+        this.wave >= 35 ? 'MYTHIC' : this.wave >= 20 ? 'LEGEND' : this.wave >= 10 ? 'CRUSHER' : this.wave >= 5 ? 'BREAKER' : 'ROOKIE';
+      const pct = Math.min(100, Math.round((this.wave / 50) * 100));
+      card.classList.add('br-modal-end');
       card.innerHTML = `
-        <div class="br-modal-head"><h2 class="br-modal-title">Wave ${this.wave} Reached!</h2></div>
-        <button class="br-btn-primary" data-act="revive">Clear Bottom 2 Rows (AD)</button>
-        <button class="br-btn-sec" data-act="retry">Play Again</button>
+        <div class="br-end-header">
+          <div class="br-end-badge">${isRecord ? '🏆 NEW RECORD!' : `🎖️ ${rank}`}</div>
+          <h2 class="br-end-title">Wave ${this.wave} Reached!</h2>
+          <div class="br-end-sub">${isRecord ? 'You smashed your personal best' : `Rank: ${rank} • ${this.getDiff().label}`}</div>
+        </div>
+        <div class="br-end-body">
+          <div class="br-stat-row">
+            <div class="br-stat-tile is-wave"><span>Wave</span><strong>${this.wave}</strong></div>
+            <div class="br-stat-tile is-best"><span>Best</span><strong>${bestNow}</strong></div>
+            <div class="br-stat-tile is-balls"><span>Balls</span><strong>×${this.ballCount}</strong></div>
+          </div>
+          <div class="br-progress-track"><div class="br-progress-fill" style="width:${pct}%"></div></div>
+          <div class="br-end-actions">
+            <button class="br-btn-primary" data-act="revive">💥 Clear Bottom 2 Rows (AD)</button>
+            <div class="br-end-subrow">
+              <button class="br-btn-sec is-retry" data-act="retry">↺ Play Again</button>
+              <button class="br-btn-sec" data-act="home">🏠 Home</button>
+            </div>
+          </div>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -717,11 +736,22 @@ export class BrickBreakerEngine {
           void this.sdk.requestRewarded('brick_breaker_revive').then((res) => {
             if (res !== 'dismissed') {
               this.bricks = this.bricks.filter((b) => b.r < this.maxRows - 2);
+              this.shake = 10;
+              this.audio.revive();
               this.modal = 'none';
               this.renderModal();
             }
           });
-        } else if (act === 'retry') this.startGame();
+        } else if (act === 'retry') {
+          this.audio.click();
+          this.startGame();
+        } else if (act === 'home') {
+          this.audio.click();
+          this.modal = 'none';
+          this.stopLoop();
+          this.view = 'home';
+          this.render();
+        }
       });
     }
 
@@ -784,6 +814,7 @@ export class BrickBreakerEngine {
   private update(dt: number): void {
     this.animTime += dt;
     if (this.turretKick > 0) this.turretKick = Math.max(0, this.turretKick - dt * 10);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 28);
     if (this.waveSlide > 0) this.waveSlide = Math.max(0, this.waveSlide - dt * 4.8);
 
     for (const br of this.bricks) {
@@ -806,6 +837,7 @@ export class BrickBreakerEngine {
           this.spawnTimer = 0.062;
           this.toSpawn -= 1;
           this.turretKick = 1;
+          if (this.toSpawn % 3 === 0) this.audio.launch();
           const spd = this.getDiff().ballSpeed;
           this.balls.push({
             x: this.launchX + Math.cos(this.aimAngle) * 14,
@@ -853,7 +885,7 @@ export class BrickBreakerEngine {
               this.pendingExtraBalls += 1;
               this.rings.push({ x: ox, y: oy, maxR: 26, color: '#4ade80', life: 0, maxLife: 0.32 });
               this.popups.push({ x: ox, y: oy, text: '+1 BALL', color: '#4ade80', life: 0.85 });
-              this.audio.tone(740, 1100, 0.08, 'sine', 0.18);
+              this.audio.orb();
             }
           }
 
@@ -875,7 +907,17 @@ export class BrickBreakerEngine {
               br.hp -= 1;
               br.hitFlash = 1;
               this.hitPitch = (this.hitPitch + 1) % 10;
-              this.audio.noteStep(this.hitPitch, 'sine');
+              this.combo += 1;
+              if (br.hp > 0) this.audio.ricochet(this.hitPitch);
+              if (this.combo > 0 && this.combo % 10 === 0) {
+                this.popups.push({
+                  x: this.w / 2,
+                  y: this.h * 0.55,
+                  text: `COMBO ×${this.combo}!`,
+                  color: '#fde047',
+                  life: 1.0,
+                });
+              }
               // Hit spark chip
               this.shards.push({
                 x: cx,
@@ -890,7 +932,8 @@ export class BrickBreakerEngine {
                 maxLife: 0.24,
               });
               if (br.hp <= 0) {
-                this.spawnBrickShatter(bx + bw / 2, by + bh / 2, pal, 14);
+                this.audio.shatter(br.maxHp >= 5);
+                this.spawnBrickShatter(bx + bw / 2, by + bh / 2, pal, br.maxHp >= 5 ? 18 : 14);
                 this.bricks.splice(bi, 1);
                 this.sdk.vibrate?.('light');
               }
@@ -954,11 +997,15 @@ export class BrickBreakerEngine {
     const y = -bh / 2;
     const rad = 7;
 
-    // 1. Soft Ambient Drop Shadow
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.44)';
+    // 1. Colored neon glow + ambient drop shadow
+    ctx.save();
+    ctx.shadowColor = pal.glow;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
     ctx.beginPath();
     ctx.roundRect(x + 1, y + 5.5, bw, bh, rad);
     ctx.fill();
+    ctx.restore();
 
     // 2. Thick 3D Extruded Lower Base
     ctx.fillStyle = pal.base;
@@ -1103,6 +1150,11 @@ export class BrickBreakerEngine {
     if (!this.ctx) return;
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
+    ctx.save();
+    if (this.shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    }
+    this.drawArena(ctx);
 
     const slideEase = this.waveSlide * this.waveSlide * this.cellH;
 
@@ -1338,6 +1390,36 @@ export class BrickBreakerEngine {
       ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  private drawArena(ctx: CanvasRenderingContext2D): void {
+    const th = this.save.theme;
+    const rgb = th === 'candy-blocks' ? '236, 72, 153' : th === 'ocean-glow' ? '45, 212, 191' : '56, 189, 248';
+    // Glowing neon side rails
+    for (const side of [0, 1]) {
+      const x0 = side === 0 ? 0 : this.w;
+      const g = ctx.createLinearGradient(x0, 0, side === 0 ? 14 : this.w - 14, 0);
+      g.addColorStop(0, `rgba(${rgb}, 0.55)`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(side === 0 ? 0 : this.w - 14, 0, 14, this.h);
+    }
+    // Faint lane dividers + scrolling glow
+    ctx.strokeStyle = `rgba(${rgb}, 0.1)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let c = 1; c < COLS; c++) {
+      ctx.moveTo(c * this.cellW, 0);
+      ctx.lineTo(c * this.cellW, this.h);
+    }
+    ctx.stroke();
+    // Launch-pad floor glow (full-canvas rect so radial falloff never clips a horizontal seam)
+    const fg = ctx.createRadialGradient(this.launchX, this.h, 4, this.launchX, this.h, Math.min(this.w * 0.62, this.h * 0.5));
+    fg.addColorStop(0, `rgba(${rgb}, 0.34)`);
+    fg.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, this.w, this.h);
   }
 
   destroy(): void {

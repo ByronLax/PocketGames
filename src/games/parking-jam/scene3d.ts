@@ -172,16 +172,17 @@ function createExitSignTexture(): THREE.CanvasTexture {
 }
 
 function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
-  const size = 1024;
+  const size = 1536;
   const cv = document.createElement('canvas');
   cv.width = size;
   cv.height = size;
   const ctx = cv.getContext('2d')!;
 
-  // World plane is 20x20 centered at (0,0) -> 1 world unit = 51.2 px; center = 512
-  const U = size / 20;
-  const wx = (x: number) => 512 + x * U;
-  const wz = (z: number) => 512 + z * U;
+  // World plane is 38x38 centered at (0,0) so full-bleed mobile & desktop screens never show edges
+  const U = size / 38;
+  const half = size / 2;
+  const wx = (x: number) => half + x * U;
+  const wz = (z: number) => half + z * U;
 
   if (theme === 'harbor') {
     // Rich tropical marina water with soft turquoise depth gradient & coastal ripples
@@ -192,31 +193,31 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
     ctx.fillStyle = waterGrad;
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle shimmering harbor wave arcs
+    // Subtle shimmering harbor wave arcs covering full 38x38 ocean
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
-    for (let r = 0; r < 18; r++) {
-      for (let c = 0; c < 12; c++) {
-        const rx = ((c * 94 + (r % 2) * 47) % (size - 40)) + 20;
-        const ry = r * 58 + 20;
+    for (let r = 0; r < 26; r++) {
+      for (let c = 0; c < 18; c++) {
+        const rx = ((c * 88 + (r % 2) * 44) % (size - 32)) + 16;
+        const ry = r * 58 + 18;
         ctx.beginPath();
-        ctx.arc(rx, ry, 20, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.arc(rx, ry, 18, Math.PI * 1.15, Math.PI * 1.85);
         ctx.stroke();
       }
     }
 
     // Wooden marina pier boardwalk apron framing the parking deck
-    const px = wx(-4.1);
-    const pz = wz(-4.1);
-    const pw = 8.2 * U;
+    const px = wx(-4.15);
+    const pz = wz(-4.15);
+    const pw = 8.3 * U;
     ctx.fillStyle = '#92400e';
     ctx.fillRect(px - 8, pz - 8, pw + 16, pw + 16);
     ctx.fillStyle = '#b45309';
     ctx.fillRect(px, pz, pw, pw);
     ctx.strokeStyle = 'rgba(69, 26, 3, 0.35)';
     ctx.lineWidth = 2;
-    for (let y = pz; y < pz + pw; y += 11) {
+    for (let y = pz; y < pz + pw; y += 9) {
       ctx.beginPath();
       ctx.moveTo(px, y);
       ctx.lineTo(px + pw, y);
@@ -225,10 +226,10 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
 
     // Connecting marina causeway exit bridge on right (+X)
     ctx.fillStyle = '#1e3a5f';
-    ctx.fillRect(wx(3.2), wz(-1.15), 7 * U, 1.3 * U);
+    ctx.fillRect(wx(3.2), wz(-1.15), 16 * U, 1.3 * U);
     ctx.strokeStyle = '#fde047';
-    ctx.setLineDash([18, 16]);
-    ctx.lineWidth = 4;
+    ctx.setLineDash([16, 14]);
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(wx(3.6), wz(-0.5));
     ctx.lineTo(size, wz(-0.5));
@@ -254,16 +255,16 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
     // Outer sidewalk promenade halo
     ctx.fillStyle = '#111827';
     ctx.fillRect(wx(-4.2), wz(-4.2), 8.4 * U, 8.4 * U);
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.42)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+    ctx.lineWidth = 3.5;
     ctx.strokeRect(wx(-4.1), wz(-4.1), 8.2 * U, 8.2 * U);
 
-    // Connecting downtown avenue along right side (X = 4.1..6.3)
+    // Connecting downtown avenue along right side (X = 4.15..6.45)
     ctx.fillStyle = '#0b1120';
     ctx.fillRect(wx(4.15), 0, 2.3 * U, size);
     ctx.strokeStyle = '#facc15';
-    ctx.setLineDash([20, 18]);
-    ctx.lineWidth = 4;
+    ctx.setLineDash([18, 16]);
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(wx(5.3), 0);
     ctx.lineTo(wx(5.3), size);
@@ -271,7 +272,7 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
     ctx.setLineDash([]);
 
     // Neon glowing zebra crosswalk stripes across the right avenue at EXIT
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
     for (let k = 0; k < 5; k++) {
       ctx.fillRect(wx(4.32 + k * 0.4), wz(-1.35), 0.22 * U, 0.34 * U);
       ctx.fillRect(wx(4.32 + k * 0.4), wz(0.05), 0.22 * U, 0.34 * U);
@@ -279,23 +280,23 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
 
     // Glowing pink/cyan park garden beds on west & south boulevards
     ctx.fillStyle = '#0f293a';
-    ctx.fillRect(wx(-6.8), wz(-3.6), 2.2 * U, 7.2 * U);
+    ctx.fillRect(wx(-7.2), wz(-4.0), 2.5 * U, 8.0 * U);
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(wx(-6.8), wz(-3.6), 2.2 * U, 7.2 * U);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(wx(-7.2), wz(-4.0), 2.5 * U, 8.0 * U);
   } else {
     // TOY CITY: Manicured sunlit park lawn with mowing stripes, stone paths, & city boulevard!
     ctx.fillStyle = '#22c55e';
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle crisp lawn-mowing stripes across the park meadow
+    // Subtle crisp lawn-mowing stripes across the full 38x38 park meadow
     ctx.fillStyle = '#16a34a';
-    for (let i = -size; i < size * 2; i += 54) {
+    for (let i = -size; i < size * 2; i += 48) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i + 27, 0);
-      ctx.lineTo(i - 260 + 27, size);
-      ctx.lineTo(i - 260, size);
+      ctx.lineTo(i + 24, 0);
+      ctx.lineTo(i - 360 + 24, size);
+      ctx.lineTo(i - 360, size);
       ctx.closePath();
       ctx.fill();
     }
@@ -304,14 +305,14 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
     ctx.fillStyle = '#e7e5e4';
     ctx.fillRect(wx(-4.15), wz(-4.15), 8.3 * U, 8.3 * U);
     ctx.strokeStyle = 'rgba(120, 113, 108, 0.22)';
-    ctx.lineWidth = 2;
-    for (let x = wx(-4.15); x <= wx(4.15); x += 24) {
+    ctx.lineWidth = 1.8;
+    for (let x = wx(-4.15); x <= wx(4.15); x += 20) {
       ctx.beginPath();
       ctx.moveTo(x, wz(-4.15));
       ctx.lineTo(x, wz(4.15));
       ctx.stroke();
     }
-    for (let y = wz(-4.15); y <= wz(4.15); y += 24) {
+    for (let y = wz(-4.15); y <= wz(4.15); y += 20) {
       ctx.beginPath();
       ctx.moveTo(wx(-4.15), y);
       ctx.lineTo(wx(4.15), y);
@@ -323,12 +324,12 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
     ctx.fillRect(wx(4.15), 0, 2.3 * U, size);
     // White avenue shoulder lines
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.fillRect(wx(4.24), 0, 4, size);
-    ctx.fillRect(wx(6.35), 0, 4, size);
+    ctx.fillRect(wx(4.24), 0, 3.5, size);
+    ctx.fillRect(wx(6.35), 0, 3.5, size);
     // Dashed yellow center divider
     ctx.strokeStyle = '#facc15';
-    ctx.setLineDash([22, 18]);
-    ctx.lineWidth = 4.5;
+    ctx.setLineDash([18, 16]);
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(wx(5.3), 0);
     ctx.lineTo(wx(5.3), size);
@@ -342,24 +343,24 @@ function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
       ctx.fillRect(wx(4.36 + k * 0.39), wz(0.08), 0.22 * U, 0.36 * U);
     }
 
-    // Cozy park walking path curving along bottom park lawn (Z = 4.8..5.55)
+    // Cozy park walking path running along bottom park lawn (Z = 4.75..5.47)
     ctx.fillStyle = '#fde68a';
-    ctx.fillRect(wx(-7), wz(4.75), 11.2 * U, 0.72 * U);
+    ctx.fillRect(0, wz(4.75), wx(4.15), 0.72 * U);
     ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 2.5;
-    ctx.strokeRect(wx(-7), wz(4.75), 11.2 * U, 0.72 * U);
+    ctx.strokeRect(0, wz(4.75), wx(4.15), 0.72 * U);
 
     // Cheerful tiny painted wildflower clusters on the lawn
     const flowerCols = ['#fef08a', '#f472b6', '#ffffff', '#fb923c'];
-    for (let i = 0; i < 65; i++) {
-      const fx = ((i * 197 + 43) % (size - 80)) + 40;
-      const fy = ((i * 313 + 71) % (size - 80)) + 40;
-      // Keep flowers off the lot & boulevard
-      if (fx > wx(-4.2) && fx < wx(6.6) && fy > wz(-4.2) && fy < wz(4.2)) continue;
-      if (fx > wx(4.1) && fx < wx(6.5)) continue;
+    for (let i = 0; i < 160; i++) {
+      const fx = ((i * 227 + 43) % (size - 40)) + 20;
+      const fy = ((i * 353 + 71) % (size - 40)) + 20;
+      if (fx > wx(-4.3) && fx < wx(6.6) && fy > wz(-4.3) && fy < wz(4.3)) continue;
+      if (fx > wx(4.0) && fx < wx(6.6)) continue;
+      if (fy > wz(4.65) && fy < wz(5.55) && fx < wx(4.2)) continue;
       ctx.fillStyle = flowerCols[i % flowerCols.length];
       ctx.beginPath();
-      ctx.arc(fx, fy, 4.2, 0, Math.PI * 2);
+      ctx.arc(fx, fy, 3.6, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -508,8 +509,8 @@ export class ParkingJamScene3D {
     this.asphaltTex = createAsphaltTexture(initialTheme);
     this.outerWorldTex = createOuterWorldTexture(initialTheme);
 
-    // 1. Rich textured outer diorama world (park meadow + boulevard / harbor water / night plaza)
-    const outerGeo = new THREE.PlaneGeometry(20, 20);
+    // 1. Rich textured outer diorama world (38x38 seamless edge-to-edge full-bleed)
+    const outerGeo = new THREE.PlaneGeometry(38, 38);
     outerGeo.rotateX(-Math.PI / 2);
     this.outerGroundMesh = new THREE.Mesh(
       outerGeo,
@@ -790,6 +791,9 @@ export class ParkingJamScene3D {
     for (const cm of this.curbMeshes) {
       (cm.material as THREE.MeshStandardMaterial).color.set(curbColor);
     }
+
+    const bgCol = isNight ? 0x070c18 : isHarbor ? 0x0369a1 : 0x16a34a;
+    this.scene.background = new THREE.Color(bgCol);
 
     if (isNight) {
       this.scene.environmentIntensity = 0.1;
@@ -1156,10 +1160,18 @@ export class ParkingJamScene3D {
     const h = Math.max(220, Math.floor(height));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    const aspectScale = this.camera.aspect < 1.02 ? 1.02 / Math.max(0.55, this.camera.aspect) : 1.0;
-    const distMult = Math.min(1.42, aspectScale);
-    this.camera.position.set(0.65 * distMult, 11.5 * distMult, 6.25 * distMult);
-    this.camera.lookAt(0.32, 0.0, 0.02);
+
+    // Fit the 6x6 lot + curbs + EXIT gate cleanly edge-to-edge on BOTH narrow phones & wide desktops
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const neededDistForWidth = 3.85 / (tanHalfFov * Math.max(0.42, this.camera.aspect));
+    const neededDistForHeight = 4.35 / tanHalfFov;
+    const dist = Math.min(25.5, Math.max(neededDistForHeight, neededDistForWidth));
+
+    // Normalized isometric-leaning angle (~62 deg elevation) centered slightly right for EXIT gantry
+    const targetX = 0.24;
+    const targetZ = this.camera.aspect < 0.85 ? -0.1 : 0.05;
+    this.camera.position.set(targetX + dist * 0.03, dist * 0.885, targetZ + dist * 0.465);
+    this.camera.lookAt(targetX, 0.0, targetZ);
     this.camera.updateProjectionMatrix();
   }
 

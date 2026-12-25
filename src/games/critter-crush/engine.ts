@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { CritterCrushAudio } from './audio';
 import { generateCrushLevel, TOTAL_CRUSH_LEVELS } from './levels';
 import {
@@ -107,9 +108,7 @@ const SVG_HOME = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 const SVG_SOUND_ON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`;
 const SVG_SOUND_OFF = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
 const SVG_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
-const SVG_GRID = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`;
 const SVG_PALETTE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>`;
-const SVG_HELP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
 const SVG_PLAY = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const SVG_HAMMER = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12l-8.5 8.5a2.12 2.12 0 1 1-3-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></svg>`;
 const SVG_SHUFFLE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`;
@@ -163,6 +162,7 @@ export class CritterCrushEngine {
   private movesPillEl: HTMLElement | null = null;
   private goalsEl: HTMLElement | null = null;
   private scoreEl: HTMLElement | null = null;
+  private comboBadgeEl: HTMLElement | null = null;
   private hammerBtnEl: HTMLButtonElement | null = null;
   private resizeObs: ResizeObserver | null = null;
   private boardPx = 320;
@@ -430,11 +430,15 @@ export class CritterCrushEngine {
 
   private renderHome(): void {
     const theme = getCrushTheme(this.save.theme);
+    const totalStars = Object.values(this.save.starsByLevel).reduce((acc, s) => acc + s, 0);
+    const pct = Math.min(100, Math.round((this.save.unlockedLevel / TOTAL_CRUSH_LEVELS) * 100));
+    const heroSrc = publicAssetUrl('models/critter-crush/hero.png');
     const home = document.createElement('div');
     home.className = 'cc-home';
     home.innerHTML = `
       <div class="cc-home-top">
         <button class="cc-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
+        <div class="cc-stars-chip">⭐ <strong>${totalStars}</strong> Stars</div>
         <div class="cc-top-icons">
           <button class="cc-icon-btn" data-act="mute" aria-label="Toggle sound">${this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
           <button class="cc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
@@ -442,18 +446,29 @@ export class CritterCrushEngine {
       </div>
 
       <div class="cc-hero">
-        <canvas class="cc-preview-canvas" width="420" height="184" data-ref="preview"></canvas>
+        <div class="cc-hero-stage">
+          <div class="cc-hero-glow"></div>
+          <img class="cc-hero-img" src="${heroSrc}" alt="Critter Crush 3D" draggable="false" />
+          <span class="cc-edition-badge">3D DELUXE</span>
+        </div>
         <h1 class="cc-title">Critter Crush</h1>
-        <p class="cc-subtitle">Match adorable animated animals, candies, ocean pals &amp; gems with explosive power-ups!</p>
-        <div class="cc-theme-chip">Level ${this.save.unlockedLevel} / ${TOTAL_CRUSH_LEVELS} • ${this.save.clearedLevels.length} Cleared • ${theme.name}</div>
+        <p class="cc-subtitle">Match adorable animated critters, candies, ocean pals &amp; gems!</p>
+        <canvas class="cc-preview-canvas" width="420" height="128" data-ref="preview"></canvas>
+        <div class="cc-home-progress">
+          <div class="cc-home-progress-top">
+            <span>🌟 Level <strong>${this.save.unlockedLevel}</strong> / ${TOTAL_CRUSH_LEVELS} • ${theme.name}</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="cc-progress-track"><div class="cc-progress-fill" style="width:${pct}%"></div></div>
+        </div>
       </div>
 
       <div class="cc-home-actions">
         <button class="cc-play-cta" data-act="play">${SVG_PLAY}<span>PLAY LEVEL ${this.save.unlockedLevel}</span></button>
         <div class="cc-home-grid">
-          <button class="cc-secondary-btn" data-act="levels">${SVG_GRID}<span>Levels</span></button>
-          <button class="cc-secondary-btn" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
-          <button class="cc-secondary-btn" data-act="how">${SVG_HELP}<span>How to Play</span></button>
+          <button class="cc-secondary-btn" data-act="levels"><span class="cc-sec-ic">🗺️</span><span>Levels (${TOTAL_CRUSH_LEVELS})</span></button>
+          <button class="cc-secondary-btn" data-act="themes"><span class="cc-sec-ic">🎨</span><span>Themes</span></button>
+          <button class="cc-secondary-btn" data-act="how"><span class="cc-sec-ic">❓</span><span>How to Play</span></button>
         </div>
       </div>
     `;
@@ -501,15 +516,20 @@ export class CritterCrushEngine {
             <span class="cc-hud-num" data-ref="moves">${this.movesLeft}</span>
           </div>
           <button class="cc-level-pill" data-act="levels" title="${this.currentLevelName}">
-            <span class="cc-hud-label">Level ▾</span>
+            <span class="cc-hud-label">LV ▾</span>
             <span class="cc-hud-num">${this.currentLevel}</span>
           </button>
+          <div class="cc-score-pill">
+            <span class="cc-hud-label">Score</span>
+            <span class="cc-hud-num" data-ref="score">${this.score.toLocaleString()}</span>
+          </div>
         </div>
         <button class="cc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
       <div class="cc-goals-bar">
         <div class="cc-goals-list" data-ref="goals"></div>
+        <div class="cc-combo-pill" data-ref="combo" hidden>🔥 ×2</div>
         <div class="cc-star-meter">
           <div class="cc-star-track"><div class="cc-star-fill" data-ref="star-fill" style="width:0%"></div></div>
           <div class="cc-star-row" data-ref="stars"><span>★</span><span>★</span><span>★</span></div>
@@ -535,6 +555,7 @@ export class CritterCrushEngine {
     this.movesPillEl = play.querySelector<HTMLElement>('[data-ref="moves-pill"]');
     this.goalsEl = play.querySelector<HTMLElement>('[data-ref="goals"]');
     this.scoreEl = play.querySelector<HTMLElement>('[data-ref="score"]');
+    this.comboBadgeEl = play.querySelector<HTMLElement>('[data-ref="combo"]');
     this.hammerBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="hammer"]');
 
     play.addEventListener('click', (e) => {
@@ -743,31 +764,70 @@ export class CritterCrushEngine {
       `;
     } else if (this.modal === 'win') {
       const earnedStars = this.computeEarnedStars();
+      const rating = earnedStars === 3 ? 'SWEET VICTORY!' : earnedStars === 2 ? 'SUPER CRUSH!' : 'LEVEL CLEAR!';
+      const pct = Math.min(100, Math.round((this.save.unlockedLevel / TOTAL_CRUSH_LEVELS) * 100));
+      card.classList.add('cc-modal-end');
       card.innerHTML = `
-        <div class="cc-modal-head">
-          <h2 class="cc-modal-title">Level ${this.currentLevel} Clear!</h2>
+        <div class="cc-end-header is-win">
+          <div class="cc-end-badge">🏆 ${rating}</div>
+          <h2 class="cc-end-title">Level ${this.currentLevel} Clear!</h2>
+          <div class="cc-stars-stage" aria-label="${earnedStars} out of 3 stars">
+            ${[1, 2, 3].map((n) => `<span class="cc-star-big ${n <= earnedStars ? 'is-lit' : ''}" style="--d:${n * 95}ms">★</span>`).join('')}
+          </div>
         </div>
-        <div style="text-align:center;font-size:2rem;letter-spacing:6px;color:#facc15;text-shadow:0 2px 8px rgba(234,179,8,0.45);">${'★'.repeat(earnedStars)}<span style="opacity:0.28;">${'★'.repeat(3 - earnedStars)}</span></div>
-        <p style="margin:0;text-align:center;font-weight:800;color:var(--cc-muted);">Score: ${this.score.toLocaleString()} pts</p>
-        <button class="cc-btn-primary" data-act="next">Next Level →</button>
-        <button class="cc-btn-secondary" data-act="go-home">Back to Home</button>
+        <div class="cc-end-body">
+          <div class="cc-stat-row">
+            <div class="cc-stat-tile is-score"><span>Score</span><strong>${this.score.toLocaleString()}</strong></div>
+            <div class="cc-stat-tile is-stars"><span>Stars</span><strong>${earnedStars} / 3</strong></div>
+            <div class="cc-stat-tile is-prog"><span>Campaign</span><strong>${pct}%</strong></div>
+          </div>
+          <div class="cc-progress-track"><div class="cc-progress-fill" style="width:${pct}%"></div></div>
+          <div class="cc-end-actions">
+            <button class="cc-btn-primary" data-act="next">▶ Next Level (${Math.min(TOTAL_CRUSH_LEVELS, this.currentLevel + 1)}) →</button>
+            <div class="cc-end-subrow">
+              <button class="cc-btn-secondary" data-act="replay">↺ Replay</button>
+              <button class="cc-btn-secondary" data-act="levels">🗺️ Levels</button>
+            </div>
+          </div>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
         if (!btn) return;
         this.audio.click();
         if (btn.dataset.act === 'next') void this.goNextLevel();
-        else if (btn.dataset.act === 'go-home') this.goHome();
+        else if (btn.dataset.act === 'replay') this.startLevel(this.currentLevel);
+        else if (btn.dataset.act === 'levels') {
+          this.levelPage = Math.floor((this.currentLevel - 1) / 30);
+          this.modal = 'levels';
+          this.renderModalOnly();
+        }
       });
     } else if (this.modal === 'fail') {
+      const doneGoals = this.goals.filter((g) => g.current >= g.target).length;
+      const totalGoals = Math.max(1, this.goals.length);
+      const goalPct = Math.round((doneGoals / totalGoals) * 100);
+      card.classList.add('cc-modal-end');
       card.innerHTML = `
-        <div class="cc-modal-head">
-          <h2 class="cc-modal-title">Out of Moves!</h2>
+        <div class="cc-end-header is-fail">
+          <div class="cc-end-badge">💔 SO CLOSE!</div>
+          <h2 class="cc-end-title">Out of Moves!</h2>
+          <div class="cc-end-sub">Level ${this.currentLevel} • ${this.currentLevelName}</div>
         </div>
-        <p style="margin:0;font-weight:700;color:var(--cc-muted);">You were so close! Grab 5 extra moves or try again.</p>
-        ${!this.extraMovesUsed ? `<button class="cc-btn-primary" data-act="extra">+5 Extra Moves (AD)</button>` : ''}
-        <button class="cc-btn-secondary" data-act="retry">Retry Level</button>
-        <button class="cc-btn-secondary" data-act="go-home">Back to Home</button>
+        <div class="cc-end-body">
+          <div class="cc-stat-row">
+            <div class="cc-stat-tile is-score"><span>Score</span><strong>${this.score.toLocaleString()}</strong></div>
+            <div class="cc-stat-tile is-stars"><span>Goals</span><strong>${doneGoals}/${totalGoals}</strong></div>
+            <div class="cc-stat-tile is-prog"><span>Progress</span><strong>${goalPct}%</strong></div>
+          </div>
+          <div class="cc-end-actions">
+            ${!this.extraMovesUsed ? `<button class="cc-btn-primary" data-act="extra">⚡ +5 Extra Moves (AD)</button>` : ''}
+            <div class="cc-end-subrow">
+              <button class="cc-btn-secondary is-retry" data-act="retry">↺ Retry Level</button>
+              <button class="cc-btn-secondary" data-act="go-home">🏠 Home</button>
+            </div>
+          </div>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -811,7 +871,15 @@ export class CritterCrushEngine {
   private syncHud(): void {
     if (this.movesEl) this.movesEl.textContent = String(this.movesLeft);
     if (this.movesPillEl) this.movesPillEl.classList.toggle('is-low', this.movesLeft <= 5);
-    if (this.scoreEl) this.scoreEl.textContent = `${this.score.toLocaleString()} pts`;
+    if (this.scoreEl) this.scoreEl.textContent = this.score.toLocaleString();
+    if (this.comboBadgeEl) {
+      if (this.combo >= 2) {
+        this.comboBadgeEl.hidden = false;
+        this.comboBadgeEl.textContent = `🔥 ×${this.combo}`;
+      } else {
+        this.comboBadgeEl.hidden = true;
+      }
+    }
     const starTarget = 1200 + this.currentLevel * 350;
     const pct = Math.min(100, Math.round((this.score / starTarget) * 100));
     const fillEl = this.rootEl.querySelector<HTMLElement>('[data-ref="star-fill"]');
@@ -1239,7 +1307,7 @@ export class CritterCrushEngine {
       sumY += cy;
 
       const spec = theme.pieces[p.type % theme.pieces.length];
-      this.spawnBurst(cx, cy, spec.color, 6);
+      this.spawnBurst(cx, cy, spec.color, 8, this.combo >= 2 || clearedCount >= 4);
 
       // Update goals
       for (const g of this.goals) {
@@ -1259,11 +1327,17 @@ export class CritterCrushEngine {
     }
 
     if (spawnPower) {
-      this.board[spawnPower.r][spawnPower.c] = this.makePiece(
-        spawnPower.type,
-        spawnPower.power,
-        0,
-      );
+      const sp = this.makePiece(spawnPower.type, spawnPower.power, 0);
+      sp.scale = 1.48; // juicy elastic pop-in on newly created power-up!
+      this.board[spawnPower.r][spawnPower.c] = sp;
+      this.shockwaves.push({
+        x: (spawnPower.c + 0.5) * this.cellPx,
+        y: (spawnPower.r + 0.5) * this.cellPx,
+        maxR: this.cellPx * 1.45,
+        color: '#fde047',
+        life: 0,
+        maxLife: 0.36,
+      });
     }
 
     const gained = clearedCount * 30 * Math.max(1, this.combo);
@@ -1271,6 +1345,17 @@ export class CritterCrushEngine {
     if (clearedCount > 0) {
       const avgX = sumX / clearedCount;
       const avgY = sumY / clearedCount;
+      if (this.combo >= 2 || clearedCount >= 4) {
+        this.boardShakeAmt = Math.max(this.boardShakeAmt, this.combo >= 3 ? 5.2 : 2.8);
+        this.shockwaves.push({
+          x: avgX,
+          y: avgY,
+          maxR: this.cellPx * (1.2 + Math.min(1.4, this.combo * 0.25)),
+          color: this.combo >= 3 ? '#f472b6' : '#fde047',
+          life: 0,
+          maxLife: 0.38,
+        });
+      }
       const callout =
         this.combo >= 4
           ? 'UNSTOPPABLE!'
@@ -1526,6 +1611,8 @@ export class CritterCrushEngine {
         if (groups.length > 0) {
           this.processMatches(groups, null);
         } else {
+          this.combo = 0;
+          if (this.comboBadgeEl) this.comboBadgeEl.hidden = true;
           // Check win / fail / deadlock
           const allDone = this.goals.every((g) => g.current >= g.target);
           if (allDone && this.modal === 'none') {
@@ -1621,9 +1708,10 @@ export class CritterCrushEngine {
     if (this.view === 'home' && this.previewCanvas) {
       const pctx = this.previewCanvas.getContext('2d');
       if (pctx) {
-        pctx.clearRect(0, 0, 420, 184);
+        pctx.clearRect(0, 0, 420, 128);
         for (let i = 0; i < 4; i++) {
-          drawCrushPiece(pctx, this.save.theme, i, 'none', 64 + i * 98, 94, 42, this.timeSec, i * 1.4, 1, false);
+          const bounce = Math.sin(this.timeSec * 3.2 + i * 1.1) * 5;
+          drawCrushPiece(pctx, this.save.theme, i, 'none', 64 + i * 98, 66 + bounce, 36, this.timeSec, i * 1.4, 1, false);
         }
       }
       return;

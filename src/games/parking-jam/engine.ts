@@ -803,8 +803,8 @@ export class ParkingJamEngine {
   private resize(): void {
     if (!this.canvas || !this.canvas.parentElement) return;
     const rect = this.canvas.parentElement.getBoundingClientRect();
-    const w = Math.max(240, Math.floor(rect.width - 4));
-    const h = Math.max(240, Math.floor(rect.height - 4));
+    const w = Math.max(240, Math.ceil(rect.width));
+    const h = Math.max(240, Math.ceil(rect.height));
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
     this.scene3d?.resize(w, h);
