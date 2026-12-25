@@ -132,15 +132,27 @@
 }
 
 .fm-logo-badge {
-  width: 112px;
+  width: 222px;
   height: 112px;
-  border-radius: 30px;
-  background: linear-gradient(145deg, #fff8e7, #ffd5a8);
-  border: 3px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 18px 34px rgba(255, 107, 74, 0.25);
+  border-radius: 32px;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 250, 224, 0.95) 0%, rgba(255, 210, 128, 0.88) 100%);
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 18px 36px rgba(255, 85, 0, 0.32), inset 0 2px 0 #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.fm-hero-canvas {
+  width: 210px;
+  height: 104px;
+  display: block;
+}
+
+.fm-evo-canvas {
+  width: 100%;
+  height: 30px;
+  display: block;
 }
 
 .fm-title {
@@ -586,8 +598,8 @@
 }
 
 .fm-logo-badge {
-  width: 118px;
-  height: 118px;
+  width: 226px;
+  height: 114px;
   border-radius: 32px;
   background: linear-gradient(155deg, rgba(24, 18, 72, 0.9), rgba(18, 56, 78, 0.9));
   border: 3.5px solid #ffd43b;

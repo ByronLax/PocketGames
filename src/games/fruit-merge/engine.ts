@@ -405,18 +405,7 @@ export class FruitMergeEngine {
       <div class="fm-hero">
         <div class="fm-kicker">🍉 JUICY TROPICAL PHYSICS</div>
         <div class="fm-logo-badge">
-          <svg width="84" height="84" viewBox="0 0 84 84" fill="none">
-            <circle cx="42" cy="48" r="29" fill="#00c853" stroke="#005222" stroke-width="3.5"/>
-            <circle cx="42" cy="48" r="23" fill="#ff2454"/>
-            <path d="M28 38c3-6 10-9 19-8" stroke="#ffd1dc" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="34" cy="46" r="3" fill="#1b073d"/>
-            <circle cx="50" cy="46" r="3" fill="#1b073d"/>
-            <circle cx="33" cy="45" r="1.1" fill="#ffffff"/>
-            <circle cx="49" cy="45" r="1.1" fill="#ffffff"/>
-            <path d="M38 53c2 2.8 6 2.8 8 0" stroke="#1b073d" stroke-width="2.6" stroke-linecap="round"/>
-            <circle cx="22" cy="23" r="11" fill="#ff8800" stroke="#fff3b0" stroke-width="2.6"/>
-            <circle cx="62" cy="21" r="9" fill="#ff1f4c" stroke="#fff3b0" stroke-width="2.6"/>
-          </svg>
+          <canvas class="fm-hero-canvas" width="420" height="208" data-ref="home-hero"></canvas>
         </div>
         <h1 class="fm-title">FRUIT MERGE</h1>
         <p class="fm-subtitle">Drop glossy tropical fruits, chain juicy combos, and grow the Giant Crown Melon!</p>
@@ -470,6 +459,20 @@ export class FruitMergeEngine {
     });
 
     this.rootEl.appendChild(home);
+    const heroCanvas = home.querySelector<HTMLCanvasElement>('[data-ref="home-hero"]');
+    if (heroCanvas) {
+      const hctx = heroCanvas.getContext('2d');
+      if (hctx) {
+        hctx.setTransform(2, 0, 0, 2, 0, 0);
+        hctx.clearRect(0, 0, 210, 104);
+        // Showcase 5 iconic sculpted 3D shaped fruits (Grape, Pear, Strawberry, Apple & Pineapple!)
+        this.drawFruit(hctx, 32, 60, 22, FRUITS[2], -0.14, 1);
+        this.drawFruit(hctx, 178, 59, 23, FRUITS[5], 0.14, 1);
+        this.drawFruit(hctx, 68, 62, 26, FRUITS[1], -0.08, 1);
+        this.drawFruit(hctx, 144, 62, 26, FRUITS[4], 0.08, 1);
+        this.drawFruit(hctx, 105, 58, 30, FRUITS[7], 0, 1);
+      }
+    }
   }
 
   private renderPlay(): void {
@@ -489,19 +492,14 @@ export class FruitMergeEngine {
           </div>
           <button class="fm-next-box" data-act="swap-next" title="Tap to swap Current & Next fruit">
             <span class="fm-score-label">NEXT ⇄</span>
-            <canvas class="fm-next-canvas" width="56" height="56" data-ref="next"></canvas>
+            <canvas class="fm-next-canvas" width="112" height="112" data-ref="next"></canvas>
           </button>
         </div>
         <button class="fm-icon-btn fm-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
       <button class="fm-evo-bar" data-act="evo" aria-label="View fruit evolution chart" title="Tap for Fruit Chart">
-        ${FRUITS.slice(0, 10)
-          .map(
-            (f, i) =>
-              `<span class="fm-evo-dot" style="background:radial-gradient(circle at 30% 30%, ${f.highlight}, ${f.color} 55%, ${f.shade});width:${9 + i}px;height:${9 + i}px;" title="${f.name}"></span>${i < 9 ? '<span class="fm-evo-arrow">›</span>' : ''}`,
-          )
-          .join('')}
+        <canvas class="fm-evo-canvas" width="760" height="64" data-ref="evo-bar"></canvas>
       </button>
 
       <div class="fm-stage-wrap">
@@ -579,6 +577,28 @@ export class FruitMergeEngine {
     }
 
     this.drawNextPreview();
+    const evoCanvas = play.querySelector<HTMLCanvasElement>('[data-ref="evo-bar"]');
+    if (evoCanvas) {
+      const ectx = evoCanvas.getContext('2d');
+      if (ectx) {
+        ectx.setTransform(2, 0, 0, 2, 0, 0);
+        ectx.clearRect(0, 0, 380, 32);
+        const count = 10;
+        const step = 380 / count;
+        for (let i = 0; i < count; i++) {
+          const cx = step * (i + 0.5);
+          const rad = 7.8 + i * 0.42;
+          this.drawFruit(ectx, cx, 18.5, rad, FRUITS[i], 0, 1);
+          if (i < count - 1) {
+            ectx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ectx.font = '900 10px Nunito, sans-serif';
+            ectx.textAlign = 'center';
+            ectx.textBaseline = 'middle';
+            ectx.fillText('›', cx + step * 0.5, 17);
+          }
+        }
+      }
+    }
   }
 
   private renderModalOnly(): void {
@@ -678,19 +698,27 @@ export class FruitMergeEngine {
           <h2 class="fm-modal-title">Fruit Evolution</h2>
           <button class="fm-close-btn" data-close="1">✕</button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:280px;overflow-y:auto;">
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:380px;overflow-y:auto;">
           ${FRUITS.map(
             (f) => `
-            <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(128,128,128,0.1);">
-              <span style="width:18px;height:18px;border-radius:50%;background:${f.color};border:2px solid #fff;flex-shrink:0;"></span>
-              <span style="font-size:0.8rem;font-weight:800;flex:1;">${f.name}</span>
-              <span style="font-size:0.72rem;font-weight:800;opacity:0.7;">+${f.points}</span>
+            <div style="${f.tier === 10 ? 'grid-column:span 2;background:linear-gradient(135deg,rgba(255,212,0,0.22),rgba(255,115,0,0.22));border:1.5px solid rgba(255,212,59,0.65);' : 'background:rgba(128,128,128,0.14);'}display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;">
+              <canvas width="72" height="72" data-evo-tier="${f.tier}" style="width:32px;height:32px;flex-shrink:0;"></canvas>
+              <span style="font-size:0.82rem;font-weight:800;flex:1;white-space:nowrap;">${f.name}</span>
+              <span style="font-size:0.74rem;font-weight:900;color:${f.tier === 10 ? '#ffd43b' : 'inherit'};opacity:${f.tier === 10 ? 1 : 0.78};">+${f.points}</span>
             </div>
           `,
           ).join('')}
         </div>
         <button class="fm-btn-primary" data-close="1">Back to Jar</button>
       `;
+      card.querySelectorAll<HTMLCanvasElement>('[data-evo-tier]').forEach((cv) => {
+        const tier = Number(cv.dataset.evoTier);
+        const ectx = cv.getContext('2d');
+        if (ectx && FRUITS[tier]) {
+          ectx.setTransform(2, 0, 0, 2, 0, 0);
+          this.drawFruit(ectx, 18, 20.5, 12.2, FRUITS[tier], 0, 1);
+        }
+      });
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="fm-modal-head">
@@ -1236,8 +1264,9 @@ export class FruitMergeEngine {
     if (!this.nextCanvas) return;
     const ctx = this.nextCanvas.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 56, 56);
-    this.drawFruit(ctx, 28, 30, 18, FRUITS[this.nextTier], 0, 1);
+    this.drawFruit(ctx, 28, 32, 16.5, FRUITS[this.nextTier], 0, 1);
   }
 
   private draw(now: number): void {
@@ -1437,6 +1466,143 @@ export class FruitMergeEngine {
     ctx.restore();
   }
 
+  private traceFruitSilhouette(ctx: CanvasRenderingContext2D, tier: number, r: number): void {
+    ctx.beginPath();
+    if (tier === 0) {
+      // 0. CHERRY — Twin-lobed heart-dipped plump ruby cherry!
+      ctx.moveTo(0, -r * 0.72);
+      ctx.bezierCurveTo(r * 0.36, -r * 1.06, r * 1.02, -r * 0.82, r * 0.98, -r * 0.08);
+      ctx.bezierCurveTo(r * 0.94, r * 0.62, r * 0.44, r * 1.0, 0, r * 0.98);
+      ctx.bezierCurveTo(-r * 0.44, r * 1.0, -r * 0.94, r * 0.62, -r * 0.98, -r * 0.08);
+      ctx.bezierCurveTo(-r * 1.02, -r * 0.82, -r * 0.36, -r * 1.06, 0, -r * 0.72);
+      ctx.closePath();
+    } else if (tier === 1) {
+      // 1. STRAWBERRY — Broad upper shoulders tapering smoothly to a plump pointed berry tip!
+      ctx.moveTo(0, -r * 0.84);
+      ctx.bezierCurveTo(r * 0.78, -r * 0.88, r * 1.04, -r * 0.38, r * 0.92, r * 0.14);
+      ctx.bezierCurveTo(r * 0.76, r * 0.68, r * 0.28, r * 1.02, 0, r * 1.02);
+      ctx.bezierCurveTo(-r * 0.28, r * 1.02, -r * 0.76, r * 0.68, -r * 0.92, r * 0.14);
+      ctx.bezierCurveTo(-r * 1.04, -r * 0.38, -r * 0.78, -r * 0.88, 0, -r * 0.84);
+      ctx.closePath();
+    } else if (tier === 3) {
+      // 3. TANGERINE — Flattened oblate citrus mandarin with subtle top navel dip!
+      ctx.moveTo(0, -r * 0.82);
+      ctx.bezierCurveTo(r * 0.64, -r * 0.94, r * 1.06, -r * 0.56, r * 1.05, r * 0.02);
+      ctx.bezierCurveTo(r * 1.04, r * 0.66, r * 0.58, r * 0.92, 0, r * 0.92);
+      ctx.bezierCurveTo(-r * 0.58, r * 0.92, -r * 1.04, r * 0.66, -r * 1.05, r * 0.02);
+      ctx.bezierCurveTo(-r * 1.06, -r * 0.56, -r * 0.64, -r * 0.94, 0, -r * 0.82);
+      ctx.closePath();
+    } else if (tier === 4) {
+      // 4. APPLE — Iconic twin-lobed apple shoulders with top stem dip & twin-lobed base!
+      ctx.moveTo(0, -r * 0.7);
+      ctx.bezierCurveTo(r * 0.42, -r * 1.05, r * 1.06, -r * 0.84, r * 1.0, -r * 0.1);
+      ctx.bezierCurveTo(r * 0.94, r * 0.66, r * 0.48, r * 1.04, r * 0.16, r * 0.94);
+      ctx.quadraticCurveTo(0, r * 0.86, -r * 0.16, r * 0.94);
+      ctx.bezierCurveTo(-r * 0.48, r * 1.04, -r * 0.94, r * 0.66, -r * 1.0, -r * 0.1);
+      ctx.bezierCurveTo(-r * 1.06, -r * 0.84, -r * 0.42, -r * 1.05, 0, -r * 0.7);
+      ctx.closePath();
+    } else if (tier === 5) {
+      // 5. PEAR — Authentic tapered gourd/teardrop pear neck flowing into a plump lower belly!
+      ctx.moveTo(0, -r * 1.0);
+      ctx.bezierCurveTo(r * 0.4, -r * 0.98, r * 0.54, -r * 0.56, r * 0.66, -r * 0.22);
+      ctx.bezierCurveTo(r * 0.86, r * 0.04, r * 1.04, r * 0.26, r * 0.98, r * 0.56);
+      ctx.bezierCurveTo(r * 0.9, r * 0.92, r * 0.46, r * 1.02, 0, r * 0.99);
+      ctx.bezierCurveTo(-r * 0.46, r * 1.02, -r * 0.9, r * 0.92, -r * 0.98, r * 0.56);
+      ctx.bezierCurveTo(-r * 1.04, r * 0.26, -r * 0.86, r * 0.04, -r * 0.66, -r * 0.22);
+      ctx.bezierCurveTo(-r * 0.54, -r * 0.56, -r * 0.4, -r * 0.98, 0, -r * 1.0);
+      ctx.closePath();
+    } else if (tier === 6) {
+      // 6. PEACH — Velvety heart-cleft peach with plump top lobes & cute pointed bottom tip!
+      ctx.moveTo(0, -r * 0.74);
+      ctx.bezierCurveTo(r * 0.48, -r * 1.04, r * 1.04, -r * 0.66, r * 0.98, -r * 0.04);
+      ctx.bezierCurveTo(r * 0.94, r * 0.54, r * 0.36, r * 0.9, 0, r * 1.03);
+      ctx.bezierCurveTo(-r * 0.36, r * 0.9, -r * 0.94, r * 0.54, -r * 0.98, -r * 0.04);
+      ctx.bezierCurveTo(-r * 1.04, -r * 0.66, -r * 0.48, -r * 1.04, 0, -r * 0.74);
+      ctx.closePath();
+    } else if (tier === 7) {
+      // 7. PINEAPPLE — Plump scalloped golden tropical barrel oval!
+      ctx.moveTo(0, -r * 0.9);
+      ctx.bezierCurveTo(r * 0.74, -r * 0.9, r * 0.94, -r * 0.42, r * 0.92, r * 0.06);
+      ctx.bezierCurveTo(r * 0.9, r * 0.68, r * 0.56, r * 1.0, 0, r * 1.0);
+      ctx.bezierCurveTo(-r * 0.56, r * 1.0, -r * 0.9, r * 0.68, -r * 0.92, r * 0.06);
+      ctx.bezierCurveTo(-r * 0.94, -r * 0.42, -r * 0.74, -r * 0.9, 0, -r * 0.9);
+      ctx.closePath();
+    } else if (tier === 8 || tier === 10) {
+      // 8. CANTALOUPE / 10. ROYAL CROWN MELON — Sculpted 10-lobe fluted melon contour!
+      const lobes = 10;
+      for (let i = 0; i < lobes; i++) {
+        const a1 = (i * Math.PI * 2) / lobes - Math.PI / 2;
+        const aMid = ((i + 0.5) * Math.PI * 2) / lobes - Math.PI / 2;
+        const a2 = ((i + 1) * Math.PI * 2) / lobes - Math.PI / 2;
+        const rIn = r * 0.93;
+        const rOut = r * 1.04;
+        const x1 = Math.cos(a1) * rIn;
+        const y1 = Math.sin(a1) * rIn * 0.96;
+        const cx = Math.cos(aMid) * rOut;
+        const cy = Math.sin(aMid) * rOut * 0.96;
+        const x2 = Math.cos(a2) * rIn;
+        const y2 = Math.sin(a2) * rIn * 0.96;
+        if (i === 0) ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
+      }
+      ctx.closePath();
+    } else if (tier === 9) {
+      // 9. WATERMELON — Plump iconic slightly oblong melon oval!
+      ctx.ellipse(0, 0, r * 1.04, r * 0.95, 0, 0, Math.PI * 2);
+    } else {
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+    }
+  }
+
+  private draw3DLeaf(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    len: number,
+    wid: number,
+    rot: number,
+    brightCol = '#80ff9b',
+    midCol = '#00e65c',
+    darkCol = '#00702c',
+  ): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    // Cast AO shadow beneath leaf
+    ctx.fillStyle = 'rgba(10, 4, 28, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(0, len * 0.14);
+    ctx.quadraticCurveTo(len * 0.5, -wid + len * 0.14, len, len * 0.14);
+    ctx.quadraticCurveTo(len * 0.5, wid + len * 0.14, 0, len * 0.14);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3D glossy sculpted leaf gradient
+    const lg = ctx.createLinearGradient(0, -wid, len, wid);
+    lg.addColorStop(0, brightCol);
+    lg.addColorStop(0.45, midCol);
+    lg.addColorStop(1, darkCol);
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.5, -wid, len, 0);
+    ctx.quadraticCurveTo(len * 0.5, wid, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = darkCol;
+    ctx.lineWidth = Math.max(1.1, len * 0.08);
+    ctx.stroke();
+
+    // Specular midrib vein
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = Math.max(0.9, len * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(len * 0.12, 0);
+    ctx.quadraticCurveTo(len * 0.45, -wid * 0.12, len * 0.82, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawFruit(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -1454,107 +1620,504 @@ export class FruitMergeEngine {
     ctx.scale(scale * (1 + squash), scale * (1 - squash * 0.78));
     ctx.rotate(angle);
 
-    // 3D Candy-Jelly Contact Drop Shadow
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-    ctx.beginPath();
-    ctx.arc(r * 0.05, r * 0.12, r * 0.99, 0, Math.PI * 2);
-    ctx.fill();
+    // SPECIAL TIER 0: 3D SCULPTED TWIN CHERRIES WITH ARCHED V-STEM + LEAF! (100% distinct from Apple!)
+    if (spec.tier === 0) {
+      // Arched 3D wooden V-stem joining both cherries
+      ctx.strokeStyle = '#4d2208';
+      ctx.lineWidth = Math.max(2, r * 0.14);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.36, -r * 0.14);
+      ctx.quadraticCurveTo(-r * 0.16, -r * 0.92, r * 0.08, -r * 1.12);
+      ctx.moveTo(r * 0.44, -r * 0.04);
+      ctx.quadraticCurveTo(r * 0.36, -r * 0.8, r * 0.08, -r * 1.12);
+      ctx.stroke();
+      this.draw3DLeaf(ctx, r * 0.08, -r * 1.06, r * 0.66, r * 0.25, -0.32);
 
-    // 5-Stop 3D Translucent Glazed Jelly Sphere Body
-    const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.08, 0, 0, r);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.22, spec.highlight);
-    grad.addColorStop(0.55, spec.color);
-    grad.addColorStop(0.88, spec.shade);
-    grad.addColorStop(1, spec.highlight);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.lineWidth = Math.max(2, r * 0.085);
-    ctx.strokeStyle = spec.shade;
-    ctx.stroke();
-    ctx.lineWidth = Math.max(1.2, r * 0.045);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-    ctx.beginPath();
-    ctx.arc(0, 0, r - Math.max(2, r * 0.09), 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Strawberry seeds
-    if (spec.tier === 1) {
-      ctx.fillStyle = '#fff59d';
-      for (const [sx, sy] of [[-0.4, -0.3], [0.4, -0.3], [-0.45, 0.3], [0.45, 0.3], [0, 0.52]]) {
+      // Back right cherry + front hero left-center cherry
+      const pair: [number, number, number][] = [
+        [0.4, 0.22, 0.62],
+        [-0.3, 0.24, 0.68],
+      ];
+      for (const [cx, cy, sr] of pair) {
+        const px = cx * r;
+        const py = cy * r;
+        const cr = sr * r;
+        ctx.fillStyle = 'rgba(20, 0, 18, 0.34)';
         ctx.beginPath();
-        ctx.arc(r * sx, r * sy, Math.max(1.1, r * 0.055), 0, Math.PI * 2);
+        ctx.arc(px + cr * 0.06, py + cr * 0.14, cr * 1.02, 0, Math.PI * 2);
+        ctx.fill();
+
+        const cg = ctx.createRadialGradient(px - cr * 0.34, py - cr * 0.38, cr * 0.08, px, py + cr * 0.08, cr * 1.1);
+        cg.addColorStop(0, '#ffffff');
+        cg.addColorStop(0.2, '#ffb3c6');
+        cg.addColorStop(0.52, '#ff1240');
+        cg.addColorStop(0.86, '#8c0020');
+        cg.addColorStop(1, '#ff6b8b');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(px, py, cr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#660016';
+        ctx.lineWidth = Math.max(1.2, r * 0.075);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.beginPath();
+        ctx.ellipse(px - cr * 0.3, py - cr * 0.32, cr * 0.28, cr * 0.14, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      this.drawFruitFace(ctx, r * 0.72, 0.34, nervous, blinking);
+      ctx.restore();
+      return;
+    }
+
+    // SPECIAL TIER 2: 3D SCULPTED 7-BERRY GRAPE CLUSTER!
+    if (spec.tier === 2) {
+      // Curly woody vine stem + 3D leaf at crown
+      ctx.strokeStyle = '#4d2a0d';
+      ctx.lineWidth = Math.max(2.2, r * 0.12);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.58);
+      ctx.quadraticCurveTo(r * 0.08, -r * 1.05, r * 0.28, -r * 1.12);
+      ctx.stroke();
+      this.draw3DLeaf(ctx, r * 0.04, -r * 0.86, r * 0.62, r * 0.26, -0.35);
+
+      const br = r * 0.44;
+      const berries: [number, number][] = [
+        [-0.5, -0.4],
+        [0.5, -0.4],
+        [0, -0.52],
+        [-0.54, 0.14],
+        [0.54, 0.14],
+        [0, 0.62],
+        [0, 0.06], // Front central hero berry
+      ];
+      for (const [bx, by] of berries) {
+        const px = bx * r;
+        const py = by * r;
+        // Contact AO shadow for each individual 3D berry
+        ctx.fillStyle = 'rgba(20, 4, 48, 0.34)';
+        ctx.beginPath();
+        ctx.arc(px + br * 0.06, py + br * 0.14, br * 1.02, 0, Math.PI * 2);
+        ctx.fill();
+
+        const gg = ctx.createRadialGradient(px - br * 0.34, py - br * 0.38, br * 0.08, px, py + br * 0.08, br * 1.08);
+        gg.addColorStop(0, '#ffffff');
+        gg.addColorStop(0.22, '#f0ccff');
+        gg.addColorStop(0.55, spec.color);
+        gg.addColorStop(0.88, spec.shade);
+        gg.addColorStop(1, '#d896ff');
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(px, py, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#33006b';
+        ctx.lineWidth = Math.max(1.2, r * 0.06);
+        ctx.stroke();
+
+        // Crisp liquid-candy specular highlight dot on each berry
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.beginPath();
+        ctx.ellipse(px - br * 0.3, py - br * 0.32, br * 0.26, br * 0.14, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Expressive face right across the plush grape cluster!
+      this.drawFruitFace(ctx, r * 0.92, 0.04, nervous, blinking);
+      ctx.restore();
+      return;
+    }
+
+    // PINEAPPLE DRAMATIC 5-BLADE SPIKY 3D TROPICAL CROWN (behind top edge!)
+    if (spec.tier === 7) {
+      const crownLeaves: [number, number, number][] = [
+        [-0.42, -0.78, -0.72],
+        [0.42, -0.78, 0.72],
+        [-0.2, -0.86, -0.34],
+        [0.2, -0.86, 0.34],
+        [0, -0.92, 0],
+      ];
+      for (const [lx, ly, ang] of crownLeaves) {
+        ctx.save();
+        ctx.translate(lx * r, ly * r);
+        ctx.rotate(ang);
+        const h = ang === 0 ? r * 0.62 : Math.abs(ang) < 0.5 ? r * 0.52 : r * 0.42;
+        const w = r * 0.18;
+        const lg = ctx.createLinearGradient(-w, -h, w, 0);
+        lg.addColorStop(0, '#a8ffbc');
+        lg.addColorStop(0.45, '#00e65c');
+        lg.addColorStop(1, '#006b2b');
+        ctx.fillStyle = lg;
+        ctx.strokeStyle = '#00471c';
+        ctx.lineWidth = Math.max(1.4, r * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(-w, r * 0.08);
+        ctx.quadraticCurveTo(-w * 0.4, -h * 0.55, 0, -h);
+        ctx.quadraticCurveTo(w * 0.4, -h * 0.55, w, r * 0.08);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 1. Soft 3D Contact Drop Shadow beneath fruit silhouette
+    ctx.save();
+    ctx.translate(r * 0.04, r * 0.13);
+    ctx.fillStyle = 'rgba(12, 6, 36, 0.3)';
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. 3D Extruded lower rim thickness contour
+    ctx.save();
+    ctx.translate(0, r * 0.065);
+    ctx.fillStyle = spec.shade;
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Multi-Stop Candy-Crush 3D Volumetric Jelly/Fruit Body Fill!
+    const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.4, r * 0.06, r * 0.06, r * 0.12, r * 1.18);
+    if (spec.tier === 6) {
+      // Peach velvety sunset pink-to-gold blush!
+      grad.addColorStop(0, '#fff7d6');
+      grad.addColorStop(0.22, '#ffd08a');
+      grad.addColorStop(0.55, '#ff5ca8');
+      grad.addColorStop(0.86, '#a81354');
+      grad.addColorStop(1, '#ff9ec7');
+    } else if (spec.tier === 5) {
+      // Pear sunny chartreuse-to-golden-blush!
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.22, '#f5ffb3');
+      grad.addColorStop(0.56, '#b8f200');
+      grad.addColorStop(0.86, '#4f7a00');
+      grad.addColorStop(1, '#d9ff66');
+    } else {
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.16, spec.highlight);
+      grad.addColorStop(0.5, spec.color);
+      grad.addColorStop(0.84, spec.shade);
+      grad.addColorStop(1, spec.highlight);
+    }
+    ctx.fillStyle = grad;
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.fill();
+
+    // 4. Clipped Surface Sculpting, Bounce-Light Rim & Fruit Textures!
+    ctx.save();
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.clip();
+
+    // Bottom-right luminous subsurface bounce-light rim (Candy Crush 3D depth secret!)
+    ctx.save();
+    ctx.translate(r * 0.06, -r * 0.08);
+    ctx.strokeStyle = spec.highlight;
+    ctx.globalAlpha = 0.56;
+    ctx.lineWidth = Math.max(2.2, r * 0.14);
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.stroke();
+    ctx.restore();
+
+    // Top-left crisp translucent Fresnel inner rim
+    ctx.save();
+    ctx.translate(-r * 0.04, r * 0.06);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = Math.max(1.5, r * 0.085);
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.stroke();
+    ctx.restore();
+
+    // Fruit-specific sculpted 3D surface textures!
+    if (spec.tier === 1) {
+      // STRAWBERRY: Dimpled recessed 3D golden seeds!
+      const seeds: [number, number][] = [
+        [-0.48, -0.32],
+        [0.48, -0.32],
+        [0, -0.44],
+        [-0.56, 0.16],
+        [0.56, 0.16],
+        [-0.28, 0.54],
+        [0.28, 0.54],
+        [0, 0.74],
+      ];
+      for (const [sx, sy] of seeds) {
+        const px = r * sx;
+        const py = r * sy;
+        ctx.fillStyle = 'rgba(110, 0, 28, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(px, py + r * 0.03, Math.max(1.3, r * 0.075), Math.max(1.7, r * 0.1), sx * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff59d';
+        ctx.beginPath();
+        ctx.ellipse(px, py, Math.max(1.1, r * 0.055), Math.max(1.5, r * 0.082), sx * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spec.tier === 3) {
+      // TANGERINE: Subtle glossy citrus-peel micro-dimples!
+      ctx.fillStyle = 'rgba(160, 48, 0, 0.22)';
+      for (const [px, py] of [
+        [-0.65, 0.32],
+        [-0.48, 0.54],
+        [0.64, 0.28],
+        [0.46, 0.56],
+        [0.68, -0.18],
+        [-0.66, -0.22],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(px * r, py * r, Math.max(1.2, r * 0.042), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spec.tier === 6) {
+      // PEACH: Sculpted 3D vertical cleft groove crease!
+      ctx.strokeStyle = 'rgba(148, 12, 68, 0.35)';
+      ctx.lineWidth = Math.max(2.2, r * 0.075);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.72);
+      ctx.quadraticCurveTo(r * 0.34, -r * 0.1, r * 0.12, r * 0.92);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 240, 210, 0.45)';
+      ctx.lineWidth = Math.max(1.6, r * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.06, -r * 0.68);
+      ctx.quadraticCurveTo(r * 0.26, -r * 0.1, r * 0.04, r * 0.88);
+      ctx.stroke();
+    } else if (spec.tier === 7) {
+      // PINEAPPLE: Sculpted 3D quilted golden diamond scales!
+      ctx.strokeStyle = 'rgba(148, 68, 0, 0.42)';
+      ctx.lineWidth = Math.max(1.8, r * 0.042);
+      for (const off of [-0.75, -0.38, 0, 0.38, 0.75]) {
+        ctx.beginPath();
+        ctx.moveTo(r * (off - 0.85), -r * 0.95);
+        ctx.lineTo(r * (off + 0.85), r * 0.95);
+        ctx.moveTo(r * (off + 0.85), -r * 0.95);
+        ctx.lineTo(r * (off - 0.85), r * 0.95);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255, 250, 180, 0.42)';
+      for (const [dx, dy] of [
+        [-0.42, -0.45],
+        [0, -0.45],
+        [0.42, -0.45],
+        [-0.55, 0.42],
+        [0.55, 0.42],
+        [0, 0.66],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(dx * r, dy * r, r * 0.055, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spec.tier === 8 || spec.tier === 10) {
+      // CANTALOUPE / ROYAL CROWN MELON: Sculpted 3D meridian flutes!
+      for (const rx of [-0.52, -0.22, 0.22, 0.52]) {
+        ctx.strokeStyle = spec.tier === 10 ? 'rgba(150, 72, 0, 0.28)' : 'rgba(0, 92, 42, 0.3)';
+        ctx.lineWidth = Math.max(2, r * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.96);
+        ctx.quadraticCurveTo(rx * r * 1.4, 0, 0, r * 0.96);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = Math.max(1.4, r * 0.03);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.03, -r * 0.94);
+        ctx.quadraticCurveTo((rx - 0.06) * r * 1.4, 0, -r * 0.03, r * 0.94);
+        ctx.stroke();
+      }
+    } else if (spec.tier === 9) {
+      // WATERMELON: Wavy curved 3D dark-emerald tiger stripes!
+      ctx.strokeStyle = 'rgba(0, 62, 24, 0.66)';
+      ctx.lineWidth = Math.max(3.2, r * 0.095);
+      ctx.lineCap = 'round';
+      for (const offset of [-0.6, -0.22, 0.22, 0.6]) {
+        ctx.beginPath();
+        ctx.moveTo(r * offset * 0.45, -r * 0.96);
+        ctx.bezierCurveTo(
+          r * (offset * 1.35 + 0.08),
+          -r * 0.32,
+          r * (offset * 1.35 - 0.08),
+          r * 0.32,
+          r * offset * 0.45,
+          r * 0.96,
+        );
+        ctx.stroke();
+      }
+    }
+
+    // Crisp Candy-Crush Liquid-Glaze Specular Window Highlight + Sparkle Dot!
+    const glossY = spec.tier === 5 ? -r * 0.22 : -r * 0.38;
+    const glossX = spec.tier === 5 ? -r * 0.26 : -r * 0.34;
+    const gl = ctx.createLinearGradient(glossX - r * 0.24, glossY - r * 0.24, glossX + r * 0.24, glossY + r * 0.24);
+    gl.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    gl.addColorStop(0.55, 'rgba(255, 255, 255, 0.34)');
+    gl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath();
+    ctx.ellipse(glossX, glossY, r * 0.31, r * 0.16, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.arc(glossX - r * 0.18, glossY + r * 0.26, Math.max(1.5, r * 0.085), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // 5. Sleek glossy dark colored outline
+    ctx.lineWidth = Math.max(1.7, r * 0.072);
+    ctx.strokeStyle = spec.shade;
+    ctx.lineJoin = 'round';
+    this.traceFruitSilhouette(ctx, spec.tier, r);
+    ctx.stroke();
+
+    // 6. Sculpted 3D Stems, Calyx Crowns, Leaves & Royal Gold Crown!
+    if (spec.tier === 0) {
+      // Cherry graceful curved 3D wooden stem + arched leaf!
+      ctx.strokeStyle = '#5c2c0c';
+      ctx.lineWidth = Math.max(2, r * 0.14);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.72);
+      ctx.quadraticCurveTo(r * 0.06, -r * 1.15, r * 0.38, -r * 1.24);
+      ctx.stroke();
+      this.draw3DLeaf(ctx, r * 0.08, -r * 0.92, r * 0.68, r * 0.28, -0.45);
+    } else if (spec.tier === 1) {
+      // Strawberry symmetrical 5-point scalloped 3D emerald calyx crown!
+      ctx.fillStyle = 'rgba(80, 0, 20, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.74, r * 0.62, r * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const [ang, len] of [
+        [2.72, 0.56],
+        [2.16, 0.44],
+        [1.57, 0.38],
+        [0.98, 0.44],
+        [0.42, 0.56],
+      ]) {
+        this.draw3DLeaf(ctx, 0, -r * 0.84, r * len, r * 0.16, -ang);
+      }
+      // Small bright green calyx button
+      ctx.fillStyle = '#00c853';
+      ctx.strokeStyle = '#005c22';
+      ctx.lineWidth = Math.max(1.2, r * 0.05);
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.85, r * 0.21, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (spec.tier === 3) {
+      // Tangerine recessed green citrus navel star + perked leaf!
+      ctx.fillStyle = '#008c3a';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.82, r * 0.19, r * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill();
+      this.draw3DLeaf(ctx, r * 0.02, -r * 0.84, r * 0.54, r * 0.22, -0.42);
+    } else if (spec.tier === 4 || spec.tier === 5) {
+      // Apple / Pear curved 3D wooden stem + arched emerald leaf!
+      const stemTop = spec.tier === 5 ? -r * 0.96 : -r * 0.74;
+      ctx.fillStyle = 'rgba(80, 12, 12, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, stemTop + r * 0.04, r * 0.22, r * 0.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6b3410';
+      ctx.lineWidth = Math.max(2.4, r * 0.1);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, stemTop);
+      ctx.quadraticCurveTo(r * 0.06, stemTop - r * 0.28, r * 0.18, stemTop - r * 0.34);
+      ctx.stroke();
+      this.draw3DLeaf(ctx, r * 0.04, stemTop - r * 0.1, r * 0.52, r * 0.21, -0.42);
+    } else if (spec.tier === 6) {
+      // Peach twin sculpted 3D leaves framing top cleft!
+      this.draw3DLeaf(ctx, -r * 0.02, -r * 0.78, r * 0.5, r * 0.2, -2.65);
+      this.draw3DLeaf(ctx, r * 0.02, -r * 0.78, r * 0.52, r * 0.21, -0.48);
+    } else if (spec.tier === 8 || spec.tier === 9) {
+      // Melon / Watermelon coiled 3D spiral vine tendril + leaf!
+      ctx.strokeStyle = '#006b2e';
+      ctx.lineWidth = Math.max(2.4, r * 0.06);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.92);
+      ctx.bezierCurveTo(-r * 0.08, -r * 1.15, r * 0.22, -r * 1.2, r * 0.18, -r * 1.02);
+      ctx.stroke();
+      this.draw3DLeaf(ctx, -r * 0.02, -r * 0.94, r * 0.38, r * 0.16, -2.7);
+    } else if (spec.tier === 10) {
+      // ROYAL CROWN MELON — Ornate 3D Jeweled Golden Crown casting shadow!
+      ctx.fillStyle = 'rgba(80, 28, 0, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.84, r * 0.42, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const cg = ctx.createLinearGradient(-r * 0.38, -r * 1.22, r * 0.38, -r * 0.8);
+      cg.addColorStop(0, '#fffce0');
+      cg.addColorStop(0.45, '#ffd400');
+      cg.addColorStop(1, '#c25900');
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = '#6b2c00';
+      ctx.lineWidth = Math.max(2, r * 0.032);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.36, -r * 0.84);
+      ctx.lineTo(-r * 0.42, -r * 1.18);
+      ctx.lineTo(-r * 0.18, -r * 1.02);
+      ctx.lineTo(0, -r * 1.26);
+      ctx.lineTo(r * 0.18, -r * 1.02);
+      ctx.lineTo(r * 0.42, -r * 1.18);
+      ctx.lineTo(r * 0.36, -r * 0.84);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3D Crown Jewels (Ruby, Sapphire, Emerald!)
+      for (const [jx, jy, jc] of [
+        [-0.22, -0.94, '#00aeff'],
+        [0, -0.98, '#ff1744'],
+        [0.22, -0.94, '#00e676'],
+      ] as const) {
+        ctx.fillStyle = jc;
+        ctx.beginPath();
+        ctx.arc(jx * r, jy * r, r * 0.065, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc((jx - 0.02) * r, (jy - 0.02) * r, r * 0.022, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // Pineapple criss-cross texture
-    if (spec.tier === 7) {
-      ctx.strokeStyle = 'rgba(181, 110, 0, 0.32)';
-      ctx.lineWidth = 2;
-      for (const off of [-0.4, 0, 0.4]) {
-        ctx.beginPath();
-        ctx.moveTo(r * (off - 0.5), -r * 0.55);
-        ctx.lineTo(r * (off + 0.5), r * 0.55);
-        ctx.stroke();
-      }
-    }
+    // 7. Expressive Candy-Crush 3D Glossy Glass Eyes & Cheeks!
+    const faceYOff = spec.tier === 5 ? 0.24 : spec.tier === 1 ? -0.02 : 0.02;
+    this.drawFruitFace(ctx, r, faceYOff, nervous, blinking);
 
-    // Watermelon bold stripes
-    if (spec.tier === 9) {
-      ctx.strokeStyle = 'rgba(0, 62, 26, 0.58)';
-      ctx.lineWidth = 5;
-      for (const offset of [-0.45, 0, 0.45]) {
-        ctx.beginPath();
-        ctx.arc(r * offset, 0, r * 0.72, -0.7, 0.7);
-        ctx.stroke();
-      }
-    }
+    ctx.restore();
+  }
 
-    // Crown Melon royal golden crown on top!
-    if (spec.tier === 10) {
-      ctx.fillStyle = '#fff08a';
-      ctx.strokeStyle = '#994c00';
-      ctx.lineWidth = 2;
+  private drawFruitFace(
+    ctx: CanvasRenderingContext2D,
+    r: number,
+    yOff: number,
+    nervous: boolean,
+    blinking: boolean,
+  ): void {
+    const eyeX = r * 0.29;
+    const eyeY = r * (yOff - 0.04);
+    const eyeR = Math.max(2.0, r * 0.115);
+
+    // Feathered 3D rosy cheeks
+    for (const sx of [-eyeX * 1.42, eyeX * 1.42]) {
+      const cy = eyeY + r * 0.18;
+      const cg = ctx.createRadialGradient(sx, cy, r * 0.01, sx, cy, r * 0.17);
+      cg.addColorStop(0, 'rgba(255, 82, 138, 0.56)');
+      cg.addColorStop(1, 'rgba(255, 82, 138, 0)');
+      ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.35, -r * 0.82);
-      ctx.lineTo(-r * 0.25, -r * 1.15);
-      ctx.lineTo(0, -r * 0.94);
-      ctx.lineTo(r * 0.25, -r * 1.15);
-      ctx.lineTo(r * 0.35, -r * 0.82);
-      ctx.closePath();
+      ctx.ellipse(sx, cy, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
     }
-
-    // Crisp Curved Candy-Glaze Specular Window Highlight + Pinpoint Sparkle Dot!
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.32, -r * 0.36, r * 0.28, r * 0.14, -0.58, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-    ctx.beginPath();
-    ctx.arc(-r * 0.54, -r * 0.08, Math.max(1.5, r * 0.08), 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cute leaf/stem on top
-    ctx.fillStyle = spec.leaf;
-    ctx.beginPath();
-    ctx.ellipse(r * 0.14, -r * 0.92, r * 0.24, r * 0.12, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Kawaii expressive face (calm, blinking, or nervous near danger line!)
-    const eyeX = r * 0.28;
-    const eyeY = -r * 0.04;
-    const eyeR = Math.max(1.8, r * 0.085);
 
     if (nervous) {
-      // Cute > < squinting worried eyes + wavy mouth + sweat drop
-      ctx.strokeStyle = '#24192b';
-      ctx.lineWidth = Math.max(1.5, r * 0.065);
+      ctx.strokeStyle = '#1f102e';
+      ctx.lineWidth = Math.max(1.6, r * 0.072);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -1566,61 +2129,63 @@ export class FruitMergeEngine {
       ctx.lineTo(eyeX + eyeR, eyeY + eyeR * 0.7);
       ctx.stroke();
 
-      // Little surprised 'o' mouth
       ctx.beginPath();
       ctx.arc(0, eyeY + r * 0.2, Math.max(1.8, r * 0.085), 0, Math.PI * 2);
       ctx.stroke();
 
-      // Blue sweat droplet
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.arc(r * 0.54, -r * 0.24, Math.max(2, r * 0.09), 0, Math.PI * 2);
+      ctx.arc(r * 0.54, eyeY - r * 0.22, Math.max(2, r * 0.09), 0, Math.PI * 2);
       ctx.fill();
     } else if (blinking) {
-      ctx.strokeStyle = '#24192b';
-      ctx.lineWidth = Math.max(1.5, r * 0.06);
+      ctx.strokeStyle = '#1f102e';
+      ctx.lineWidth = Math.max(1.6, r * 0.068);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(-eyeX, eyeY + eyeR * 0.3, eyeR, Math.PI + 0.25, -0.25);
+      ctx.arc(-eyeX, eyeY + eyeR * 0.3, eyeR * 0.9, Math.PI + 0.25, -0.25);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(eyeX, eyeY + eyeR * 0.3, eyeR, Math.PI + 0.25, -0.25);
+      ctx.arc(eyeX, eyeY + eyeR * 0.3, eyeR * 0.9, Math.PI + 0.25, -0.25);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(0, eyeY + r * 0.1, r * 0.15, 0.2, Math.PI - 0.2);
+      ctx.arc(0, eyeY + r * 0.12, r * 0.15, 0.2, Math.PI - 0.2);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#24192b';
-      ctx.beginPath();
-      ctx.arc(-eyeX, eyeY, eyeR, 0, Math.PI * 2);
-      ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
-      ctx.fill();
+      // 3D glossy glass marble eyes with soft white rim + twin catchlights!
+      for (const sx of [-eyeX, eyeX]) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(sx, eyeY, eyeR * 1.15, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Eye catchlights
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(-eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.34, 0, Math.PI * 2);
-      ctx.arc(eyeX - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.34, 0, Math.PI * 2);
-      ctx.fill();
+        const eg = ctx.createRadialGradient(sx, eyeY + eyeR * 0.35, eyeR * 0.08, sx, eyeY, eyeR);
+        eg.addColorStop(0, '#5b21b6');
+        eg.addColorStop(0.55, '#1e0b36');
+        eg.addColorStop(1, '#090314');
+        ctx.fillStyle = eg;
+        ctx.beginPath();
+        ctx.arc(sx, eyeY + eyeR * 0.03, eyeR * 0.92, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Little smile
-      ctx.strokeStyle = '#24192b';
-      ctx.lineWidth = Math.max(1.4, r * 0.06);
+        // Studio specular primary & secondary catchlights
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(sx - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + eyeR * 0.28, eyeY + eyeR * 0.28, eyeR * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Happy glossy smile
+      ctx.strokeStyle = '#1f102e';
+      ctx.lineWidth = Math.max(1.5, r * 0.065);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, eyeY + r * 0.1, r * 0.15, 0.2, Math.PI - 0.2);
+      ctx.arc(0, eyeY + r * 0.12, r * 0.15, 0.2, Math.PI - 0.2);
       ctx.stroke();
     }
-
-    // Rosy cheeks
-    ctx.fillStyle = 'rgba(255, 110, 140, 0.38)';
-    ctx.beginPath();
-    ctx.ellipse(-eyeX * 1.45, eyeY + r * 0.16, r * 0.13, r * 0.075, 0, 0, Math.PI * 2);
-    ctx.ellipse(eyeX * 1.45, eyeY + r * 0.16, r * 0.13, r * 0.075, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
   }
 
   destroy(): void {

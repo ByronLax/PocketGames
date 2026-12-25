@@ -9,6 +9,8 @@ export interface PieceVisualSpec {
   accent: string;
   rim: string;
   outline: string;
+  iris: string;
+  irisGlow: string;
 }
 
 export interface CrushThemeDef {
@@ -29,48 +31,60 @@ export interface CrushThemeDef {
   pieces: PieceVisualSpec[];
 }
 
-// 6-slice maximum-saturation Candy Crush jewel color wheel (zero dull gray/brown/white-on-white!)
+// 6-slice maximum-saturation Candy Crush 3D vinyl/jelly color wheel
 const JEWEL_RED: Omit<PieceVisualSpec, 'id' | 'name'> = {
-  color: '#ff2442',
-  shade: '#b50026',
-  accent: '#ff9eb0',
-  rim: '#ff6b81',
-  outline: '#690016',
+  color: '#ff2644',
+  shade: '#a80022',
+  accent: '#ffadc0',
+  rim: '#ff708c',
+  outline: '#5c0014',
+  iris: '#006644',
+  irisGlow: '#4ade80',
 };
 const JEWEL_BLUE: Omit<PieceVisualSpec, 'id' | 'name'> = {
   color: '#00aeff',
-  shade: '#0049cc',
-  accent: '#b8f2ff',
-  rim: '#5cd6ff',
-  outline: '#002670',
+  shade: '#0042c7',
+  accent: '#c2f4ff',
+  rim: '#6ce0ff',
+  outline: '#00226e',
+  iris: '#4c1d95',
+  irisGlow: '#c084fc',
 };
 const JEWEL_GOLD: Omit<PieceVisualSpec, 'id' | 'name'> = {
   color: '#ffd400',
-  shade: '#e06d00',
-  accent: '#fff9b8',
-  rim: '#ffe64d',
-  outline: '#7c3200',
+  shade: '#d96300',
+  accent: '#fffbcc',
+  rim: '#ffea66',
+  outline: '#702a00',
+  iris: '#0369a1',
+  irisGlow: '#38bdf8',
 };
 const JEWEL_GREEN: Omit<PieceVisualSpec, 'id' | 'name'> = {
-  color: '#00e064',
-  shade: '#007d34',
-  accent: '#baffd8',
-  rim: '#5effa0',
-  outline: '#00471c',
+  color: '#00e668',
+  shade: '#007530',
+  accent: '#c4ffde',
+  rim: '#66ffaa',
+  outline: '#004019',
+  iris: '#b45309',
+  irisGlow: '#fbbf24',
 };
 const JEWEL_PINK: Omit<PieceVisualSpec, 'id' | 'name'> = {
   color: '#ff2ba6',
-  shade: '#a30060',
-  accent: '#ffc4eb',
-  rim: '#ff70c8',
-  outline: '#5e0036',
+  shade: '#9c005b',
+  accent: '#ffd1f0',
+  rim: '#ff7ad0',
+  outline: '#540031',
+  iris: '#0f766e',
+  irisGlow: '#2dd4bf',
 };
 const JEWEL_PURPLE: Omit<PieceVisualSpec, 'id' | 'name'> = {
   color: '#a33bff',
-  shade: '#4c00b8',
-  accent: '#e9ccff',
-  rim: '#c780ff',
-  outline: '#2b006b',
+  shade: '#4600ad',
+  accent: '#ecd6ff',
+  rim: '#cc8aff',
+  outline: '#25005e',
+  iris: '#c2410c',
+  irisGlow: '#facc15',
 };
 
 export const CRUSH_THEMES: CrushThemeDef[] = [
@@ -149,7 +163,7 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
   {
     id: 'ocean',
     name: 'Coral Lagoon',
-    tagline: 'Crab, Whale, Starfish, Turtle, Octopus & Fish',
+    tagline: 'Crab, Whale, Starfish, Turtle, Jellyfish & Octopus',
     isDark: true,
     bgGradient: 'linear-gradient(180deg, #00c6ff 0%, #0066cc 48%, #022b66 100%)',
     bgImage: 'models/critter-crush/bg_ocean.jpg',
@@ -240,7 +254,89 @@ function drawMiniStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: nu
 }
 
 /**
- * Rich candy-coated 3D radial fill + thick cartoon jewel outline + warm bottom bounce light + glass gloss!
+ * Soft Ambient Occlusion shadow cast beneath 3D snouts, ears, cheeks, wings & beaks!
+ */
+function draw3DCastAO(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  rot = 0,
+  alpha = 0.28,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(1, ry / Math.max(0.001, rx));
+  const g = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+  g.addColorStop(0, `rgba(14, 4, 36, ${alpha})`);
+  g.addColorStop(0.65, `rgba(14, 4, 36, ${alpha * 0.45})`);
+  g.addColorStop(1, 'rgba(14, 4, 36, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * 3D Sculpted Sub-Part renderer (ears, wings, horns, muzzles, snouts, fins, paws)
+ * with volumetric radial shading, rim bounce light, subtle bevel edge & specular highlight!
+ */
+function fill3DSubPart(
+  ctx: CanvasRenderingContext2D,
+  r: number,
+  drawPath: () => void,
+  highlightCol: string,
+  midCol: string,
+  shadeCol: string,
+  outlineCol: string,
+  lightX: number,
+  lightY: number,
+  gradR: number,
+  gloss = true,
+): void {
+  // Subtle 3D thickness rim underneath
+  ctx.save();
+  ctx.translate(0, r * 0.045);
+  ctx.fillStyle = outlineCol;
+  drawPath();
+  ctx.fill();
+  ctx.restore();
+
+  const g = ctx.createRadialGradient(lightX, lightY, gradR * 0.06, lightX + gradR * 0.16, lightY + gradR * 0.24, gradR);
+  g.addColorStop(0, highlightCol);
+  g.addColorStop(0.35, midCol);
+  g.addColorStop(0.86, shadeCol);
+  g.addColorStop(1, midCol);
+  ctx.fillStyle = g;
+  drawPath();
+  ctx.fill();
+
+  if (gloss) {
+    ctx.save();
+    drawPath();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(lightX, lightY + gradR * 0.04, gradR * 0.34, gradR * 0.16, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.lineWidth = Math.max(1.3, r * 0.072);
+  ctx.strokeStyle = outlineCol;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  drawPath();
+  ctx.stroke();
+}
+
+/**
+ * Candy-Crush / Toy-Blast Multi-Pass 3D Glossy Vinyl Figurine Body!
+ * Combines grounded contact drop shadow, 3D extruded chin depth, 6-stop spherical lighting,
+ * warm/cool bottom Fresnel bounce-light rim, curved liquid-candy specular dome & pinpoint sparkle!
  */
 function fillCandyShape(
   ctx: CanvasRenderingContext2D,
@@ -248,58 +344,98 @@ function fillCandyShape(
   r: number,
   drawPath: () => void,
   glossX = -0.26,
-  glossY = -0.44,
-  glossRx = 0.36,
-  glossRy = 0.17,
+  glossY = -0.54,
+  glossRx = 0.34,
+  glossRy = 0.13,
 ): void {
-  // Grounding ambient shadow
+  // 1. Soft layered contact shadow directly beneath the 3D figurine
   ctx.save();
-  ctx.translate(0, r * 0.12);
-  ctx.fillStyle = 'rgba(10, 4, 32, 0.38)';
+  ctx.translate(r * 0.03, r * 0.15);
+  ctx.fillStyle = 'rgba(8, 3, 28, 0.36)';
   drawPath();
   ctx.fill();
   ctx.restore();
 
-  // Main hyper-saturated liquid-gel radial gradient
-  const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.06, 0, r * 0.1, r * 1.12);
-  grad.addColorStop(0, spec.accent);
-  grad.addColorStop(0.24, spec.color);
-  grad.addColorStop(0.84, spec.shade);
+  // 2. 3D Extruded lower silhouette thickness bevel (chin & lower wall depth!)
+  ctx.save();
+  ctx.translate(0, r * 0.075);
+  ctx.fillStyle = spec.outline;
+  drawPath();
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Main 6-stop volumetric 3D spherical clay/jelly shader
+  const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.44, r * 0.05, r * 0.06, r * 0.12, r * 1.18);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.14, spec.accent);
+  grad.addColorStop(0.42, spec.color);
+  grad.addColorStop(0.76, spec.shade);
+  grad.addColorStop(0.91, spec.outline);
   grad.addColorStop(1, spec.rim);
   ctx.fillStyle = grad;
   drawPath();
   ctx.fill();
 
-  // Crisp comic-candy dark outline so the silhouette pops off ANY background
-  ctx.lineWidth = Math.max(1.8, r * 0.11);
+  // 4. Clipped internal 3D studio rim lighting, subsurface bounce light & curved liquid glaze
+  ctx.save();
+  drawPath();
+  ctx.clip();
+
+  // Soft overhead 3D studio key-light dome
+  const topDome = ctx.createRadialGradient(-r * 0.22, -r * 0.56, r * 0.04, -r * 0.15, -r * 0.46, r * 0.78);
+  topDome.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+  topDome.addColorStop(0.55, 'rgba(255, 255, 255, 0.1)');
+  topDome.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = topDome;
+  ctx.fillRect(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+
+  // Bottom-right curved subsurface bounce-light crescent (key Pixar/Candy-Crush 3D cue!)
+  ctx.save();
+  ctx.translate(r * 0.06, -r * 0.08);
+  ctx.strokeStyle = spec.accent;
+  ctx.globalAlpha = 0.52;
+  ctx.lineWidth = Math.max(2.6, r * 0.15);
+  drawPath();
+  ctx.stroke();
+  ctx.restore();
+
+  // Inner top-left Fresnel rim glow
+  ctx.save();
+  ctx.translate(-r * 0.04, r * 0.06);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.46)';
+  ctx.lineWidth = Math.max(1.8, r * 0.095);
+  drawPath();
+  ctx.stroke();
+  ctx.restore();
+
+  // Sleek satin-glossy curved candy crown highlight + pinpoint micro sparkle dot
+  const gloss = ctx.createLinearGradient(-r * 0.62, -r * 0.92, r * 0.08, -r * 0.16);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+  gloss.addColorStop(0.55, 'rgba(255, 255, 255, 0.22)');
+  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = gloss;
+  ctx.beginPath();
+  ctx.ellipse(r * glossX, r * glossY, r * glossRx, r * glossRy, -0.36, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.beginPath();
+  ctx.arc(r * (glossX + glossRx * 0.95), r * (glossY + glossRy * 0.42), r * 0.072, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // 5. Sleek colored 3D edge contour so the figurine pops crisply against dark cells
+  ctx.lineWidth = Math.max(1.5, r * 0.085);
   ctx.strokeStyle = spec.outline;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   drawPath();
   ctx.stroke();
-
-  // Inner bright specular highlight dome + sparkle dot
-  ctx.save();
-  drawPath();
-  ctx.clip();
-  const gloss = ctx.createLinearGradient(-r * 0.6, -r * 0.9, 0, -r * 0.05);
-  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-  gloss.addColorStop(0.6, 'rgba(255, 255, 255, 0.25)');
-  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = gloss;
-  ctx.beginPath();
-  ctx.ellipse(r * glossX, r * glossY, r * glossRx, r * glossRy, -0.42, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-  ctx.beginPath();
-  ctx.arc(r * (glossX + glossRx * 0.88), r * (glossY + glossRy * 0.5), r * 0.085, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 /**
- * Big, adorable Pixar / Toy-Blast expressive eyes + glossy cheeks + lively mouth!
+ * Pixar / Candy-Crush 3D Glossy Marble Eyes + Feathered Rosy Cheeks + Sculpted 3D Nose/Beak/Snout!
  */
 function drawBigPixarFace(
   ctx: CanvasRenderingContext2D,
@@ -309,159 +445,293 @@ function drawBigPixarFace(
   mouthType: 'smile' | 'fox' | 'bunny' | 'beak' | 'snout' | 'owl' | 'frog' | 'o' = 'smile',
   eyeYOff = -0.02,
   eyeSep = 0.34,
+  irisCol = '#1d4ed8',
+  irisGlow = '#60a5fa',
 ): void {
   const eyeX = r * eyeSep;
   const eyeY = r * eyeYOff;
-  const eyeR = Math.max(2.6, r * 0.175);
+  const eyeR = Math.max(2.9, r * 0.195);
 
-  // Glowing rosy cheeks
-  ctx.fillStyle = power !== 'none' ? 'rgba(255, 70, 140, 0.72)' : 'rgba(255, 90, 145, 0.48)';
-  ctx.beginPath();
-  ctx.ellipse(-eyeX * 1.38, eyeY + r * 0.24, r * 0.18, r * 0.1, 0, 0, Math.PI * 2);
-  ctx.ellipse(eyeX * 1.38, eyeY + r * 0.24, r * 0.18, r * 0.1, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Soft radial-feathered 3D rosy cheeks (no hard flat ovals!)
+  for (const sx of [-eyeX * 1.38, eyeX * 1.38]) {
+    const cy = eyeY + r * 0.25;
+    const cg = ctx.createRadialGradient(sx, cy, r * 0.02, sx, cy, r * 0.22);
+    cg.addColorStop(0, power !== 'none' ? 'rgba(255, 60, 145, 0.8)' : 'rgba(255, 92, 155, 0.62)');
+    cg.addColorStop(0.65, 'rgba(255, 92, 155, 0.22)');
+    cg.addColorStop(1, 'rgba(255, 92, 155, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(sx, cy, r * 0.22, r * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // Eyes (huge glossy Pixar/kawaii eyes with white rim & dual catchlights!)
+  // 3D Glass Marble Eyes!
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (power === 'row' || power === 'col') {
     for (const sx of [-eyeX, eyeX]) {
-      ctx.fillStyle = '#ffffff';
+      draw3DCastAO(ctx, sx, eyeY + eyeR * 0.24, eyeR * 1.24, eyeR * 1.0, 0, 0.32);
+      const sg = ctx.createRadialGradient(sx - eyeR * 0.3, eyeY - eyeR * 0.3, eyeR * 0.1, sx, eyeY, eyeR * 1.2);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.75, '#eef2ff');
+      sg.addColorStop(1, '#c7d2fe');
+      ctx.fillStyle = sg;
       ctx.beginPath();
       ctx.arc(sx, eyeY, eyeR * 1.18, 0, Math.PI * 2);
       ctx.fill();
-      drawMiniStar(ctx, sx, eyeY, eyeR * 1.15, '#fde047');
+      drawMiniStar(ctx, sx, eyeY, eyeR * 1.16, '#fde047');
       ctx.strokeStyle = '#b45309';
       ctx.lineWidth = 1.1;
       ctx.stroke();
     }
   } else if (power === 'bomb') {
     ctx.strokeStyle = '#140c24';
-    ctx.lineWidth = Math.max(2.2, r * 0.11);
+    ctx.lineWidth = Math.max(2.3, r * 0.115);
     ctx.beginPath();
-    ctx.moveTo(-eyeX - eyeR * 0.85, eyeY - eyeR * 0.65);
+    ctx.moveTo(-eyeX - eyeR * 0.85, eyeY - eyeR * 0.62);
     ctx.lineTo(-eyeX + eyeR * 0.55, eyeY);
-    ctx.lineTo(-eyeX - eyeR * 0.85, eyeY + eyeR * 0.65);
-    ctx.moveTo(eyeX + eyeR * 0.85, eyeY - eyeR * 0.65);
+    ctx.lineTo(-eyeX - eyeR * 0.85, eyeY + eyeR * 0.62);
+    ctx.moveTo(eyeX + eyeR * 0.85, eyeY - eyeR * 0.62);
     ctx.lineTo(eyeX - eyeR * 0.55, eyeY);
-    ctx.lineTo(eyeX + eyeR * 0.85, eyeY + eyeR * 0.65);
+    ctx.lineTo(eyeX + eyeR * 0.85, eyeY + eyeR * 0.62);
     ctx.stroke();
   } else if (blink) {
     ctx.strokeStyle = '#140c24';
-    ctx.lineWidth = Math.max(2, r * 0.1);
+    ctx.lineWidth = Math.max(2.2, r * 0.105);
     ctx.beginPath();
-    ctx.arc(-eyeX, eyeY + 1, eyeR * 0.85, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.arc(-eyeX, eyeY + 1, eyeR * 0.86, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(eyeX, eyeY + 1, eyeR * 0.85, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.arc(eyeX, eyeY + 1, eyeR * 0.86, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
   } else {
     for (const sx of [-eyeX, eyeX]) {
-      // Crisp bright white sclera halo
+      // Soft recessed eye-socket AO shadow
+      draw3DCastAO(ctx, sx, eyeY + eyeR * 0.24, eyeR * 1.24, eyeR * 1.05, 0, 0.34);
+
+      // 3D Spherical glossy white eyeball dome (shaded softly cool at bottom!)
+      const scl = ctx.createRadialGradient(sx - eyeR * 0.3, eyeY - eyeR * 0.35, eyeR * 0.1, sx, eyeY + eyeR * 0.1, eyeR * 1.18);
+      scl.addColorStop(0, '#ffffff');
+      scl.addColorStop(0.72, '#f8fafc');
+      scl.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = scl;
+      ctx.beginPath();
+      ctx.arc(sx, eyeY, eyeR * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle glossy upper eyelid rim contour
+      ctx.strokeStyle = 'rgba(20, 12, 36, 0.55)';
+      ctx.lineWidth = Math.max(1.1, r * 0.048);
+      ctx.beginPath();
+      ctx.arc(sx, eyeY, eyeR * 1.15, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+
+      // 3D Colored glossy iris with luminous Pixar lower caustic glow!
+      const irisG = ctx.createRadialGradient(sx, eyeY + eyeR * 0.32, eyeR * 0.08, sx, eyeY, eyeR * 0.94);
+      irisG.addColorStop(0, irisGlow);
+      irisG.addColorStop(0.58, irisCol);
+      irisG.addColorStop(1, '#090418');
+      ctx.fillStyle = irisG;
+      ctx.beginPath();
+      ctx.arc(sx, eyeY + eyeR * 0.04, eyeR * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Deep glossy obsidian pupil
+      ctx.fillStyle = '#090418';
+      ctx.beginPath();
+      ctx.arc(sx, eyeY + eyeR * 0.02, eyeR * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Curved bright lower caustic crescent in iris
+      ctx.strokeStyle = irisGlow;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = Math.max(1.1, eyeR * 0.18);
+      ctx.beginPath();
+      ctx.arc(sx, eyeY + eyeR * 0.06, eyeR * 0.68, 0.25 * Math.PI, 0.75 * Math.PI);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Studio softbox primary top-left catchlight
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(sx, eyeY, eyeR * 1.12, 0, Math.PI * 2);
+      ctx.ellipse(sx - eyeR * 0.3, eyeY - eyeR * 0.32, eyeR * 0.38, eyeR * 0.28, -0.45, 0, Math.PI * 2);
       ctx.fill();
-      // Deep glossy iris
-      ctx.fillStyle = '#140c24';
+
+      // Secondary pinpoint glint bottom-right
       ctx.beginPath();
-      ctx.arc(sx, eyeY + eyeR * 0.04, eyeR * 0.84, 0, Math.PI * 2);
-      ctx.fill();
-      // Main bright top-left specular catchlight
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(sx - eyeR * 0.28, eyeY - eyeR * 0.28, eyeR * 0.36, 0, Math.PI * 2);
-      ctx.fill();
-      // Secondary micro sparkle bottom-right
-      ctx.beginPath();
-      ctx.arc(sx + eyeR * 0.26, eyeY + eyeR * 0.28, eyeR * 0.17, 0, Math.PI * 2);
+      ctx.arc(sx + eyeR * 0.3, eyeY + eyeR * 0.3, eyeR * 0.16, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Expressive snout / beak / smile
-  ctx.strokeStyle = '#1b0d2e';
-  ctx.lineWidth = Math.max(1.6, r * 0.085);
+  // Sculpted 3D Nose / Snout / Beak / Mouth
+  ctx.strokeStyle = '#1e0b36';
+  ctx.lineWidth = Math.max(1.6, r * 0.082);
   if (power === 'row' || power === 'col') {
-    ctx.fillStyle = '#ff2442';
+    draw3DCastAO(ctx, 0, eyeY + r * 0.32, r * 0.28, r * 0.16, 0, 0.28);
+    ctx.fillStyle = '#d90429';
     ctx.beginPath();
-    ctx.arc(0, eyeY + r * 0.2, r * 0.24, 0, Math.PI);
+    ctx.arc(0, eyeY + r * 0.2, r * 0.25, 0, Math.PI);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#ff9eb0';
+    ctx.fillStyle = '#ff85a1';
     ctx.beginPath();
-    ctx.arc(0, eyeY + r * 0.34, r * 0.11, Math.PI, 0);
+    ctx.arc(0, eyeY + r * 0.35, r * 0.12, Math.PI, 0);
     ctx.fill();
   } else if (mouthType === 'fox') {
-    ctx.fillStyle = '#140c24';
+    // 3D glossy berry-black fox nose casting shadow + cute sculpted smile
+    draw3DCastAO(ctx, 0, eyeY + r * 0.22, r * 0.19, r * 0.12, 0, 0.3);
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, eyeY + r * 0.15, r * 0.15, r * 0.105, 0, 0, Math.PI * 2);
+      },
+      '#64748b',
+      '#1e1b4b',
+      '#060312',
+      '#060312',
+      -r * 0.05,
+      eyeY + r * 0.1,
+      r * 0.18,
+    );
     ctx.beginPath();
-    ctx.moveTo(-r * 0.13, eyeY + r * 0.12);
-    ctx.lineTo(r * 0.13, eyeY + r * 0.12);
-    ctx.lineTo(0, eyeY + r * 0.24);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(-r * 0.11, eyeY + r * 0.26, r * 0.11, 0.1, Math.PI - 0.1);
-    ctx.arc(r * 0.11, eyeY + r * 0.26, r * 0.11, 0.1, Math.PI - 0.1);
+    ctx.arc(-r * 0.11, eyeY + r * 0.28, r * 0.11, 0.12, Math.PI - 0.12);
+    ctx.arc(r * 0.11, eyeY + r * 0.28, r * 0.11, 0.12, Math.PI - 0.12);
     ctx.stroke();
   } else if (mouthType === 'bunny') {
-    // Pink heart nose + cute buck tooth
-    ctx.fillStyle = '#ff3b9a';
-    ctx.beginPath();
-    ctx.ellipse(0, eyeY + r * 0.15, r * 0.12, r * 0.085, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 3D inflated bunny cheek puffs + glossy 3D pink jelly nose + sculpted tooth!
+    draw3DCastAO(ctx, 0, eyeY + r * 0.28, r * 0.36, r * 0.18, 0, 0.22);
+    for (const sx of [-r * 0.13, r * 0.13]) {
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(sx, eyeY + r * 0.22, r * 0.16, r * 0.13, 0, 0, Math.PI * 2);
+        },
+        '#ffffff',
+        '#f0f9ff',
+        '#bae6fd',
+        'rgba(0, 66, 199, 0.35)',
+        sx - r * 0.04,
+        eyeY + r * 0.16,
+        r * 0.18,
+        false,
+      );
+    }
+    // 3D cute tooth
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-r * 0.09, eyeY + r * 0.26, r * 0.18, r * 0.12);
-    ctx.strokeRect(-r * 0.09, eyeY + r * 0.26, r * 0.18, r * 0.12);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = Math.max(1.2, r * 0.06);
     ctx.beginPath();
-    ctx.arc(-r * 0.1, eyeY + r * 0.22, r * 0.1, 0.1, Math.PI - 0.1);
-    ctx.arc(r * 0.1, eyeY + r * 0.22, r * 0.1, 0.1, Math.PI - 0.1);
+    ctx.roundRect(-r * 0.085, eyeY + r * 0.29, r * 0.17, r * 0.13, r * 0.04);
+    ctx.fill();
     ctx.stroke();
+    // 3D glossy pink jelly nose button
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, eyeY + r * 0.14, r * 0.13, r * 0.092, 0, 0, Math.PI * 2);
+      },
+      '#ffd1f0',
+      '#ff3b9a',
+      '#a30058',
+      '#5e0036',
+      -r * 0.04,
+      eyeY + r * 0.1,
+      r * 0.16,
+    );
   } else if (mouthType === 'beak' || mouthType === 'owl') {
-    ctx.fillStyle = '#ff6d00';
+    // 3D Sculpted two-facet diamond beak casting shadow!
+    const tipY = eyeY + r * (mouthType === 'owl' ? 0.39 : 0.35);
+    draw3DCastAO(ctx, 0, eyeY + r * 0.28, r * 0.26, r * 0.16, 0, 0.34);
+    // Lower beak bevel
+    ctx.fillStyle = '#c2410c';
     ctx.beginPath();
-    ctx.moveTo(-r * 0.2, eyeY + r * 0.16);
-    ctx.lineTo(0, eyeY + r * (mouthType === 'owl' ? 0.36 : 0.32));
-    ctx.lineTo(r * 0.2, eyeY + r * 0.16);
-    ctx.lineTo(0, eyeY + r * 0.06);
+    ctx.moveTo(-r * 0.18, eyeY + r * 0.17);
+    ctx.lineTo(0, tipY + r * 0.04);
+    ctx.lineTo(r * 0.18, eyeY + r * 0.17);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#9a3412';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    // Upper 3D glossy beak ridge
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.21, eyeY + r * 0.16);
+        ctx.quadraticCurveTo(0, eyeY + r * 0.02, r * 0.21, eyeY + r * 0.16);
+        ctx.lineTo(0, tipY);
+        ctx.closePath();
+      },
+      '#fef08a',
+      '#ff8800',
+      '#c2410c',
+      '#7c2d12',
+      -r * 0.06,
+      eyeY + r * 0.1,
+      r * 0.28,
+    );
   } else if (mouthType === 'snout') {
-    const sg = ctx.createRadialGradient(-r * 0.08, eyeY + r * 0.16, 1, 0, eyeY + r * 0.24, r * 0.34);
-    sg.addColorStop(0, '#ffd4ef');
-    sg.addColorStop(0.55, '#ff7ec4');
-    sg.addColorStop(1, '#db2777');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.ellipse(0, eyeY + r * 0.24, r * 0.32, r * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#831843';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = '#500724';
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.1, eyeY + r * 0.24, r * 0.055, r * 0.085, 0, 0, Math.PI * 2);
-    ctx.ellipse(r * 0.1, eyeY + r * 0.24, r * 0.055, r * 0.085, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 3D Extruded Glossy Oval Piggy Snout casting strong shadow onto chin!
+    draw3DCastAO(ctx, 0, eyeY + r * 0.34, r * 0.38, r * 0.24, 0, 0.38);
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, eyeY + r * 0.24, r * 0.35, r * 0.24, 0, 0, Math.PI * 2);
+      },
+      '#ffe8f7',
+      '#ff70c4',
+      '#c71276',
+      '#6b043e',
+      -r * 0.1,
+      eyeY + r * 0.14,
+      r * 0.4,
+    );
+    // Deep recessed 3D nostrils with rim bounce!
+    for (const nx of [-r * 0.11, r * 0.11]) {
+      ctx.fillStyle = '#4a0428';
+      ctx.beginPath();
+      ctx.ellipse(nx, eyeY + r * 0.24, r * 0.062, r * 0.095, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 220, 245, 0.55)';
+      ctx.lineWidth = Math.max(1, r * 0.035);
+      ctx.beginPath();
+      ctx.arc(nx, eyeY + r * 0.25, r * 0.072, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.stroke();
+    }
   } else if (mouthType === 'frog') {
-    ctx.strokeStyle = '#00471c';
-    ctx.lineWidth = Math.max(2, r * 0.1);
+    // Wide smiling 3D frog grin with glossy dimple corners
+    ctx.strokeStyle = '#003d18';
+    ctx.lineWidth = Math.max(2.1, r * 0.095);
     ctx.beginPath();
-    ctx.arc(0, eyeY + r * 0.14, r * 0.34, 0.18 * Math.PI, 0.82 * Math.PI);
+    ctx.arc(0, eyeY + r * 0.16, r * 0.36, 0.18 * Math.PI, 0.82 * Math.PI);
     ctx.stroke();
-  } else if (mouthType === 'o') {
-    ctx.fillStyle = '#ff2442';
+    // Cute pink tongue tip
+    ctx.fillStyle = '#ff4d8d';
     ctx.beginPath();
-    ctx.arc(0, eyeY + r * 0.24, r * 0.13, 0, Math.PI * 2);
+    ctx.ellipse(0, eyeY + r * 0.5, r * 0.12, r * 0.07, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mouthType === 'o') {
+    ctx.fillStyle = '#d90429';
+    ctx.beginPath();
+    ctx.arc(0, eyeY + r * 0.24, r * 0.135, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#ff9eb5';
+    ctx.beginPath();
+    ctx.arc(0, eyeY + r * 0.29, r * 0.06, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     ctx.beginPath();
-    ctx.arc(0, eyeY + r * 0.15, r * 0.2, 0.18, Math.PI - 0.18);
+    ctx.arc(0, eyeY + r * 0.16, r * 0.2, 0.18, Math.PI - 0.18);
     ctx.stroke();
   }
 }
@@ -513,7 +783,7 @@ export function drawCrushPiece(
     drawRocketBackdrop(ctx, r, power, timeSec);
   }
 
-  // Distinct sculpted character / candy / gem art per theme
+  // Distinct sculpted 3D character / candy / gem art per theme
   if (themeId === 'farm') {
     drawCritterKingdom(ctx, typeId, spec, r, isBlinking, power, timeSec + phaseSeed);
   } else if (themeId === 'candy') {
@@ -546,7 +816,6 @@ function drawWrappedBombBackdrop(
 ): void {
   ctx.save();
   const pulse = 1.15 + Math.sin(t * 11) * 0.08;
-  // Radiant fiery aura
   const aura = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * pulse * 1.24);
   aura.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
   aura.addColorStop(0.5, 'rgba(255, 212, 0, 0.85)');
@@ -557,7 +826,6 @@ function drawWrappedBombBackdrop(
   ctx.arc(0, 0, r * pulse * 1.24, 0, Math.PI * 2);
   ctx.fill();
 
-  // Iconic Candy-Crush crinkled candy wrapper pillow behind piece!
   const wg = ctx.createLinearGradient(-r, -r, r, r);
   wg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
   wg.addColorStop(0.5, spec.accent);
@@ -574,7 +842,6 @@ function drawWrappedBombBackdrop(
 
 function drawWrappedBombForeground(ctx: CanvasRenderingContext2D, r: number, t: number): void {
   ctx.save();
-  // Glossy translucent wrapper sheen + orbiting electric spark stars!
   ctx.strokeStyle = '#fef08a';
   ctx.lineWidth = Math.max(2, r * 0.1);
   ctx.beginPath();
@@ -610,18 +877,15 @@ function drawRocketForeground(ctx: CanvasRenderingContext2D, r: number, power: '
   ctx.save();
   if (power === 'col') ctx.rotate(Math.PI / 2);
 
-  // Candy-Crush gleaming white-gold energy bands across the piece!
   ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
   ctx.fillRect(-r * 0.72, -r * 0.52, r * 1.44, r * 0.14);
   ctx.fillRect(-r * 0.72, r * 0.38, r * 1.44, r * 0.14);
 
-  // Twin animated pulsing metallic rocket arrow thrusters!
   const kick = Math.sin(t * 15) * r * 0.08;
   const col = power === 'row' ? '#ffea00' : '#00e5ff';
   const dark = power === 'row' ? '#b45309' : '#0049cc';
   for (const dir of [-1, 1]) {
     const px = dir * (r * 0.94 + kick);
-    // Bright thruster exhaust flame
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(px + dir * r * 0.34, 0);
@@ -654,7 +918,6 @@ function drawRainbowPowerUp(
 ): void {
   const r = radius * 0.96;
 
-  // Pulsing prismatic starburst halo behind the Color Bomb!
   ctx.save();
   ctx.rotate(t * 2.8);
   const haloCols = ['#ff2442', '#ff9500', '#ffd400', '#00e064', '#00aeff', '#a33bff'];
@@ -668,38 +931,39 @@ function drawRainbowPowerUp(
   }
   ctx.restore();
 
-  // Iconic Candy Crush Glossy Chocolate Sprinkle Truffle OR Cosmic Disco Prism!
   const isTruffle = themeId === 'candy' || themeId === 'farm' || themeId === 'pets';
   if (isTruffle) {
-    const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.34, r * 0.08, 0, 0, r * 0.94);
-    grad.addColorStop(0, '#a1622a');
-    grad.addColorStop(0.42, '#4d230d');
-    grad.addColorStop(1, '#240d03');
+    // 3D glossy chocolate truffle bomb with cast shadow & 3D sugar spheres!
+    draw3DCastAO(ctx, 0, r * 0.14, r * 0.94, r * 0.88, 0, 0.42);
+    const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.08, 0, r * 0.06, r * 0.96);
+    grad.addColorStop(0, '#c27b3c');
+    grad.addColorStop(0.35, '#59280e');
+    grad.addColorStop(0.84, '#240c02');
+    grad.addColorStop(1, '#7a3b14');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // 10 gleaming neon sugar-gem sprinkles!
     for (let i = 0; i < 10; i++) {
       const a = (i * Math.PI) / 5 + t * 1.4;
       const dist = i % 2 === 0 ? r * 0.56 : r * 0.28;
       const sx = Math.cos(a) * dist;
       const sy = Math.sin(a) * dist;
-      ctx.fillStyle = haloCols[i % haloCols.length];
+      draw3DCastAO(ctx, sx, sy + r * 0.05, r * 0.17, r * 0.14, 0, 0.35);
+      const sg = ctx.createRadialGradient(sx - r * 0.05, sy - r * 0.06, r * 0.02, sx, sy, r * 0.17);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.35, haloCols[i % haloCols.length]);
+      sg.addColorStop(1, '#1e0b36');
+      ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.arc(sx, sy, r * 0.16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(sx - r * 0.04, sy - r * 0.05, r * 0.055, 0, Math.PI * 2);
+      ctx.arc(sx, sy, r * 0.165, 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
-    // Iridescent Hyper-Star Diamond for Ocean/Space/Gems
     ctx.save();
     ctx.rotate(t * 1.1);
     const grad = ctx.createLinearGradient(-r, -r, r, r);
@@ -724,19 +988,14 @@ function drawRainbowPowerUp(
     ctx.restore();
   }
 
-  // Live crackling white lightning sparkle on top!
   const glint = 0.5 + 0.5 * Math.sin(t * 9);
-  drawMiniStar(ctx, -r * 0.35, -r * 0.38, r * 0.32 * (0.65 + glint * 0.45), '#ffffff');
+  drawMiniStar(ctx, -r * 0.35, -r * 0.38, r * 0.34 * (0.65 + glint * 0.45), '#ffffff');
 }
 
 /**
- * FLAGSHIP THEME: Critter Kingdom — 6 COMPLETELY DISTINCT SILHOUETTES + 6 MAX-VIBRANCY JEWEL COLORS!
- * 0: Fiery Red Fox (diamond cheek tufts + tall fox ears + white muzzle)
- * 1: Electric Blue Bunny (tall bent + straight rabbit ears!)
- * 2: Sun-Gold Chick (plump teardrop + 3-feather tuft + wings + orange beak)
- * 3: Neon Emerald Frog (DOUBLE POP-UP EYE TURRETS on top + wide grin!)
- * 4: Hot Magenta Piggy (chunky pillow-square head + folded ears + glossy big snout)
- * 5: Royal Violet Owl (horned ear tufts + heart mask + golden beak + chest feathers)
+ * FLAGSHIP THEME: Critter Kingdom — Sculpted Candy-Crush / Pixar 3D Glossy Vinyl Animal Figurines!
+ * Every animal has 3D shaded ears/wings/tufts with recessed cups, AO cast shadows onto the head,
+ * inflated 3D cheeks/muzzles/snouts, glossy 3D glass marble eyes, and curved candy-glaze highlights!
  */
 function drawCritterKingdom(
   ctx: CanvasRenderingContext2D,
@@ -747,130 +1006,238 @@ function drawCritterKingdom(
   power: PowerUpType,
   t: number,
 ): void {
-  const twitch = Math.sin(t * 4.5) * 0.08;
+  const twitch = Math.sin(t * 4.5) * 0.07;
 
   if (typeId === 0) {
-    // 0. BLAZE FOX — Sharp diamond cheek tufts + tall dark-tipped fox ears!
-    ctx.fillStyle = spec.color;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.72, -r * 0.2);
-    ctx.lineTo(-r * 0.84, -r * (1.06 + twitch));
-    ctx.lineTo(-r * 0.18, -r * 0.72);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(r * 0.72, -r * 0.2);
-    ctx.lineTo(r * 0.84, -r * (1.06 - twitch));
-    ctx.lineTo(r * 0.18, -r * 0.72);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Bright cream inner ears
-    ctx.fillStyle = '#fff5f7';
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.62, -r * 0.35);
-    ctx.lineTo(-r * 0.7, -r * (0.84 + twitch));
-    ctx.lineTo(-r * 0.32, -r * 0.62);
-    ctx.moveTo(r * 0.62, -r * 0.35);
-    ctx.lineTo(r * 0.7, -r * (0.84 - twitch));
-    ctx.lineTo(r * 0.32, -r * 0.62);
-    ctx.fill();
+    // 0. 3D BLAZE FOX — Sculpted 3D tall fox ears with recessed cream inner cups + 3D cheek puffs + snow muzzle!
+    for (const s of [-1, 1]) {
+      const tw = s < 0 ? twitch : -twitch;
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(s * r * 0.72, -r * 0.18);
+          ctx.quadraticCurveTo(s * r * 0.9, -r * 0.78, s * r * 0.82, -r * (1.06 + tw));
+          ctx.quadraticCurveTo(s * r * 0.46, -r * 0.92, s * r * 0.16, -r * 0.7);
+          ctx.closePath();
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        s * r * 0.56,
+        -r * 0.85,
+        r * 0.65,
+      );
+      // Recessed 3D velvety cream inner ear cup
+      const earCup = ctx.createRadialGradient(s * r * 0.55, -r * 0.56, r * 0.04, s * r * 0.55, -r * 0.66, r * 0.36);
+      earCup.addColorStop(0, '#ffe4ec');
+      earCup.addColorStop(0.6, '#fff5f7');
+      earCup.addColorStop(1, '#f43f5e');
+      ctx.fillStyle = earCup;
+      ctx.beginPath();
+      ctx.moveTo(s * r * 0.6, -r * 0.34);
+      ctx.lineTo(s * r * 0.68, -r * (0.84 + tw));
+      ctx.lineTo(s * r * 0.3, -r * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Sculpted wide fox-head silhouette with sharp fur cheek tufts
+    // Sculpted 3D fox-head body with fluffy diamond cheek puffs
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.78);
       ctx.quadraticCurveTo(r * 0.74, -r * 0.74, r * 0.82, -r * 0.12);
       ctx.lineTo(r * 1.0, r * 0.14);
-      ctx.quadraticCurveTo(r * 0.82, r * 0.56, r * 0.36, r * 0.78);
-      ctx.quadraticCurveTo(0, r * 0.92, -r * 0.36, r * 0.78);
-      ctx.quadraticCurveTo(-r * 0.82, r * 0.56, -r * 1.0, r * 0.14);
+      ctx.quadraticCurveTo(r * 0.82, r * 0.58, r * 0.36, r * 0.8);
+      ctx.quadraticCurveTo(0, r * 0.92, -r * 0.36, r * 0.8);
+      ctx.quadraticCurveTo(-r * 0.82, r * 0.58, -r * 1.0, r * 0.14);
       ctx.lineTo(-r * 0.82, -r * 0.12);
       ctx.quadraticCurveTo(-r * 0.74, -r * 0.74, 0, -r * 0.78);
       ctx.closePath();
     });
 
-    // Bright snowy white fox muzzle cheeks
-    ctx.fillStyle = '#fff5f7';
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.38, r * 0.38, r * 0.36, r * 0.28, 0.25, 0, Math.PI * 2);
-    ctx.ellipse(r * 0.38, r * 0.38, r * 0.36, r * 0.28, -0.25, 0, Math.PI * 2);
-    ctx.ellipse(0, r * 0.42, r * 0.32, r * 0.28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'fox', 0.04, 0.34);
+    // 3D Sculpted inflated snowy-cream muzzle cheeks casting soft AO onto chin!
+    draw3DCastAO(ctx, 0, r * 0.54, r * 0.72, r * 0.28, 0, 0.28);
+    for (const sx of [-r * 0.36, r * 0.36]) {
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(sx, r * 0.38, r * 0.38, r * 0.29, sx < 0 ? 0.22 : -0.22, 0, Math.PI * 2);
+        },
+        '#ffffff',
+        '#fff5f7',
+        '#fecdd3',
+        'rgba(140, 0, 32, 0.32)',
+        sx - r * 0.08,
+        r * 0.26,
+        r * 0.4,
+        false,
+      );
+    }
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.42, r * 0.34, r * 0.28, 0, 0, Math.PI * 2);
+      },
+      '#ffffff',
+      '#fff8fa',
+      '#fda4af',
+      'rgba(140, 0, 32, 0.25)',
+      -r * 0.08,
+      r * 0.3,
+      r * 0.38,
+      false,
+    );
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'fox', 0.02, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 1) {
-    // 1. SPLASH BUNNY — Tall unmistakable rabbit ears (left straight, right playful flop!)
-    ctx.fillStyle = spec.color;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
-    // Left tall upright ear
+    // 1. 3D SPLASH BUNNY — Tall sculpted 3D vinyl rabbit ears (left upright, right playful flop!) + 3D chin cheeks
     ctx.save();
     ctx.translate(-r * 0.36, -r * 0.62);
     ctx.rotate(-0.14 + twitch);
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.32, r * 0.22, r * 0.49, 0, 0, Math.PI * 2);
+      },
+      spec.accent,
+      spec.color,
+      spec.shade,
+      spec.outline,
+      -r * 0.08,
+      -r * 0.48,
+      r * 0.55,
+    );
+    const lCup = ctx.createRadialGradient(-r * 0.04, -r * 0.26, r * 0.03, 0, -r * 0.3, r * 0.32);
+    lCup.addColorStop(0, '#ffe4f5');
+    lCup.addColorStop(0.55, '#ff8ad4');
+    lCup.addColorStop(1, '#db2777');
+    ctx.fillStyle = lCup;
     ctx.beginPath();
-    ctx.ellipse(0, -r * 0.32, r * 0.21, r * 0.48, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffc4eb';
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.3, r * 0.1, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -r * 0.29, r * 0.105, r * 0.33, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    // Right playful bent ear!
+
     ctx.save();
     ctx.translate(r * 0.36, -r * 0.62);
     ctx.rotate(0.28 - twitch);
-    ctx.fillStyle = spec.color;
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.26, r * 0.22, r * 0.45, 0.2, 0, Math.PI * 2);
+      },
+      spec.accent,
+      spec.color,
+      spec.shade,
+      spec.outline,
+      -r * 0.06,
+      -r * 0.42,
+      r * 0.52,
+    );
+    const rCup = ctx.createRadialGradient(-r * 0.02, -r * 0.2, r * 0.03, 0, -r * 0.24, r * 0.28);
+    rCup.addColorStop(0, '#ffe4f5');
+    rCup.addColorStop(0.55, '#ff8ad4');
+    rCup.addColorStop(1, '#db2777');
+    ctx.fillStyle = rCup;
     ctx.beginPath();
-    ctx.ellipse(0, -r * 0.26, r * 0.21, r * 0.44, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffc4eb';
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.24, r * 0.1, r * 0.28, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(0, -r * 0.24, r * 0.105, r * 0.29, 0.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Pear-shaped chubby bunny cheeks!
-    fillCandyShape(ctx, spec, r, () => {
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.66);
-      ctx.bezierCurveTo(r * 0.64, -r * 0.66, r * 0.88, -r * 0.1, r * 0.88, r * 0.28);
-      ctx.bezierCurveTo(r * 0.88, r * 0.78, r * 0.42, r * 0.9, 0, r * 0.9);
-      ctx.bezierCurveTo(-r * 0.42, r * 0.9, -r * 0.88, r * 0.78, -r * 0.88, r * 0.28);
-      ctx.bezierCurveTo(-r * 0.88, -r * 0.1, -r * 0.64, -r * 0.66, 0, -r * 0.66);
-      ctx.closePath();
-    }, -0.24, -0.32, 0.34, 0.16);
+    // Sculpted 3D pear-shaped chubby bunny body
+    fillCandyShape(
+      ctx,
+      spec,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.66);
+        ctx.bezierCurveTo(r * 0.64, -r * 0.66, r * 0.88, -r * 0.1, r * 0.88, r * 0.28);
+        ctx.bezierCurveTo(r * 0.88, r * 0.78, r * 0.42, r * 0.9, 0, r * 0.9);
+        ctx.bezierCurveTo(-r * 0.42, r * 0.9, -r * 0.88, r * 0.78, -r * 0.88, r * 0.28);
+        ctx.bezierCurveTo(-r * 0.88, -r * 0.1, -r * 0.64, -r * 0.66, 0, -r * 0.66);
+        ctx.closePath();
+      },
+      -0.26,
+      -0.32,
+      0.35,
+      0.16,
+    );
 
-    drawBigPixarFace(ctx, r * 0.86, blink, power, 'bunny', 0.14, 0.35);
+    // Subtle 3D forehead tuft
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.66, r * 0.18, r * 0.12, -0.15, 0, Math.PI * 2);
+      },
+      '#ffffff',
+      spec.accent,
+      spec.color,
+      spec.outline,
+      -r * 0.05,
+      -r * 0.7,
+      r * 0.22,
+    );
+
+    drawBigPixarFace(ctx, r * 0.86, blink, power, 'bunny', 0.12, 0.35, spec.iris, spec.irisGlow);
   } else if (typeId === 2) {
-    // 2. SUNNY CHICK — Egg/Teardrop body + golden crest + flapping little wings!
+    // 2. 3D SUNNY CHICK — Sculpted 3D egg-body + 3D wings + 3D bouncy crest + 2-facet 3D beak!
     const flap = Math.sin(t * 7) * 0.18;
-    ctx.fillStyle = spec.color;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
     for (const s of [-1, 1]) {
       ctx.save();
       ctx.translate(s * r * 0.78, r * 0.18);
       ctx.rotate(s * (0.35 + flap));
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.24, r * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 0.26, r * 0.155, 0, 0, Math.PI * 2);
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        -s * r * 0.05,
+        -r * 0.06,
+        r * 0.3,
+      );
       ctx.restore();
     }
-    // Bouncy 3-feather crest
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.14, -r * 0.84, r * 0.13, r * 0.24, -0.32, 0, Math.PI * 2);
-    ctx.ellipse(r * 0.08, -r * 0.92, r * 0.14, r * 0.28, 0.16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // 3D Sculpted bouncy crest feathers
+    for (const [fx, fy, frx, fry, rot] of [
+      [-0.15, -0.84, 0.14, 0.25, -0.32],
+      [0.09, -0.92, 0.15, 0.29, 0.16],
+    ]) {
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(fx * r, fy * r, frx * r, fry * r, rot, 0, Math.PI * 2);
+        },
+        '#ffffff',
+        spec.color,
+        spec.shade,
+        spec.outline,
+        (fx - 0.05) * r,
+        (fy - 0.1) * r,
+        r * 0.32,
+      );
+    }
 
-    // Plump teardrop chick silhouette!
+    // Plump 3D teardrop chick body
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.84);
@@ -880,66 +1247,122 @@ function drawCritterKingdom(
       ctx.bezierCurveTo(-r * 0.86, -r * 0.22, -r * 0.56, -r * 0.82, 0, -r * 0.84);
       ctx.closePath();
     });
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'beak', 0.06, 0.34);
-  } else if (typeId === 3) {
-    // 3. CLOVER FROG — Iconic wide green body with TWO BIG POP-UP EYE BUMPS on top!
-    fillCandyShape(ctx, spec, r, () => {
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.22, r * 0.94, r * 0.68, 0, 0, Math.PI * 2);
-    }, -0.25, -0.1, 0.36, 0.15);
 
-    // Bright lime belly arc
-    ctx.fillStyle = '#c8ffd4';
+    // Warm glowing 3D cream tummy cushion
+    const belly = ctx.createRadialGradient(-r * 0.08, r * 0.52, r * 0.04, 0, r * 0.58, r * 0.44);
+    belly.addColorStop(0, 'rgba(255, 255, 235, 0.92)');
+    belly.addColorStop(0.7, 'rgba(255, 245, 170, 0.55)');
+    belly.addColorStop(1, 'rgba(255, 212, 0, 0)');
+    ctx.fillStyle = belly;
     ctx.beginPath();
-    ctx.ellipse(0, r * 0.56, r * 0.58, r * 0.25, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, r * 0.56, r * 0.45, r * 0.26, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // TWO GIANT POP-UP EYE TURRETS rising high!
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'beak', 0.04, 0.34, spec.iris, spec.irisGlow);
+  } else if (typeId === 3) {
+    // 3. 3D CLOVER FROG — Sculpted 3D wide plush frog + TWO BIG 3D SPHERICAL POP-UP EYE TURRETS!
+    fillCandyShape(
+      ctx,
+      spec,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.22, r * 0.94, r * 0.68, 0, 0, Math.PI * 2);
+      },
+      -0.26,
+      -0.08,
+      0.38,
+      0.16,
+    );
+
+    // 3D inflated glossy lime belly pillow
+    const bGrad = ctx.createRadialGradient(-r * 0.1, r * 0.46, r * 0.05, 0, r * 0.56, r * 0.58);
+    bGrad.addColorStop(0, '#ecfff0');
+    bGrad.addColorStop(0.55, '#a7f3d0');
+    bGrad.addColorStop(1, '#34d399');
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.56, r * 0.6, r * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // TWO BIG 3D SPHERICAL EYE TURRETS casting AO onto brow!
     for (const sx of [-r * 0.44, r * 0.44]) {
-      ctx.fillStyle = spec.color;
-      ctx.strokeStyle = spec.outline;
-      ctx.lineWidth = Math.max(1.8, r * 0.1);
-      ctx.beginPath();
-      ctx.arc(sx, -r * 0.48, r * 0.38, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      draw3DCastAO(ctx, sx, -r * 0.24, r * 0.42, r * 0.22, 0, 0.34);
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.arc(sx, -r * 0.48, r * 0.39, 0, Math.PI * 2);
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        sx - r * 0.14,
+        -r * 0.64,
+        r * 0.48,
+      );
     }
-    drawBigPixarFace(ctx, r * 0.96, blink, power, 'frog', -0.48, 0.46);
+    drawBigPixarFace(ctx, r * 0.96, blink, power, 'frog', -0.48, 0.46, spec.iris, spec.irisGlow);
   } else if (typeId === 4) {
-    // 4. BERRY PIGGY — Chunky rounded-square pillow head + floppy ears + huge gleaming oval snout!
-    ctx.fillStyle = spec.shade;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
+    // 4. 3D BERRY PIGGY — Chunky 3D pillow-cube head + 3D folded ears casting shadow + huge glossy extruded snout!
     for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(s * r * 0.48, -r * 0.7);
-      ctx.quadraticCurveTo(s * r * 0.95, -r * 0.96, s * r * 0.94, -r * 0.38);
-      ctx.quadraticCurveTo(s * r * 0.72, -r * 0.42, s * r * 0.48, -r * 0.7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(s * r * 0.46, -r * 0.7);
+          ctx.quadraticCurveTo(s * r * 0.98, -r * 0.98, s * r * 0.96, -r * 0.36);
+          ctx.quadraticCurveTo(s * r * 0.72, -r * 0.4, s * r * 0.46, -r * 0.7);
+          ctx.closePath();
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        s * r * 0.72,
+        -r * 0.76,
+        r * 0.46,
+      );
     }
-    // Chunky rounded-square silhouette (totally distinct from circles!)
+
+    // Chunky 3D rounded-square plush piggy head
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
-      ctx.roundRect(-r * 0.88, -r * 0.74, r * 1.76, r * 1.58, r * 0.52);
+      ctx.roundRect(-r * 0.88, -r * 0.74, r * 1.76, r * 1.58, r * 0.54);
     });
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'snout', -0.08, 0.38);
+
+    // Soft cast shadow from folded ear tips onto forehead corners
+    draw3DCastAO(ctx, -r * 0.56, -r * 0.52, r * 0.22, r * 0.12, -0.35, 0.22);
+    draw3DCastAO(ctx, r * 0.56, -r * 0.52, r * 0.22, r * 0.12, 0.35, 0.22);
+
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'snout', -0.09, 0.38, spec.iris, spec.irisGlow);
   } else {
-    // 5. PLUM OWL — Crowned horned ear tufts + scalloped shield shape + cream heart mask + golden beak!
-    ctx.fillStyle = spec.shade;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
+    // 5. 3D PLUM OWL — 3D feathered horned ear tufts + acorn plush body + inflated 3D heart face-mask + scalloped feathers!
     for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(s * r * 0.25, -r * 0.72);
-      ctx.lineTo(s * r * 0.88, -r * 1.0);
-      ctx.lineTo(s * r * 0.74, -r * 0.32);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(s * r * 0.24, -r * 0.72);
+          ctx.lineTo(s * r * 0.9, -r * 1.02);
+          ctx.lineTo(s * r * 0.76, -r * 0.3);
+          ctx.closePath();
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        s * r * 0.64,
+        -r * 0.84,
+        r * 0.52,
+      );
     }
-    // Shield / acorn silhouette!
+
+    // Sculpted 3D acorn-shield body
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.82);
@@ -950,28 +1373,45 @@ function drawCritterKingdom(
       ctx.closePath();
     });
 
-    // Bright lavender-cream heart face mask around eyes!
-    ctx.fillStyle = '#f3e8ff';
-    ctx.beginPath();
-    ctx.arc(-r * 0.3, -r * 0.04, r * 0.36, 0, Math.PI * 2);
-    ctx.arc(r * 0.3, -r * 0.04, r * 0.36, 0, Math.PI * 2);
-    ctx.moveTo(-r * 0.62, r * 0.1);
-    ctx.lineTo(0, r * 0.56);
-    ctx.lineTo(r * 0.62, r * 0.1);
-    ctx.fill();
+    // Inflated 3D beveled lavender-cream heart face-mask casting delicate shadow!
+    draw3DCastAO(ctx, 0, r * 0.16, r * 0.68, r * 0.44, 0, 0.28);
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.22);
+        ctx.bezierCurveTo(r * 0.2, -r * 0.5, r * 0.68, -r * 0.42, r * 0.68, r * 0.02);
+        ctx.bezierCurveTo(r * 0.68, r * 0.34, r * 0.26, r * 0.52, 0, r * 0.62);
+        ctx.bezierCurveTo(-r * 0.26, r * 0.52, -r * 0.68, r * 0.34, -r * 0.68, r * 0.02);
+        ctx.bezierCurveTo(-r * 0.68, -r * 0.42, -r * 0.2, -r * 0.5, 0, -r * 0.22);
+        ctx.closePath();
+      },
+      '#ffffff',
+      '#f5ecff',
+      '#d8b4fe',
+      'rgba(70, 0, 173, 0.32)',
+      -r * 0.22,
+      -r * 0.2,
+      r * 0.86,
+      false,
+    );
 
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'owl', -0.04, 0.34);
+    // Subtle 3D scalloped chest feather arcs at lower belly
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.lineWidth = Math.max(1.3, r * 0.06);
+    for (const fx of [-r * 0.24, 0, r * 0.24]) {
+      ctx.beginPath();
+      ctx.arc(fx, r * 0.64, r * 0.12, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'owl', -0.05, 0.34, spec.iris, spec.irisGlow);
   }
 }
 
 /**
- * ICONIC CANDY CRUSH SAGA THEME — 6 COMPLETELY DIFFERENT CANDY SILHOUETTES!
- * 0: Ruby Jelly Bean (curved kidney bean!)
- * 1: Sapphire Peppermint Swirl (glossy spiral lollipop!)
- * 2: Sun-Gold Lemon Drop (pointed teardrop!)
- * 3: Emerald Sour Cushion (plump 3D rounded square!)
- * 4: Hot-Pink Candy Heart (sculpted 3D Valentine heart!)
- * 5: Royal Amethyst Flower Cluster (5-lobe berry bonbon!)
+ * ICONIC CANDY CRUSH SAGA THEME — 6 Glossy 3D Sculpted Sugar Candies!
  */
 function drawCandyPiece(
   ctx: CanvasRenderingContext2D,
@@ -982,7 +1422,6 @@ function drawCandyPiece(
   t: number,
 ): void {
   if (typeId === 0) {
-    // 0. RUBY JELLY BEAN (tilted curved bean!)
     ctx.save();
     ctx.rotate(-0.35);
     fillCandyShape(ctx, spec, r, () => {
@@ -995,14 +1434,13 @@ function drawCandyPiece(
     });
     ctx.restore();
   } else if (typeId === 1) {
-    // 1. SAPPHIRE PEPPERMINT SWIRL!
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
     });
     ctx.save();
     ctx.rotate(t * 0.9);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
     ctx.lineWidth = Math.max(2.4, r * 0.14);
     ctx.lineCap = 'round';
     for (let s = 0; s < 3; s++) {
@@ -1014,41 +1452,58 @@ function drawCandyPiece(
     }
     ctx.restore();
   } else if (typeId === 2) {
-    // 2. GOLDEN LEMON DROP TEARDROP!
-    fillCandyShape(ctx, spec, r, () => {
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.98);
-      ctx.bezierCurveTo(r * 0.68, -r * 0.38, r * 0.9, r * 0.25, r * 0.72, r * 0.66);
-      ctx.bezierCurveTo(r * 0.48, r * 0.96, -r * 0.48, r * 0.96, -r * 0.72, r * 0.66);
-      ctx.bezierCurveTo(-r * 0.9, r * 0.25, -r * 0.68, -r * 0.38, 0, -r * 0.98);
-      ctx.closePath();
-    }, -0.2, -0.05, 0.26, 0.34);
+    fillCandyShape(
+      ctx,
+      spec,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.98);
+        ctx.bezierCurveTo(r * 0.68, -r * 0.38, r * 0.9, r * 0.25, r * 0.72, r * 0.66);
+        ctx.bezierCurveTo(r * 0.48, r * 0.96, -r * 0.48, r * 0.96, -r * 0.72, r * 0.66);
+        ctx.bezierCurveTo(-r * 0.9, r * 0.25, -r * 0.68, -r * 0.38, 0, -r * 0.98);
+        ctx.closePath();
+      },
+      -0.2,
+      -0.05,
+      0.26,
+      0.34,
+    );
   } else if (typeId === 3) {
-    // 3. EMERALD SOUR GUMDROP CUSHION!
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.roundRect(-r * 0.84, -r * 0.84, r * 1.68, r * 1.68, r * 0.44);
     });
-    // Sugar crystal glint dots
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-    for (const [dx, dy] of [[0.34, 0.28], [-0.36, 0.36], [0.22, -0.32]]) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    for (const [dx, dy] of [
+      [0.34, 0.28],
+      [-0.36, 0.36],
+      [0.22, -0.32],
+    ]) {
       ctx.beginPath();
       ctx.arc(dx * r, dy * r, r * 0.08, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (typeId === 4) {
-    // 4. HOT-PINK CANDY HEART!
-    fillCandyShape(ctx, spec, r, () => {
-      ctx.beginPath();
-      ctx.moveTo(0, r * 0.92);
-      ctx.bezierCurveTo(-r * 1.12, r * 0.28, -r * 1.06, -r * 0.78, -r * 0.42, -r * 0.82);
-      ctx.bezierCurveTo(-r * 0.12, -r * 0.84, 0, -r * 0.56, 0, -r * 0.48);
-      ctx.bezierCurveTo(0, -r * 0.56, r * 0.12, -r * 0.84, r * 0.42, -r * 0.82);
-      ctx.bezierCurveTo(r * 1.06, -r * 0.78, r * 1.12, r * 0.28, 0, r * 0.92);
-      ctx.closePath();
-    }, -0.36, -0.44, 0.24, 0.16);
+    fillCandyShape(
+      ctx,
+      spec,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.92);
+        ctx.bezierCurveTo(-r * 1.12, r * 0.28, -r * 1.06, -r * 0.78, -r * 0.42, -r * 0.82);
+        ctx.bezierCurveTo(-r * 0.12, -r * 0.84, 0, -r * 0.56, 0, -r * 0.48);
+        ctx.bezierCurveTo(0, -r * 0.56, r * 0.12, -r * 0.84, r * 0.42, -r * 0.82);
+        ctx.bezierCurveTo(r * 1.06, -r * 0.78, r * 1.12, r * 0.28, 0, r * 0.92);
+        ctx.closePath();
+      },
+      -0.36,
+      -0.44,
+      0.24,
+      0.16,
+    );
   } else {
-    // 5. AMETHYST FLOWER BONBON CLUSTER!
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       for (let i = 0; i < 5; i++) {
@@ -1066,14 +1521,13 @@ function drawCandyPiece(
       }
       ctx.closePath();
     });
-    drawMiniStar(ctx, 0, 0, r * 0.34, 'rgba(255, 255, 255, 0.78)');
+    drawMiniStar(ctx, 0, 0, r * 0.34, 'rgba(255, 255, 255, 0.84)');
   }
 
-  // Striped sugar bars for Row/Col Candy Crush power-up!
   if (power === 'row' || power === 'col') {
     ctx.save();
     if (power === 'col') ctx.rotate(Math.PI / 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
     for (const yOff of [-0.46, 0, 0.46]) {
       ctx.beginPath();
       ctx.roundRect(-r * 0.75, yOff * r - r * 0.1, r * 1.5, r * 0.2, r * 0.1);
@@ -1092,52 +1546,84 @@ function drawMagicPet(
   power: PowerUpType,
   t: number,
 ): void {
-  // Reuse distinct high-contrast Critter Kingdom silhouettes with pet-themed accessories!
   if (typeId === 1) {
-    // Sapphire Puppy with long swinging floppy ears + cute tongue!
+    // 3D Sapphire Puppy with swinging sculpted floppy ears + 3D cream muzzle!
     const wag = Math.sin(t * 5) * 0.14;
-    ctx.fillStyle = spec.shade;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
     for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(s * r * 0.86, r * 0.08, r * 0.26, r * 0.56, s * (-0.24 - wag), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(s * r * 0.86, r * 0.08, r * 0.27, r * 0.56, s * (-0.24 - wag), 0, Math.PI * 2);
+        },
+        spec.color,
+        spec.shade,
+        spec.outline,
+        spec.outline,
+        s * r * 0.8,
+        -r * 0.14,
+        r * 0.58,
+      );
     }
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.roundRect(-r * 0.82, -r * 0.76, r * 1.64, r * 1.56, r * 0.62);
     });
-    ctx.fillStyle = '#e0f7ff';
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.3, r * 0.44, r * 0.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'fox', -0.02, 0.34);
+    draw3DCastAO(ctx, 0, r * 0.4, r * 0.48, r * 0.22, 0, 0.26);
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.3, r * 0.45, r * 0.3, 0, 0, Math.PI * 2);
+      },
+      '#ffffff',
+      '#e0f7ff',
+      '#bae6fd',
+      'rgba(0, 66, 199, 0.32)',
+      -r * 0.12,
+      r * 0.2,
+      r * 0.46,
+      false,
+    );
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'fox', -0.02, 0.34, spec.iris, spec.irisGlow);
     return;
   }
   if (typeId === 3) {
-    // Emerald Spiky Dino!
-    ctx.fillStyle = '#ffd400';
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.6, r * 0.09);
-    for (const [ang, sc] of [[-0.45, 0.9], [0, 1.08], [0.45, 0.9]]) {
+    // 3D Emerald Spiky Dino with golden 3D sculpted dorsal spikes!
+    for (const [ang, sc] of [
+      [-0.45, 0.9],
+      [0, 1.08],
+      [0.45, 0.9],
+    ]) {
       ctx.save();
       ctx.rotate(ang);
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.2, -r * 0.7);
-      ctx.lineTo(0, -r * (1.06 * sc));
-      ctx.lineTo(r * 0.2, -r * 0.7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.2, -r * 0.7);
+          ctx.lineTo(0, -r * (1.06 * sc));
+          ctx.lineTo(r * 0.2, -r * 0.7);
+          ctx.closePath();
+        },
+        '#fff9b0',
+        '#ffd400',
+        '#d96300',
+        spec.outline,
+        -r * 0.04,
+        -r * 0.9,
+        r * 0.35,
+      );
       ctx.restore();
     }
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.ellipse(0, r * 0.1, r * 0.9, r * 0.78, 0, 0, Math.PI * 2);
     });
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'frog', -0.04, 0.34);
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'frog', -0.04, 0.34, spec.iris, spec.irisGlow);
     return;
   }
   drawCritterKingdom(ctx, typeId, spec, r, blink, power, t);
@@ -1154,27 +1640,39 @@ function drawOceanPal(
 ): void {
   const swim = Math.sin(t * 5.2) * 0.12;
   if (typeId === 0) {
-    // 0. RUBY CRAB with TWO raised pincer claws!
-    ctx.fillStyle = spec.color;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
     for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(s * r * 0.74, -r * 0.62, r * 0.32, s > 0 ? 0.2 : Math.PI - 0.2, s > 0 ? Math.PI * 1.75 : Math.PI * 2.55);
-      ctx.lineTo(s * r * 0.74, -r * 0.62);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.arc(
+            s * r * 0.74,
+            -r * 0.62,
+            r * 0.33,
+            s > 0 ? 0.2 : Math.PI - 0.2,
+            s > 0 ? Math.PI * 1.75 : Math.PI * 2.55,
+          );
+          ctx.lineTo(s * r * 0.74, -r * 0.62);
+          ctx.closePath();
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        s * r * 0.66,
+        -r * 0.72,
+        r * 0.42,
+      );
     }
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.ellipse(0, r * 0.16, r * 0.94, r * 0.66, 0, 0, Math.PI * 2);
     });
-    drawBigPixarFace(ctx, r * 0.86, blink, power, 'smile', 0.08, 0.34);
+    drawBigPixarFace(ctx, r * 0.86, blink, power, 'smile', 0.08, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 1) {
-    // 1. BLUE WHALE with fountain spout + side fins!
     ctx.strokeStyle = '#7dd3fc';
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(0, -r * 0.72);
@@ -1186,13 +1684,24 @@ function drawOceanPal(
       ctx.beginPath();
       ctx.roundRect(-r * 0.9, -r * 0.64, r * 1.8, r * 1.4, r * 0.64);
     });
-    ctx.fillStyle = '#e0f7ff';
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.52, r * 0.66, r * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawBigPixarFace(ctx, r * 0.88, blink, power, 'smile', -0.04, 0.36);
+    fill3DSubPart(
+      ctx,
+      r,
+      () => {
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.52, r * 0.66, r * 0.22, 0, 0, Math.PI * 2);
+      },
+      '#ffffff',
+      '#e0f7ff',
+      '#bae6fd',
+      'rgba(0, 66, 199, 0.3)',
+      -r * 0.14,
+      r * 0.45,
+      r * 0.6,
+      false,
+    );
+    drawBigPixarFace(ctx, r * 0.88, blink, power, 'smile', -0.04, 0.36, spec.iris, spec.irisGlow);
   } else if (typeId === 2) {
-    // 2. GOLDEN STARFISH!
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
@@ -1203,25 +1712,36 @@ function drawOceanPal(
       }
       ctx.closePath();
     });
-    drawBigPixarFace(ctx, r * 0.76, blink, power, 'smile', 0.04, 0.34);
+    drawBigPixarFace(ctx, r * 0.76, blink, power, 'smile', 0.04, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 3) {
-    // 3. EMERALD SEA TURTLE with 4 flippers!
-    ctx.fillStyle = spec.shade;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
-    for (const [x, y, rot] of [[-0.82, -0.32, 0.5], [0.82, -0.32, -0.5], [-0.74, 0.56, -0.4], [0.74, 0.56, 0.4]]) {
-      ctx.beginPath();
-      ctx.ellipse(x * r, y * r, r * 0.28, r * 0.16, rot, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    for (const [x, y, rot] of [
+      [-0.82, -0.32, 0.5],
+      [0.82, -0.32, -0.5],
+      [-0.74, 0.56, -0.4],
+      [0.74, 0.56, 0.4],
+    ]) {
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(x * r, y * r, r * 0.29, r * 0.165, rot, 0, Math.PI * 2);
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        x * r - r * 0.06,
+        y * r - r * 0.06,
+        r * 0.34,
+      );
     }
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2);
     });
-    drawBigPixarFace(ctx, r * 0.84, blink, power, 'smile', 0.0, 0.34);
+    drawBigPixarFace(ctx, r * 0.84, blink, power, 'smile', 0.0, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 4) {
-    // 4. HOT-PINK JELLYFISH with wiggling tentacles!
     ctx.strokeStyle = spec.accent;
     ctx.lineWidth = Math.max(2.6, r * 0.14);
     ctx.lineCap = 'round';
@@ -1238,23 +1758,31 @@ function drawOceanPal(
       ctx.quadraticCurveTo(-r * 0.86, r * 0.56, -r * 0.86, 0);
       ctx.closePath();
     });
-    drawBigPixarFace(ctx, r * 0.84, blink, power, 'o', -0.06, 0.34);
+    drawBigPixarFace(ctx, r * 0.84, blink, power, 'o', -0.06, 0.34, spec.iris, spec.irisGlow);
   } else {
-    // 5. ROYAL OCTOPUS with dome head + 5 curled arms!
-    ctx.fillStyle = spec.shade;
-    ctx.strokeStyle = spec.outline;
-    ctx.lineWidth = Math.max(1.8, r * 0.1);
     for (let i = -2; i <= 2; i++) {
-      ctx.beginPath();
-      ctx.ellipse(i * r * 0.32, r * (0.72 + Math.sin(t * 5 + i) * 0.06), r * 0.18, r * 0.28, i * 0.18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const ty = r * (0.72 + Math.sin(t * 5 + i) * 0.06);
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.ellipse(i * r * 0.32, ty, r * 0.19, r * 0.28, i * 0.18, 0, Math.PI * 2);
+        },
+        spec.accent,
+        spec.color,
+        spec.shade,
+        spec.outline,
+        i * r * 0.32 - r * 0.05,
+        ty - r * 0.1,
+        r * 0.32,
+      );
     }
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.ellipse(0, -r * 0.08, r * 0.86, r * 0.78, 0, 0, Math.PI * 2);
     });
-    drawBigPixarFace(ctx, r * 0.86, blink, power, 'o', -0.08, 0.34);
+    drawBigPixarFace(ctx, r * 0.86, blink, power, 'o', -0.08, 0.34, spec.iris, spec.irisGlow);
   }
 }
 
@@ -1268,7 +1796,6 @@ function drawSpacePal(
   t: number,
 ): void {
   if (typeId === 0) {
-    // 0. CRIMSON ROCKET SHIP!
     ctx.fillStyle = '#ffd400';
     ctx.beginPath();
     ctx.moveTo(-r * 0.25, r * 0.72);
@@ -1284,9 +1811,8 @@ function drawSpacePal(
       ctx.bezierCurveTo(-r * 0.72, r * 0.35, -r * 0.65, -r * 0.45, 0, -r * 0.98);
       ctx.closePath();
     });
-    drawBigPixarFace(ctx, r * 0.78, blink, power, 'smile', 0.12, 0.34);
+    drawBigPixarFace(ctx, r * 0.78, blink, power, 'smile', 0.12, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 1) {
-    // 1. ELECTRIC SATURN WITH GOLDEN RING!
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
@@ -1296,9 +1822,8 @@ function drawSpacePal(
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 1.12, r * 0.32, -0.3 + Math.sin(t * 2) * 0.05, 0, Math.PI * 2);
     ctx.stroke();
-    drawBigPixarFace(ctx, r * 0.78, blink, power, 'smile', -0.02, 0.34);
+    drawBigPixarFace(ctx, r * 0.78, blink, power, 'smile', -0.02, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 2) {
-    // 2. GOLDEN NOVA STAR!
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
@@ -1309,9 +1834,8 @@ function drawSpacePal(
       }
       ctx.closePath();
     });
-    drawBigPixarFace(ctx, r * 0.72, blink, power, 'smile', 0.04, 0.34);
+    drawBigPixarFace(ctx, r * 0.72, blink, power, 'smile', 0.04, 0.34, spec.iris, spec.irisGlow);
   } else if (typeId === 3) {
-    // 3. NEON ALIEN with twin glowing antennae!
     ctx.strokeStyle = spec.outline;
     ctx.lineWidth = 3;
     for (const s of [-1, 1]) {
@@ -1319,23 +1843,33 @@ function drawSpacePal(
       ctx.moveTo(s * r * 0.32, -r * 0.65);
       ctx.lineTo(s * r * 0.52, -r * 0.98);
       ctx.stroke();
-      ctx.fillStyle = '#ffd400';
-      ctx.beginPath();
-      ctx.arc(s * r * 0.52, -r * 0.98, r * 0.14, 0, Math.PI * 2);
-      ctx.fill();
+      fill3DSubPart(
+        ctx,
+        r,
+        () => {
+          ctx.beginPath();
+          ctx.arc(s * r * 0.52, -r * 0.98, r * 0.15, 0, Math.PI * 2);
+        },
+        '#ffffff',
+        '#ffd400',
+        '#d96300',
+        spec.outline,
+        s * r * 0.48,
+        -r * 1.02,
+        r * 0.2,
+      );
     }
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.ellipse(0, r * 0.08, r * 0.92, r * 0.74, 0, 0, Math.PI * 2);
     });
-    drawBigPixarFace(ctx, r * 0.86, blink, power, 'o', 0.04, 0.36);
+    drawBigPixarFace(ctx, r * 0.86, blink, power, 'o', 0.04, 0.36, spec.iris, spec.irisGlow);
   } else {
-    // 4. UFO / 5. COMET CRYSTAL
     fillCandyShape(ctx, spec, r, () => {
       ctx.beginPath();
       ctx.roundRect(-r * 0.92, -r * 0.58, r * 1.84, r * 1.24, r * 0.54);
     });
-    drawBigPixarFace(ctx, r * 0.84, blink, power, 'smile', 0.02, 0.36);
+    drawBigPixarFace(ctx, r * 0.84, blink, power, 'smile', 0.02, 0.36, spec.iris, spec.irisGlow);
   }
 }
 
@@ -1358,10 +1892,9 @@ function drawGemPiece(
     innerPts.push([Math.cos(a) * r * 0.54, Math.sin(a) * r * 0.54]);
   }
 
-  // Contact shadow
-  ctx.fillStyle = 'rgba(10, 4, 30, 0.4)';
+  ctx.fillStyle = 'rgba(10, 4, 30, 0.42)';
   ctx.beginPath();
-  outerPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y + r * 0.12) : ctx.lineTo(x, y + r * 0.12)));
+  outerPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y + r * 0.14) : ctx.lineTo(x, y + r * 0.14)));
   ctx.closePath();
   ctx.fill();
 
@@ -1396,7 +1929,7 @@ function drawGemPiece(
   ctx.stroke();
 
   const glint = 0.5 + 0.5 * Math.sin(t * 4.5);
-  drawMiniStar(ctx, -r * 0.3, -r * 0.34, r * 0.3 * (0.6 + glint * 0.5), '#ffffff');
+  drawMiniStar(ctx, -r * 0.3, -r * 0.34, r * 0.32 * (0.6 + glint * 0.5), '#ffffff');
 
   if (power === 'row' || power === 'col') {
     ctx.save();

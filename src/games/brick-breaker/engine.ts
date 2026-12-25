@@ -524,11 +524,11 @@ export class BrickBreakerEngine {
     const ballOrbCol = openCols.length > 0 ? openCols[(effWave * 3) % openCols.length] : (effWave * 2) % COLS;
     let powerOrbCol = -1;
     let powerOrbKind: OrbKind = 'zap-h';
-    if (openCols.length > 1 && (isOpeningPreRow || Math.random() < diff.extraOrbChance + 0.25)) {
+    if (openCols.length > 1 && (isOpeningPreRow || effWave <= 2 || Math.random() < diff.extraOrbChance + 0.25)) {
       powerOrbCol = openCols[(effWave * 3 + 1) % openCols.length];
       powerOrbKind = isOpeningPreRow
         ? 'zap-h'
-        : (['zap-h', 'fire', 'zap-v'] as OrbKind[])[this.wave % 3];
+        : (['fire', 'zap-v', 'zap-h'] as OrbKind[])[(this.wave - 1) % 3];
     }
 
     for (let c = 0; c < COLS; c++) {
@@ -1397,177 +1397,699 @@ export class BrickBreakerEngine {
     }
   }
 
+  private traceBrickShape(
+    ctx: CanvasRenderingContext2D,
+    shape: 'chamfer' | 'hex' | 'pillow' | 'diamond' | 'vault',
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void {
+    ctx.beginPath();
+    if (shape === 'hex') {
+      // Sleek 6-sided horizontal crystal prism with diamond prows
+      const prow = Math.min(w * 0.18, h * 0.34);
+      ctx.moveTo(x + prow, y);
+      ctx.lineTo(x + w - prow, y);
+      ctx.lineTo(x + w, y + h * 0.5);
+      ctx.lineTo(x + w - prow, y + h);
+      ctx.lineTo(x + prow, y + h);
+      ctx.lineTo(x, y + h * 0.5);
+      ctx.closePath();
+    } else if (shape === 'diamond') {
+      // Faceted 3D cut-diamond crystal (for Split Prism bricks!)
+      const cx = x + w * 0.5;
+      const cy = y + h * 0.5;
+      const topW = w * 0.28;
+      ctx.moveTo(cx - topW, y - 1.5);
+      ctx.lineTo(cx + topW, y - 1.5);
+      ctx.lineTo(x + w + 1, cy);
+      ctx.lineTo(cx + topW, y + h + 1.5);
+      ctx.lineTo(cx - topW, y + h + 1.5);
+      ctx.lineTo(x - 1, cy);
+      ctx.closePath();
+    } else if (shape === 'chamfer' || shape === 'vault') {
+      // 8-sided chamfered emerald-cut jewel ingot / heavy octagonal vault
+      const cut = shape === 'vault' ? Math.min(w, h) * 0.28 : Math.min(w, h) * 0.24;
+      ctx.moveTo(x + cut, y);
+      ctx.lineTo(x + w - cut, y);
+      ctx.lineTo(x + w, y + cut);
+      ctx.lineTo(x + w, y + h - cut);
+      ctx.lineTo(x + w - cut, y + h);
+      ctx.lineTo(x + cut, y + h);
+      ctx.lineTo(x, y + h - cut);
+      ctx.lineTo(x, y + cut);
+      ctx.closePath();
+    } else {
+      // Sculpted pillowed 3D arcade jewel block
+      ctx.roundRect(x, y, w, h, Math.min(9, h * 0.32));
+    }
+  }
+
   private draw3DCrystalBrick(ctx: CanvasRenderingContext2D, br: Brick, slideOffsetPx: number): void {
     const pal = getBrickPalette(br);
     const flash = br.hitFlash ?? 0;
     const pop = br.spawnPop ?? 0;
     const jolt = flash > 0 ? Math.sin(flash * Math.PI * 3) * 2.8 : 0;
-    const specialPulse = br.kind !== 'normal' ? 1 + Math.sin(this.animTime * 7.5 + br.id) * 0.032 : 1;
-    const scale = (1 + Math.sin(flash * Math.PI) * 0.1) * (1 - pop * 0.35) * specialPulse;
+    const specialPulse = br.kind !== 'normal' ? 1 + Math.sin(this.animTime * 7.2 + br.id) * 0.032 : 1;
+    const scale = (1 + Math.sin(flash * Math.PI) * 0.11) * (1 - pop * 0.35) * specialPulse;
 
-    const rawX = br.c * this.cellW + 3 + jolt;
-    const rawY = br.r * this.cellH + 10 - (br.r > 0 ? slideOffsetPx : slideOffsetPx * 0.6);
-    const bw = this.cellW - 6;
-    const bh = this.cellH - 6;
+    const rawX = br.c * this.cellW + 2.5 + jolt;
+    const rawY = br.r * this.cellH + 9 - (br.r > 0 ? slideOffsetPx : slideOffsetPx * 0.6);
+    const bw = this.cellW - 5;
+    const bh = this.cellH - 8;
+    const depth = br.kind === 'boss' ? 7.5 : 6.2;
+
+    // Distinct 3D geometry silhouettes by brick kind + crisp geometric variety for normal bricks!
+    const shape: 'chamfer' | 'hex' | 'pillow' | 'diamond' | 'vault' =
+      br.kind === 'split'
+        ? 'diamond'
+        : br.kind === 'bomb' || br.kind === 'boss'
+          ? 'vault'
+          : br.kind === 'laser-h' || br.kind === 'laser-v'
+            ? 'chamfer'
+            : (['chamfer', 'pillow', 'hex'] as const)[(br.id + br.c) % 3];
 
     ctx.save();
     ctx.translate(rawX + bw / 2, rawY + bh / 2);
     ctx.scale(scale, scale);
     const x = -bw / 2;
-    const y = -bh / 2;
-    const rad = 8;
+    const y = -bh / 2 - 1.5;
 
-    // 1. Vibrant neon glow + grounded 3D shadow
+    // 0. Protruding 3D metallic emitter nozzles for Laser-H / Laser-V bricks
+    if (br.kind === 'laser-h') {
+      const glowPulse = 0.65 + 0.35 * Math.sin(this.animTime * 11 + br.id);
+      for (const dir of [-1, 1]) {
+        const nx = dir < 0 ? x - 3.5 : x + bw - 2;
+        ctx.fillStyle = '#001d4a';
+        ctx.beginPath();
+        ctx.roundRect(nx, -4.5 + depth * 0.55, 5.5, 9, 2);
+        ctx.fill();
+        ctx.fillStyle = '#d4fcff';
+        ctx.strokeStyle = '#003db8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(nx, -5, 5.5, 9, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = `rgba(0, 245, 255, ${glowPulse})`;
+        ctx.beginPath();
+        ctx.arc(dir < 0 ? nx + 1.2 : nx + 4.3, -0.5, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (br.kind === 'laser-v') {
+      const glowPulse = 0.65 + 0.35 * Math.sin(this.animTime * 11 + br.id);
+      for (const dir of [-1, 1]) {
+        const ny = dir < 0 ? y - 3.5 : y + bh + depth - 3.5;
+        ctx.fillStyle = '#ffd1f7';
+        ctx.strokeStyle = '#5e00b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-6, ny, 12, 5, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 71, 214, ${glowPulse})`;
+        ctx.beginPath();
+        ctx.arc(0, ny + 2.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 1. Grounded neon contact glow & deep 3D cast drop shadow
     ctx.save();
     ctx.shadowColor = pal.glow;
     ctx.shadowBlur = br.kind !== 'normal' ? 18 : 11;
-    ctx.fillStyle = pal.base;
-    ctx.beginPath();
-    ctx.roundRect(x, y + 3.5, bw, bh, rad);
+    ctx.fillStyle = 'rgba(4, 2, 18, 0.72)';
+    this.traceBrickShape(ctx, shape, x, y + depth + 2, bw, bh);
     ctx.fill();
     ctx.restore();
 
-    // 2. Outer hyper-saturated beveled crystal body
-    const outerGrad = ctx.createLinearGradient(x, y, x, y + bh);
-    outerGrad.addColorStop(0, pal.top);
-    outerGrad.addColorStop(0.22, pal.faceTop);
-    outerGrad.addColorStop(0.84, pal.faceBot);
-    outerGrad.addColorStop(1, pal.side);
-    ctx.fillStyle = outerGrad;
-    ctx.beginPath();
-    ctx.roundRect(x, y, bw, bh, rad);
-    ctx.fill();
-
-    // 3. Thick jewel outline
-    ctx.strokeStyle = br.kind === 'boss' ? '#ffd400' : pal.outline;
-    ctx.lineWidth = br.kind === 'boss' ? 2.4 : 1.7;
+    // 2. TRUE 3D EXTRUDED BOTTOM & SIDE DEPTH WALL (thick tangible 3D block height!)
+    const sideGrad = ctx.createLinearGradient(x, y + bh * 0.4, x + bw, y + bh + depth);
+    sideGrad.addColorStop(0, pal.side);
+    sideGrad.addColorStop(0.5, pal.base);
+    sideGrad.addColorStop(1, pal.outline);
+    ctx.fillStyle = sideGrad;
+    // Bridge vertical side walls cleanly between top deck and bottom extrusion
+    const sideStep = Math.ceil(depth);
+    for (let d = sideStep; d >= 1; d -= 2) {
+      this.traceBrickShape(ctx, shape, x, y + d, bw, bh);
+      ctx.fill();
+    }
+    // Crisp dark base contour + glossy specular bevel line along lower extrusion wall
+    ctx.strokeStyle = pal.outline;
+    ctx.lineWidth = 1.5;
+    this.traceBrickShape(ctx, shape, x, y + depth, bw, bh);
     ctx.stroke();
 
-    // 4. Faceted top gloss bevel & diagonal crystal sheen
+    // Specular edge reflection along front-left chamfer wall
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x + bw * 0.16, y + bh + 0.5);
+    ctx.lineTo(x + bw * 0.16, y + bh + depth - 1);
+    ctx.moveTo(x + bw * 0.84, y + bh + 0.5);
+    ctx.lineTo(x + bw * 0.84, y + bh + depth - 1);
+    ctx.stroke();
+
+    // 3. RAISED 3D TOP BEVEL DECK (saturated jewel outer rim!)
+    const outerGrad = ctx.createLinearGradient(x, y, x + bw * 0.25, y + bh);
+    outerGrad.addColorStop(0, '#ffffff');
+    outerGrad.addColorStop(0.14, pal.top);
+    outerGrad.addColorStop(0.52, pal.faceTop);
+    outerGrad.addColorStop(0.88, pal.faceBot);
+    outerGrad.addColorStop(1, pal.side);
+    ctx.fillStyle = outerGrad;
+    this.traceBrickShape(ctx, shape, x, y, bw, bh);
+    ctx.fill();
+
+    // 4. MULTI-FACET 3D CUT-GEM BEVELS & RAISED INNER TABLE!
+    const insetX = Math.min(5.2, bw * 0.14);
+    const insetY = Math.min(4.2, bh * 0.19);
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x + 2, y + 2, bw - 4, bh - 4, rad - 2);
+    this.traceBrickShape(ctx, shape, x, y, bw, bh);
     ctx.clip();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.fillRect(x, y, bw, 4.5);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+
+    // Top lit specular bevel facet
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.beginPath();
-    ctx.moveTo(x + 2, y + bh);
-    ctx.lineTo(x + bw * 0.46, y);
-    ctx.lineTo(x + bw * 0.68, y);
-    ctx.lineTo(x + bw * 0.24, y + bh);
+    ctx.moveTo(x - 2, y - 2);
+    ctx.lineTo(x + bw + 2, y - 2);
+    ctx.lineTo(x + bw - insetX, y + insetY);
+    ctx.lineTo(x + insetX, y + insetY);
     ctx.closePath();
     ctx.fill();
 
-    // Progressive crystalline fracture cracks
+    // Left sunlit crystal bevel facet
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(x - 2, y - 2);
+    ctx.lineTo(x + insetX, y + insetY);
+    ctx.lineTo(x + insetX, y + bh - insetY);
+    ctx.lineTo(x - 2, y + bh + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bottom shadowed crystal bevel facet
+    ctx.fillStyle = 'rgba(8, 2, 26, 0.36)';
+    ctx.beginPath();
+    ctx.moveTo(x - 2, y + bh + 2);
+    ctx.lineTo(x + insetX, y + bh - insetY);
+    ctx.lineTo(x + bw - insetX, y + bh - insetY);
+    ctx.lineTo(x + bw + 2, y + bh + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right shaded crystal bevel facet
+    ctx.fillStyle = 'rgba(8, 2, 26, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x + bw + 2, y - 2);
+    ctx.lineTo(x + bw + 2, y + bh + 2);
+    ctx.lineTo(x + bw - insetX, y + bh - insetY);
+    ctx.lineTo(x + bw - insetX, y + insetY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Raised inner 3D crystal table face
+    const tblGrad = ctx.createLinearGradient(x, y + insetY, x, y + bh - insetY);
+    tblGrad.addColorStop(0, pal.faceTop);
+    tblGrad.addColorStop(0.55, pal.faceBot);
+    tblGrad.addColorStop(1, pal.side);
+    ctx.fillStyle = tblGrad;
+    this.traceBrickShape(ctx, shape, x + insetX, y + insetY, bw - insetX * 2, bh - insetY * 2);
+    ctx.fill();
+
+    // Subtle crisp inner table highlight rim
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+    ctx.lineWidth = 1.1;
+    this.traceBrickShape(ctx, shape, x + insetX, y + insetY, bw - insetX * 2, bh - insetY * 2);
+    ctx.stroke();
+
+    // Diagonal wet-glass crystal reflection sweep across top deck
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + bh);
+    ctx.lineTo(x + bw * 0.42, y);
+    ctx.lineTo(x + bw * 0.62, y);
+    ctx.lineTo(x + bw * 0.22, y + bh);
+    ctx.closePath();
+    ctx.fill();
+
+    // Progressive crystalline fracture cracks as HP drops
     if (br.maxHp >= 3 && br.hp <= br.maxHp * 0.6) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.lineWidth = 1.45;
       ctx.beginPath();
       ctx.moveTo(x + 4, y + 4);
-      ctx.lineTo(x + bw * 0.36, y + bh * 0.48);
-      ctx.lineTo(x + bw * 0.26, y + bh - 4);
+      ctx.lineTo(x + bw * 0.34, y + bh * 0.45);
+      ctx.lineTo(x + bw * 0.24, y + bh - 4);
       if (br.hp <= br.maxHp * 0.35) {
         ctx.moveTo(x + bw - 4, y + bh - 4);
-        ctx.lineTo(x + bw * 0.66, y + bh * 0.5);
+        ctx.lineTo(x + bw * 0.68, y + bh * 0.52);
         ctx.lineTo(x + bw * 0.78, y + 4);
       }
       ctx.stroke();
     }
     ctx.restore();
 
-    // 5. Crisp Vector Special Brick Emblems (Bomb / Laser / Split / Boss!)
+    // Crisp top deck outline
+    ctx.strokeStyle = br.kind === 'boss' ? '#ffd400' : br.kind === 'bomb' ? '#ffd400' : pal.outline;
+    ctx.lineWidth = br.kind === 'boss' || br.kind === 'bomb' ? 2.1 : 1.5;
+    this.traceBrickShape(ctx, shape, x, y, bw, bh);
+    ctx.stroke();
+
+    // 5. PERIMETER 3D SPECIAL DETAILS (Center stays 100% clear for the bold 3D number!)
     if (br.kind === 'bomb') {
-      ctx.strokeStyle = '#ffd400';
-      ctx.lineWidth = 2.2;
+      // Caution gold hazard stripes along the 3D bottom extrusion wall + live sparking 3D bomb fuse at top-right!
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(x + 1.5, y + 1.5, bw - 3, bh - 3, rad - 1);
-      ctx.stroke();
-      // Glossy vector bomb + flickering live golden fuse spark!
-      const bx = x + 10.5;
-      ctx.fillStyle = '#181024';
+      ctx.roundRect(x + 8, y + bh + 1, bw - 16, 4.4, 2);
+      ctx.clip();
+      ctx.fillStyle = '#180c24';
+      ctx.fillRect(x + 8, y + bh + 1, bw - 16, 4.4);
+      ctx.fillStyle = '#ffd400';
+      for (let sx = x + 6; sx < x + bw - 6; sx += 7) {
+        ctx.beginPath();
+        ctx.moveTo(sx, y + bh + 6);
+        ctx.lineTo(sx + 3.5, y + bh + 6);
+        ctx.lineTo(sx + 6, y + bh + 0.5);
+        ctx.lineTo(sx + 2.5, y + bh + 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Mini glossy black 3D bomb cap tucked cleanly in top-left chamfer corner
+      ctx.fillStyle = '#180c24';
       ctx.beginPath();
-      ctx.arc(bx, 1.5, 5.5, 0, Math.PI * 2);
+      ctx.arc(x + 8.5, y + 8.5, 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(bx - 1.8, -0.5, 1.6, 0, Math.PI * 2);
+      ctx.arc(x + 7.2, y + 7.2, 1.3, 0, Math.PI * 2);
       ctx.fill();
+
+      // Sparking metallic mini-fuse on upper-right rim
+      const fx = x + bw - 6;
+      const fy = y + 3;
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(bx + 2, -3.5);
-      ctx.quadraticCurveTo(bx + 5, -7, bx + 7, -5.5);
-      ctx.stroke();
-      ctx.fillStyle = this.animTime % 0.24 < 0.12 ? '#ffffff' : '#ffd400';
-      ctx.beginPath();
-      ctx.arc(bx + 7, -5.5, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (br.kind === 'laser-h' || br.kind === 'laser-v') {
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(x + 1.5, y + 1.5, bw - 3, bh - 3, rad - 1);
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 13px Nunito, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(br.kind === 'laser-h' ? '⇄' : '⇅', x + 5, 0.5);
-    } else if (br.kind === 'split') {
-      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(x + 1.5, y + 1.5, bw - 3, bh - 3, rad - 1);
+      ctx.moveTo(fx - 3, fy + 2);
+      ctx.quadraticCurveTo(fx + 1, fy - 4, fx + 4, fy - 2.5);
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 13px Nunito, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('✦', x + 5.5, 0.5);
-    } else if (br.kind === 'boss') {
-      const frac = Math.max(0, Math.min(1, br.hp / br.maxHp));
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(x + 4, y + bh - 5, bw - 8, 3);
-      ctx.fillStyle = '#ffd400';
-      ctx.fillRect(x + 4, y + bh - 5, (bw - 8) * frac, 3);
-      // Crisp vector golden crown
-      const cx = x + 10;
-      ctx.fillStyle = '#ffd400';
+      const spk = this.animTime % 0.22 < 0.11;
+      ctx.fillStyle = spk ? '#ffffff' : '#ffea00';
       ctx.beginPath();
-      ctx.moveTo(cx - 5.5, 4);
-      ctx.lineTo(cx - 5.5, -3);
-      ctx.lineTo(cx - 2.5, 0.5);
-      ctx.lineTo(cx, -4.5);
-      ctx.lineTo(cx + 2.5, 0.5);
-      ctx.lineTo(cx + 5.5, -3);
-      ctx.lineTo(cx + 5.5, 4);
+      ctx.arc(fx + 4, fy - 2.5, spk ? 3.2 : 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (br.kind === 'laser-h' || br.kind === 'laser-v') {
+      // Glowing perimeter chevron ticks on outer rim
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      if (br.kind === 'laser-h') {
+        ctx.moveTo(x + 3.5, y + bh * 0.5);
+        ctx.lineTo(x + 8, y + bh * 0.5 - 3.5);
+        ctx.lineTo(x + 8, y + bh * 0.5 + 3.5);
+        ctx.moveTo(x + bw - 3.5, y + bh * 0.5);
+        ctx.lineTo(x + bw - 8, y + bh * 0.5 - 3.5);
+        ctx.lineTo(x + bw - 8, y + bh * 0.5 + 3.5);
+      } else {
+        ctx.moveTo(0, y + 2.5);
+        ctx.lineTo(-4, y + 6.5);
+        ctx.lineTo(4, y + 6.5);
+        ctx.moveTo(0, y + bh - 2.5);
+        ctx.lineTo(-4, y + bh - 6.5);
+        ctx.lineTo(4, y + bh - 6.5);
+      }
+      ctx.fill();
+    } else if (br.kind === 'split') {
+      // Prismatic sparkling star glints on left & right diamond wings!
+      const gl = 0.6 + 0.4 * Math.sin(this.animTime * 9 + br.id);
+      for (const sx of [x + 6, x + bw - 6]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          const rr = (k % 2 === 0 ? 4.2 : 1.5) * gl;
+          if (k === 0) ctx.moveTo(sx + Math.cos(a) * rr, y + bh * 0.5 + Math.sin(a) * rr);
+          else ctx.lineTo(sx + Math.cos(a) * rr, y + bh * 0.5 + Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (br.kind === 'boss') {
+      // 4 bolted 3D golden corner rivets + gleaming golden crown mounted at top rim + recessed HP bar in extrusion wall!
+      ctx.fillStyle = '#ffd400';
+      ctx.strokeStyle = '#702a00';
+      ctx.lineWidth = 1;
+      for (const [rx, ry] of [
+        [x + 6, y + 6],
+        [x + bw - 6, y + 6],
+        [x + 6, y + bh - 6],
+        [x + bw - 6, y + bh - 6],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // 3D golden crown crest perched cleanly atop the brick
+      ctx.fillStyle = '#ffea00';
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-7, y + 1);
+      ctx.lineTo(-8, y - 5.5);
+      ctx.lineTo(-3.2, y - 2);
+      ctx.lineTo(0, y - 7.5);
+      ctx.lineTo(3.2, y - 2);
+      ctx.lineTo(8, y - 5.5);
+      ctx.lineTo(7, y + 1);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+
+      // Integrated recessed HP meter along the 3D bottom extrusion wall
+      const frac = Math.max(0, Math.min(1, br.hp / br.maxHp));
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(x + 7, y + bh + 1.5, bw - 14, 3.8);
+      ctx.fillStyle = '#ffd400';
+      ctx.fillRect(x + 7, y + bh + 1.5, (bw - 14) * frac, 3.8);
     }
+
+    // Corner diamond specular twinkle on every normal crystal
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.beginPath();
+    ctx.arc(x + insetX + 1.5, y + insetY + 1, 1.6, 0, Math.PI * 2);
+    ctx.fill();
 
     // White impact flash
     if (flash > 0) {
       ctx.globalAlpha = flash * 0.78;
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.roundRect(x, y, bw, bh, rad);
+      this.traceBrickShape(ctx, shape, x, y, bw, bh);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
 
-    // Crisp HP counter
-    const textX = br.kind !== 'normal' ? 7 : 0;
-    ctx.fillStyle = 'rgba(10, 6, 30, 0.45)';
+    // 6. BOLD 3D EXTRUDED NUMBER DEAD-CENTER IN THE MIDDLE OF THE BRICK!
+    const hpStr = String(br.hp);
+    const fontSize = hpStr.length >= 3 ? 13 : hpStr.length === 2 ? 15 : 16.5;
+    const numY = y + bh * 0.5 + 0.5;
+
+    // Soft dark crystal-well halo behind centered digits so even bright gold bricks read razor-sharp!
+    const well = ctx.createRadialGradient(0, numY, 1, 0, numY, 15);
+    well.addColorStop(0, 'rgba(8, 3, 24, 0.54)');
+    well.addColorStop(0.7, 'rgba(8, 3, 24, 0.22)');
+    well.addColorStop(1, 'rgba(8, 3, 24, 0)');
+    ctx.fillStyle = well;
     ctx.beginPath();
-    ctx.roundRect(textX - 12, -8, 24, 16, 6);
+    ctx.ellipse(0, numY, 15, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 13px Fredoka, Nunito, sans-serif';
+    ctx.font = `900 ${fontSize}px Fredoka, Nunito, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(br.hp), textX, 0.5);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // 3D Extruded Numeral Base Shadow (thick 3D drop extrusion!)
+    ctx.lineWidth = 4.2;
+    ctx.strokeStyle = '#070216';
+    ctx.strokeText(hpStr, 0, numY + 2.2);
+    ctx.fillStyle = '#070216';
+    ctx.fillText(hpStr, 0, numY + 2.2);
+
+    // Crisp comic-bevel outline around upper numeral face
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = pal.outline;
+    ctx.strokeText(hpStr, 0, numY);
+
+    // Metallic/Glossy 3D vertical numeral gradient!
+    const numGrad = ctx.createLinearGradient(0, numY - fontSize * 0.5, 0, numY + fontSize * 0.5);
+    if (br.kind === 'boss') {
+      numGrad.addColorStop(0, '#ffffff');
+      numGrad.addColorStop(0.45, '#fff59d');
+      numGrad.addColorStop(1, '#ffb300');
+    } else {
+      numGrad.addColorStop(0, '#ffffff');
+      numGrad.addColorStop(0.58, '#f8fbff');
+      numGrad.addColorStop(1, '#cbeeff');
+    }
+    ctx.fillStyle = numGrad;
+    ctx.fillText(hpStr, 0, numY);
+
+    ctx.restore();
+  }
+
+  /**
+   * Sculpted, Floating 3D Shaped Power-Up Models (NO plain circles!):
+   * - 'ball': Chunky 3D Extruded Emerald Plus-Cross Crystal (+1)
+   * - 'fire': Sculpted 3D Blazing Teardrop Multi-Tongue Flame Gem
+   * - 'zap-h': 3D Electric Cyan Twin-Winged Horizontal Plasma Bolt
+   * - 'zap-v': 3D Electric Magenta-Gold Jagged Vertical Thunderbolt
+   */
+  private draw3DPowerUp(ctx: CanvasRenderingContext2D, o: BonusOrb, ox: number, oy: number): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 6.8 + o.id * 1.3);
+    const bob = Math.sin(this.animTime * 4.2 + o.id * 1.7) * 2.4;
+    const boost = 1 + (o.pulseFlash ?? 0) * 0.36;
+
+    ctx.save();
+    ctx.translate(ox, oy + bob);
+    ctx.scale(boost, boost);
+
+    if (o.kind === 'ball') {
+      // 1. 3D EXTRUDED EMERALD PLUS-CROSS CRYSTAL (+1 Extra Ball!)
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 21 + pulse * 4);
+      aura.addColorStop(0, 'rgba(186, 255, 216, 0.85)');
+      aura.addColorStop(0.55, 'rgba(0, 255, 123, 0.38)');
+      aura.addColorStop(1, 'rgba(0, 255, 123, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 + pulse * 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tracePlus = (dy: number) => {
+        const a = 5.4;
+        const b = 13.8;
+        ctx.beginPath();
+        ctx.moveTo(-a, -b + dy);
+        ctx.lineTo(a, -b + dy);
+        ctx.lineTo(a, -a + dy);
+        ctx.lineTo(b, -a + dy);
+        ctx.lineTo(b, a + dy);
+        ctx.lineTo(a, a + dy);
+        ctx.lineTo(a, b + dy);
+        ctx.lineTo(-a, b + dy);
+        ctx.lineTo(-a, a + dy);
+        ctx.lineTo(-b, a + dy);
+        ctx.lineTo(-b, -a + dy);
+        ctx.lineTo(-a, -a + dy);
+        ctx.closePath();
+      };
+
+      // 3D thick dark-emerald extrusion wall
+      ctx.fillStyle = '#004d20';
+      ctx.lineJoin = 'round';
+      tracePlus(4.2);
+      ctx.fill();
+      ctx.strokeStyle = '#002910';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Main luminous 3D emerald crystal face
+      const g = ctx.createLinearGradient(-10, -14, 10, 14);
+      g.addColorStop(0, '#e8fff2');
+      g.addColorStop(0.32, '#00ff7b');
+      g.addColorStop(0.75, '#00b84c');
+      g.addColorStop(1, '#00702c');
+      ctx.fillStyle = g;
+      tracePlus(0);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+
+      // Top bevel sheen on vertical & horizontal arms
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(-3.6, -12, 7.2, 4);
+      ctx.fillRect(-12, -3.6, 7.5, 3);
+
+      // Orbiting bright sparkle speck
+      const ang = this.animTime * 3.8 + o.id;
+      ctx.fillStyle = '#fff9b0';
+      ctx.beginPath();
+      ctx.arc(Math.cos(ang) * 15, Math.sin(ang) * 15, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp embossed "+1" right in center
+      ctx.font = '900 10.5px Fredoka, Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#003816';
+      ctx.strokeText('+1', 0, 0.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('+1', 0, 0.5);
+    } else if (o.kind === 'fire') {
+      // 2. SCULPTED 3D BLAZING MULTI-TONGUE FLAME GEM!
+      const flicker = Math.sin(this.animTime * 14 + o.id) * 1.4;
+      const aura = ctx.createRadialGradient(0, 1, 3, 0, 1, 22 + pulse * 4);
+      aura.addColorStop(0, 'rgba(255, 240, 120, 0.92)');
+      aura.addColorStop(0.55, 'rgba(255, 92, 0, 0.48)');
+      aura.addColorStop(1, 'rgba(255, 24, 58, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 1, 22 + pulse * 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const traceFlame = (dy: number) => {
+        ctx.beginPath();
+        ctx.moveTo(0, -16 - flicker + dy);
+        ctx.bezierCurveTo(6.5, -10 + dy, 13.5, -3 + dy, 13, 4.5 + dy);
+        ctx.bezierCurveTo(12.5, 11.5 + dy, 6.5, 14.5 + dy, 0, 14.5 + dy);
+        ctx.bezierCurveTo(-6.5, 14.5 + dy, -12.5, 11.5 + dy, -13, 4.5 + dy);
+        ctx.bezierCurveTo(-13.5, -2.5 + dy, -9, -8.5 + dy, -6.2, -10.5 + dy);
+        ctx.quadraticCurveTo(-6.5, -4.5 + dy, -3.5, -4 + dy);
+        ctx.quadraticCurveTo(-5, -11.5 + dy, 0, -16 - flicker + dy);
+        ctx.closePath();
+      };
+
+      // Thick ruby-obsidian 3D extruded base
+      ctx.fillStyle = '#6b0012';
+      traceFlame(3.8);
+      ctx.fill();
+
+      // Blazing 3D molten flame body
+      const fg = ctx.createRadialGradient(-2, 3, 1.5, 0, 2, 16);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.28, '#fff04d');
+      fg.addColorStop(0.62, '#ff6d00');
+      fg.addColorStop(1, '#c80024');
+      ctx.fillStyle = fg;
+      traceFlame(0);
+      ctx.fill();
+      ctx.strokeStyle = '#fff5a6';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+
+      // Inner white-gold incandescent heart tongue
+      ctx.fillStyle = '#fffde7';
+      ctx.beginPath();
+      ctx.moveTo(0, -4.5);
+      ctx.bezierCurveTo(5.5, 1, 6.5, 7.5, 0, 10.5);
+      ctx.bezierCurveTo(-6.5, 7.5, -5.5, 1, 0, -4.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rising floating spark ember
+      const emY = -17 - ((this.animTime * 18 + o.id * 5) % 8);
+      ctx.fillStyle = '#fff9b0';
+      ctx.beginPath();
+      ctx.arc(Math.sin(this.animTime * 9) * 4, emY, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (o.kind === 'zap-h') {
+      // 3. 3D WINGED HORIZONTAL PLASMA DIAMOND BOLT (◄⚡►)
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 22 + pulse * 4);
+      aura.addColorStop(0, 'rgba(200, 252, 255, 0.9)');
+      aura.addColorStop(0.55, 'rgba(0, 229, 255, 0.45)');
+      aura.addColorStop(1, 'rgba(0, 110, 255, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 + pulse * 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const traceWing = (dy: number) => {
+        ctx.beginPath();
+        ctx.moveTo(-17.5, dy);
+        ctx.lineTo(-7, -10.5 + dy);
+        ctx.lineTo(-4.5, -5.5 + dy);
+        ctx.lineTo(4.5, -5.5 + dy);
+        ctx.lineTo(7, -10.5 + dy);
+        ctx.lineTo(17.5, dy);
+        ctx.lineTo(7, 10.5 + dy);
+        ctx.lineTo(4.5, 5.5 + dy);
+        ctx.lineTo(-4.5, 5.5 + dy);
+        ctx.lineTo(-7, 10.5 + dy);
+        ctx.closePath();
+      };
+
+      // Deep 3D extruded sapphire base
+      ctx.fillStyle = '#002c80';
+      ctx.lineJoin = 'round';
+      traceWing(4);
+      ctx.fill();
+
+      // Electric cyan 3D metallic face
+      const zg = ctx.createLinearGradient(0, -11, 0, 11);
+      zg.addColorStop(0, '#ffffff');
+      zg.addColorStop(0.32, '#00f5ff');
+      zg.addColorStop(0.75, '#0077ff');
+      zg.addColorStop(1, '#0038a8');
+      ctx.fillStyle = zg;
+      traceWing(0);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+
+      // Glowing white horizontal plasma core beam across the wings
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-10.5, -2.1, 21, 4.2, 2.1);
+      ctx.fill();
+    } else {
+      // 4. 3D JAGGED ELECTRIC THUNDERBOLT (Vertical Plasma Laser!)
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 22 + pulse * 4);
+      aura.addColorStop(0, 'rgba(255, 215, 250, 0.92)');
+      aura.addColorStop(0.55, 'rgba(255, 51, 204, 0.45)');
+      aura.addColorStop(1, 'rgba(130, 0, 255, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 + pulse * 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const traceBolt = (dy: number) => {
+        ctx.beginPath();
+        ctx.moveTo(3.5, -15.5 + dy);
+        ctx.lineTo(-10.5, 1.5 + dy);
+        ctx.lineTo(-1.5, 1.5 + dy);
+        ctx.lineTo(-5.5, 15.5 + dy);
+        ctx.lineTo(10.5, -2 + dy);
+        ctx.lineTo(1.5, -2 + dy);
+        ctx.closePath();
+      };
+
+      // Deep 3D extruded violet shadow wall
+      ctx.fillStyle = '#480082';
+      ctx.lineJoin = 'round';
+      traceBolt(4.2);
+      ctx.fill();
+
+      // Vibrant electric magenta-gold 3D thunderbolt face
+      const bg = ctx.createLinearGradient(-8, -15, 8, 15);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.28, '#ffea00');
+      bg.addColorStop(0.65, '#ff33cc');
+      bg.addColorStop(1, '#7c00ff');
+      ctx.fillStyle = bg;
+      traceBolt(0);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+
+      // Inner white lightning vein highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(1.2, -10);
+      ctx.lineTo(-4.5, -0.5);
+      ctx.lineTo(2.5, -0.5);
+      ctx.lineTo(-2, 9.5);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
@@ -1688,47 +2210,11 @@ export class BrickBreakerEngine {
       ctx.restore();
     }
 
-    // 3. Interactive Mid-Volley Power-Up Orbs (+1, Zap-H, Zap-V, Fireball!)
-    const orbPulse = 0.5 + 0.5 * Math.sin(this.animTime * 7.5);
+    // 3. Sculpted 3D Shaped Power-Up Models (3D Emerald +1 Cross, 3D Flame, 3D Winged Plasma Bolt, 3D Thunderbolt!)
     for (const o of this.orbs) {
       const ox = (o.c + 0.5) * this.cellW;
       const oy = (o.r + 0.5) * this.cellH + 10 - (o.r > 0 ? slideEase : slideEase * 0.6);
-      const col =
-        o.kind === 'ball' ? '#00ff7b' : o.kind === 'fire' ? '#ff7b00' : o.kind === 'zap-h' ? '#00f5ff' : '#ff47d6';
-      const dark =
-        o.kind === 'ball' ? '#007a32' : o.kind === 'fire' ? '#b8001f' : o.kind === 'zap-h' ? '#0049cc' : '#7a00b8';
-      const label = o.kind === 'ball' ? '+1' : o.kind === 'fire' ? '🔥' : o.kind === 'zap-h' ? '⇄' : '⇅';
-      const boost = 1 + (o.pulseFlash ?? 0) * 0.35;
-
-      ctx.save();
-      ctx.translate(ox, oy);
-      ctx.scale(boost, boost);
-      ctx.strokeStyle = col;
-      ctx.globalAlpha = 0.5 + orbPulse * 0.5;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, 14 + orbPulse * 3.2, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.globalAlpha = 1;
-      const g = ctx.createRadialGradient(-3.5, -3.5, 1.5, 0, 0, 12);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.38, col);
-      g.addColorStop(1, dark);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 11px Fredoka, Nunito, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, 0, 0.5);
-      ctx.restore();
+      this.draw3DPowerUp(ctx, o, ox, oy);
     }
 
     // 4. Danger Warning Line

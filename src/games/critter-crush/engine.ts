@@ -487,7 +487,7 @@ export class CritterCrushEngine {
         </div>
         <h1 class="cc-title">Critter Crush</h1>
         <p class="cc-subtitle">Match adorable animated critters, candies, ocean pals &amp; gems!</p>
-        <canvas class="cc-preview-canvas" width="420" height="128" data-ref="preview"></canvas>
+        <canvas class="cc-preview-canvas" width="840" height="256" data-ref="preview"></canvas>
         <div class="cc-home-progress">
           <div class="cc-home-progress-top">
             <span>🌟 Level <strong>${this.save.unlockedLevel}</strong> / ${TOTAL_CRUSH_LEVELS} • ${theme.name}</span>
@@ -1822,11 +1822,14 @@ export class CritterCrushEngine {
     if (this.view === 'home' && this.previewCanvas) {
       const pctx = this.previewCanvas.getContext('2d');
       if (pctx) {
+        pctx.save();
+        pctx.setTransform(2, 0, 0, 2, 0, 0);
         pctx.clearRect(0, 0, 420, 128);
-        for (let i = 0; i < 4; i++) {
-          const bounce = Math.sin(this.timeSec * 3.2 + i * 1.1) * 5;
-          drawCrushPiece(pctx, this.save.theme, i, 'none', 64 + i * 98, 66 + bounce, 36, this.timeSec, i * 1.4, 1, false);
+        for (let i = 0; i < 6; i++) {
+          const bounce = Math.sin(this.timeSec * 3.2 + i * 0.95) * 4.5;
+          drawCrushPiece(pctx, this.save.theme, i, 'none', 42 + i * 67, 68 + bounce, 28, this.timeSec, i * 1.4, 1, false);
         }
+        pctx.restore();
       }
       return;
     }
