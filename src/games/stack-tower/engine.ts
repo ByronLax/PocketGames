@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { StackTowerAudio } from './audio';
 import { StackTowerScene3D } from './scene3d';
 import './stack-tower.css';
@@ -106,6 +107,8 @@ export class StackTowerEngine {
   private speed = 136;
   private score = 0;
   private perfectStreak = 0;
+  private maxRunStreak = 0;
+  private wasNewBest = false;
   private perfectTextTimer = 0;
   private cameraLayer = 0;
   private towerBounce = 0;
@@ -252,6 +255,8 @@ export class StackTowerEngine {
     this.modal = 'none';
     this.score = 0;
     this.perfectStreak = 0;
+    this.maxRunStreak = 0;
+    this.wasNewBest = false;
     this.perfectTextTimer = 0;
     this.towerBounce = 0;
     this.cameraLayer = 0;
@@ -295,6 +300,7 @@ export class StackTowerEngine {
     if (Math.abs(delta) <= diff.perfectTol) {
       // PERFECT 3D SNAP!
       this.perfectStreak += 1;
+      if (this.perfectStreak > this.maxRunStreak) this.maxRunStreak = this.perfectStreak;
       this.perfectTextTimer = 1;
       let newW = prev.w;
       let newD = prev.d;
@@ -405,6 +411,7 @@ export class StackTowerEngine {
     this.speed = Math.min(diff.maxSpeed, diff.baseSpeed + this.score * diff.speedStep);
     if (this.score > (this.save.bestByDiff[diff.id] ?? 0)) {
       this.save.bestByDiff[diff.id] = this.score;
+      this.wasNewBest = true;
     }
     if (this.score > this.save.bestScore) {
       this.save.bestScore = this.score;
@@ -441,39 +448,33 @@ export class StackTowerEngine {
     if (this.view === 'home') {
       const home = document.createElement('div');
       home.className = 'st-home';
+      const heroSrc = publicAssetUrl('models/stack-tower/hero.png');
+      const curTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
       home.innerHTML = `
         <div class="st-top">
           <button class="st-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
+          <div class="st-record-chip">🏆 <span>Best ${this.save.bestScore}</span></div>
           <button class="st-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="st-hero">
-          <div class="st-logo">
-            <svg width="82" height="82" viewBox="0 0 88 88">
-              <!-- True 3D Isometric Candy Tower Icon -->
-              <polygon points="44,58 76,44 76,56 44,70" fill="#0284c7"/>
-              <polygon points="44,58 12,44 12,56 44,70" fill="#38bdf8"/>
-              <polygon points="44,30 76,44 44,58 12,44" fill="#bae6fd"/>
-              <polygon points="44,44 70,32 70,43 44,55" fill="#be185d"/>
-              <polygon points="44,44 18,32 18,43 44,55" fill="#ec4899"/>
-              <polygon points="44,20 70,32 44,44 18,32" fill="#fbcfe8"/>
-              <polygon points="44,30 64,21 64,31 44,40" fill="#ca8a04"/>
-              <polygon points="44,30 24,21 24,31 44,40" fill="#facc15"/>
-              <polygon points="44,12 64,21 44,30 24,21" fill="#fef08a"/>
-            </svg>
+          <div class="st-hero-stage">
+            <div class="st-hero-glow"></div>
+            <img class="st-hero-img" src="${heroSrc}" alt="Stack Tower 3D" draggable="false" />
+            <span class="st-edition-badge">3D EDITION</span>
           </div>
-          <h1 class="st-title">Stack Tower 3D</h1>
-          <p class="st-sub">Tap with precision to stack glossy 3D isometric candy blocks into the stars!</p>
+          <h1 class="st-title">Stack Tower</h1>
+          <p class="st-sub">Tap with precision to stack glossy 3D rainbow blocks into the sky!</p>
           <div class="st-diff-bar" role="group" aria-label="Difficulty">
             ${DIFFICULTIES.map((d) => `<button class="st-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Best ${this.save.bestByDiff[d.id] ?? 0}</span></button>`).join('')}
           </div>
-          <div class="st-diff-note">${diff.desc}</div>
+          <div class="st-diff-note">${diff.desc} • Theme: <strong>${curTheme.name}</strong></div>
         </div>
         <div class="st-actions">
-          <button class="st-play-cta" data-act="play">PLAY ${diff.label.toUpperCase()}</button>
+          <button class="st-play-cta" data-act="play"><span class="st-cta-icon">▶</span><span>PLAY ${diff.label.toUpperCase()}</span></button>
           <div class="st-home-grid">
-            <button class="st-sec-btn" data-act="themes">Themes</button>
-            <button class="st-sec-btn" data-act="settings">Sound</button>
-            <button class="st-sec-btn" data-act="how">How to Play</button>
+            <button class="st-sec-btn" data-act="themes"><span class="st-sec-ic">🎨</span><span>Themes</span></button>
+            <button class="st-sec-btn" data-act="settings"><span class="st-sec-ic">🔊</span><span>Sound</span></button>
+            <button class="st-sec-btn" data-act="how"><span class="st-sec-ic">❓</span><span>Guide</span></button>
           </div>
         </div>
       `;
@@ -626,12 +627,41 @@ export class StackTowerEngine {
       `;
     } else if (this.modal === 'gameover') {
       const diff = this.getDiff();
+      const diffBest = this.save.bestByDiff[diff.id] ?? 0;
+      const tiers = [
+        { min: 0, next: 10, label: 'Cloud Hopper', icon: '☁️' },
+        { min: 10, next: 20, label: 'Sky Builder', icon: '🏗️' },
+        { min: 20, next: 35, label: 'Tower Architect', icon: '🏛️' },
+        { min: 35, next: 60, label: 'Stratosphere King', icon: '👑' },
+        { min: 60, next: 100, label: 'Starlight Legend', icon: '🌟' },
+      ];
+      const tier = [...tiers].reverse().find((t) => this.score >= t.min) ?? tiers[0];
+      const pct = Math.min(100, Math.round(((this.score - tier.min) / Math.max(1, tier.next - tier.min)) * 100));
+      card.classList.add('st-modal-result');
       card.innerHTML = `
-        <div class="st-modal-head"><h2 class="st-modal-title">Tower Complete!</h2></div>
-        <p style="margin:0;font-weight:800;text-align:center;">${diff.label} Height: <strong>${this.score}</strong> • Best: <strong>${this.save.bestByDiff[diff.id] ?? 0}</strong></p>
-        ${!this.revived ? `<button class="st-btn-primary" data-act="revive">Restore Full Block &amp; Continue (AD)</button>` : ''}
-        <button class="st-btn-sec" data-act="retry">Play Again</button>
-        <button class="st-btn-sec" data-act="home">Change Difficulty</button>
+        <div class="st-result-banner">
+          <div class="st-result-emblem">${this.wasNewBest ? '👑' : tier.icon}</div>
+          ${this.wasNewBest ? `<div class="st-new-best-pill">NEW ${diff.label.toUpperCase()} RECORD!</div>` : `<div class="st-rank-pill">${tier.icon} ${tier.label}</div>`}
+          <h2 class="st-result-title">Tower Complete!</h2>
+        </div>
+        <div class="st-score-showcase">
+          <span class="st-score-showcase-label">FINAL HEIGHT</span>
+          <strong class="st-score-showcase-val">${this.score}</strong>
+        </div>
+        <div class="st-stat-row">
+          <div class="st-stat-tile"><span>${diff.label} Best</span><strong>${diffBest}</strong></div>
+          <div class="st-stat-tile"><span>Best Streak</span><strong>×${this.maxRunStreak}</strong></div>
+          <div class="st-stat-tile"><span>All-Time</span><strong>${this.save.bestScore}</strong></div>
+        </div>
+        <div class="st-progress-wrap">
+          <div class="st-progress-labels"><span>${tier.label}</span><span>Next: ${tier.next}</span></div>
+          <div class="st-progress-track"><div class="st-progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="st-modal-actions">
+          ${!this.revived ? `<button class="st-btn-primary st-btn-revive" data-act="revive">✨ Restore Full Block &amp; Continue <span class="st-ad-tag">AD</span></button>` : ''}
+          <button class="st-btn-primary" data-act="retry">▶ Play Again</button>
+          <button class="st-btn-sec" data-act="home">🏠 Home &amp; Difficulty</button>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;

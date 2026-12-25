@@ -171,6 +171,205 @@ function createExitSignTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createOuterWorldTexture(theme: ParkingThemeId): THREE.CanvasTexture {
+  const size = 1024;
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext('2d')!;
+
+  // World plane is 20x20 centered at (0,0) -> 1 world unit = 51.2 px; center = 512
+  const U = size / 20;
+  const wx = (x: number) => 512 + x * U;
+  const wz = (z: number) => 512 + z * U;
+
+  if (theme === 'harbor') {
+    // Rich tropical marina water with soft turquoise depth gradient & coastal ripples
+    const waterGrad = ctx.createLinearGradient(0, 0, size, size);
+    waterGrad.addColorStop(0, '#0284c7');
+    waterGrad.addColorStop(0.5, '#0369a1');
+    waterGrad.addColorStop(1, '#075985');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle shimmering harbor wave arcs
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (let r = 0; r < 18; r++) {
+      for (let c = 0; c < 12; c++) {
+        const rx = ((c * 94 + (r % 2) * 47) % (size - 40)) + 20;
+        const ry = r * 58 + 20;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 20, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+    }
+
+    // Wooden marina pier boardwalk apron framing the parking deck
+    const px = wx(-4.1);
+    const pz = wz(-4.1);
+    const pw = 8.2 * U;
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(px - 8, pz - 8, pw + 16, pw + 16);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(px, pz, pw, pw);
+    ctx.strokeStyle = 'rgba(69, 26, 3, 0.35)';
+    ctx.lineWidth = 2;
+    for (let y = pz; y < pz + pw; y += 11) {
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + pw, y);
+      ctx.stroke();
+    }
+
+    // Connecting marina causeway exit bridge on right (+X)
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(wx(3.2), wz(-1.15), 7 * U, 1.3 * U);
+    ctx.strokeStyle = '#fde047';
+    ctx.setLineDash([18, 16]);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(wx(3.6), wz(-0.5));
+    ctx.lineTo(size, wz(-0.5));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (theme === 'night-drive') {
+    // Sleek downtown midnight district with tiled stone plazas & neon boulevard!
+    ctx.fillStyle = '#070c18';
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle dark architectural plaza pavers
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= size; i += 32) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+
+    // Outer sidewalk promenade halo
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(wx(-4.2), wz(-4.2), 8.4 * U, 8.4 * U);
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.42)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(wx(-4.1), wz(-4.1), 8.2 * U, 8.2 * U);
+
+    // Connecting downtown avenue along right side (X = 4.1..6.3)
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(wx(4.15), 0, 2.3 * U, size);
+    ctx.strokeStyle = '#facc15';
+    ctx.setLineDash([20, 18]);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(wx(5.3), 0);
+    ctx.lineTo(wx(5.3), size);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Neon glowing zebra crosswalk stripes across the right avenue at EXIT
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+    for (let k = 0; k < 5; k++) {
+      ctx.fillRect(wx(4.32 + k * 0.4), wz(-1.35), 0.22 * U, 0.34 * U);
+      ctx.fillRect(wx(4.32 + k * 0.4), wz(0.05), 0.22 * U, 0.34 * U);
+    }
+
+    // Glowing pink/cyan park garden beds on west & south boulevards
+    ctx.fillStyle = '#0f293a';
+    ctx.fillRect(wx(-6.8), wz(-3.6), 2.2 * U, 7.2 * U);
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(wx(-6.8), wz(-3.6), 2.2 * U, 7.2 * U);
+  } else {
+    // TOY CITY: Manicured sunlit park lawn with mowing stripes, stone paths, & city boulevard!
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle crisp lawn-mowing stripes across the park meadow
+    ctx.fillStyle = '#16a34a';
+    for (let i = -size; i < size * 2; i += 54) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 27, 0);
+      ctx.lineTo(i - 260 + 27, size);
+      ctx.lineTo(i - 260, size);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Warm cream stone pedestrian plaza / walkway surrounding the parking lot
+    ctx.fillStyle = '#e7e5e4';
+    ctx.fillRect(wx(-4.15), wz(-4.15), 8.3 * U, 8.3 * U);
+    ctx.strokeStyle = 'rgba(120, 113, 108, 0.22)';
+    ctx.lineWidth = 2;
+    for (let x = wx(-4.15); x <= wx(4.15); x += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x, wz(-4.15));
+      ctx.lineTo(x, wz(4.15));
+      ctx.stroke();
+    }
+    for (let y = wz(-4.15); y <= wz(4.15); y += 24) {
+      ctx.beginPath();
+      ctx.moveTo(wx(-4.15), y);
+      ctx.lineTo(wx(4.15), y);
+      ctx.stroke();
+    }
+
+    // Connecting 2-lane Toy City Boulevard running along right side (X = 4.15..6.45)
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(wx(4.15), 0, 2.3 * U, size);
+    // White avenue shoulder lines
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(wx(4.24), 0, 4, size);
+    ctx.fillRect(wx(6.35), 0, 4, size);
+    // Dashed yellow center divider
+    ctx.strokeStyle = '#facc15';
+    ctx.setLineDash([22, 18]);
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(wx(5.3), 0);
+    ctx.lineTo(wx(5.3), size);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Crisp white pedestrian zebra crosswalks bracketing the EXIT intersection
+    ctx.fillStyle = '#f8fafc';
+    for (let k = 0; k < 5; k++) {
+      ctx.fillRect(wx(4.36 + k * 0.39), wz(-1.42), 0.22 * U, 0.36 * U);
+      ctx.fillRect(wx(4.36 + k * 0.39), wz(0.08), 0.22 * U, 0.36 * U);
+    }
+
+    // Cozy park walking path curving along bottom park lawn (Z = 4.8..5.55)
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(wx(-7), wz(4.75), 11.2 * U, 0.72 * U);
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(wx(-7), wz(4.75), 11.2 * U, 0.72 * U);
+
+    // Cheerful tiny painted wildflower clusters on the lawn
+    const flowerCols = ['#fef08a', '#f472b6', '#ffffff', '#fb923c'];
+    for (let i = 0; i < 65; i++) {
+      const fx = ((i * 197 + 43) % (size - 80)) + 40;
+      const fy = ((i * 313 + 71) % (size - 80)) + 40;
+      // Keep flowers off the lot & boulevard
+      if (fx > wx(-4.2) && fx < wx(6.6) && fy > wz(-4.2) && fy < wz(4.2)) continue;
+      if (fx > wx(4.1) && fx < wx(6.5)) continue;
+      ctx.fillStyle = flowerCols[i % flowerCols.length];
+      ctx.beginPath();
+      ctx.arc(fx, fy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function createHeadlightBeamTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
@@ -216,6 +415,7 @@ export class ParkingJamScene3D {
 
   private asphaltMesh: THREE.Mesh;
   private asphaltTex: THREE.CanvasTexture;
+  private outerWorldTex: THREE.CanvasTexture;
   private exitApronMesh: THREE.Mesh;
   private outerGroundMesh: THREE.Mesh;
   private curbMeshes: THREE.Mesh[] = [];
@@ -227,6 +427,10 @@ export class ParkingJamScene3D {
   private gateOpenCurrent = 0;
   private lampBulbs: THREE.MeshStandardMaterial[] = [];
   private treeRoots: { obj: THREE.Object3D; phase: number }[] = [];
+  private cityPropsGroup = new THREE.Group();
+  private harborPropsGroup = new THREE.Group();
+  private buildingWindows: THREE.MeshStandardMaterial[] = [];
+  private boatRoots: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
 
   private vehicles = new Map<number, VehicleInstance>();
   private loadingIds = new Set<number>();
@@ -294,7 +498,7 @@ export class ParkingJamScene3D {
     this.scene.add(this.rimLight);
 
     this.scene.add(this.worldGroup);
-    this.worldGroup.add(this.lotGroup, this.propsGroup, this.carsGroup, this.fxGroup);
+    this.worldGroup.add(this.lotGroup, this.propsGroup, this.cityPropsGroup, this.harborPropsGroup, this.carsGroup, this.fxGroup);
 
     this.beamGeom = new THREE.PlaneGeometry(1.32, 0.88);
     this.beamGeom.rotateX(-Math.PI / 2);
@@ -302,15 +506,16 @@ export class ParkingJamScene3D {
     this.exitSignTex = createExitSignTexture();
     this.beamTex = createHeadlightBeamTexture();
     this.asphaltTex = createAsphaltTexture(initialTheme);
+    this.outerWorldTex = createOuterWorldTexture(initialTheme);
 
-    // 1. Rich outer ground plane (lush grass meadow / deep harbor ocean / midnight plaza)
-    const outerGeo = new THREE.PlaneGeometry(26, 26);
+    // 1. Rich textured outer diorama world (park meadow + boulevard / harbor water / night plaza)
+    const outerGeo = new THREE.PlaneGeometry(20, 20);
     outerGeo.rotateX(-Math.PI / 2);
     this.outerGroundMesh = new THREE.Mesh(
       outerGeo,
-      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ map: this.outerWorldTex, roughness: 0.82, metalness: 0.04 }),
     );
-    this.outerGroundMesh.position.y = -0.08;
+    this.outerGroundMesh.position.y = -0.05;
     this.outerGroundMesh.receiveShadow = true;
     this.lotGroup.add(this.outerGroundMesh);
 
@@ -365,17 +570,34 @@ export class ParkingJamScene3D {
 
   private async loadDioramaProps(): Promise<void> {
     try {
-      const [treeScene, lampScene, gateScene, archScene] = await Promise.all([
-        loadGlbClone('models/parking-jam/prop_tree.glb'),
+      const [
+        treeScene,
+        lampScene,
+        gateScene,
+        archScene,
+        buildingScene,
+        benchScene,
+        boatScene,
+        coneScene,
+      ] = await Promise.all([
+        loadGlbClone('models/parking-jam/prop_tree.glb?v=2'),
         loadGlbClone('models/parking-jam/prop_lamp.glb'),
         loadGlbClone('models/parking-jam/prop_gate.glb'),
         loadGlbClone('models/parking-jam/prop_exit_arch.glb'),
+        loadGlbClone('models/parking-jam/prop_building.glb'),
+        loadGlbClone('models/parking-jam/prop_bush_bench.glb'),
+        loadGlbClone('models/parking-jam/prop_boat.glb'),
+        loadGlbClone('models/parking-jam/prop_cone.glb'),
       ]);
       if (this.disposed) {
         disposeObject3D(treeScene, false);
         disposeObject3D(lampScene, false);
         disposeObject3D(gateScene, false);
         disposeObject3D(archScene, false);
+        disposeObject3D(buildingScene, false);
+        disposeObject3D(benchScene, false);
+        disposeObject3D(boatScene, false);
+        disposeObject3D(coneScene, false);
         return;
       }
 
@@ -443,19 +665,100 @@ export class ParkingJamScene3D {
       signPlate.rotation.y = -Math.PI / 2;
       this.propsGroup.add(signPlate);
 
-      this.syncNightLights(this.currentTheme);
+      // Traffic cones accenting EXIT curb & lot corners
+      const coneCoords: [number, number][] = [
+        [3.26, 0.14],
+        [3.26, -1.24],
+        [-3.26, 2.35],
+      ];
+      coneCoords.forEach(([x, z], idx) => {
+        const cn = idx === 0 ? coneScene : coneScene.clone(true);
+        cn.position.set(x, 0.11, z);
+        this.propsGroup.add(cn);
+      });
+
+      // OUTER NEIGHBORHOOD BUILDINGS (Toy City & Night Drive themes)
+      const buildingSpecs: { x: number; z: number; rotY: number; scale: number; wall: number; awning: number }[] = [
+        { x: -2.45, z: -4.75, rotY: 0, scale: 1.05, wall: 0xfb7185, awning: 0xe11d48 }, // Coral Café
+        { x: 0.2, z: -4.85, rotY: 0, scale: 1.12, wall: 0xfbbf24, awning: 0x0284c7 },   // Sunny Bakery
+        { x: 2.65, z: -4.72, rotY: 0, scale: 1.0, wall: 0x38bdf8, awning: 0x16a34a },   // Sky Shop
+        { x: -4.85, z: -1.65, rotY: Math.PI / 2, scale: 1.02, wall: 0xa78bfa, awning: 0xec4899 }, // Lavender Boutique
+        { x: -4.85, z: 1.45, rotY: Math.PI / 2, scale: 0.98, wall: 0x34d399, awning: 0xf97316 },  // Mint Florist
+      ];
+      buildingSpecs.forEach((bs, idx) => {
+        const b = idx === 0 ? buildingScene : buildingScene.clone(true);
+        b.position.set(bs.x, -0.04, bs.z);
+        b.rotation.y = bs.rotY;
+        b.scale.setScalar(bs.scale);
+        b.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            const mesh = n as THREE.Mesh;
+            const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+            mesh.material = mat;
+            if (mat.name === 'BuildingWall') {
+              mat.color.set(bs.wall);
+            } else if (mat.name === 'AwningPrimary') {
+              mat.color.set(bs.awning);
+            } else if (mat.name === 'BuildingWindow') {
+              this.buildingWindows.push(mat);
+            }
+          }
+        });
+        this.cityPropsGroup.add(b);
+      });
+
+      // PARK BENCH & FLOWER BUSH VIGNETTES framing the south & west park borders
+      const benchSpecs: [number, number, number][] = [
+        [-1.4, 4.18, Math.PI],
+        [1.4, 4.18, Math.PI],
+        [-4.15, 3.2, Math.PI / 2],
+      ];
+      benchSpecs.forEach(([x, z, rotY], idx) => {
+        const bn = idx === 0 ? benchScene : benchScene.clone(true);
+        bn.position.set(x, -0.03, z);
+        bn.rotation.y = rotY;
+        bn.scale.setScalar(0.95);
+        this.cityPropsGroup.add(bn);
+      });
+
+      // HARBOR SAILBOATS gently bobbing on the water border (Harbor Marina theme!)
+      const boatSpecs: [number, number, number, number][] = [
+        [-5.1, -2.1, 0.45, 1.08],
+        [-4.95, 2.5, -0.35, 0.96],
+        [1.1, -5.0, 0.15, 1.05],
+        [-1.8, 5.05, 2.85, 1.0],
+      ];
+      boatSpecs.forEach(([x, z, rotY, sc], idx) => {
+        const bt = idx === 0 ? boatScene : boatScene.clone(true);
+        bt.position.set(x, -0.04, z);
+        bt.rotation.y = rotY;
+        bt.scale.setScalar(sc);
+        this.harborPropsGroup.add(bt);
+        this.boatRoots.push({ obj: bt, baseY: -0.04, phase: idx * 1.7 });
+      });
+
+      this.syncThemeProps(this.currentTheme);
     } catch (err) {
       console.warn('[ParkingJam3D] Diorama prop load warning:', err);
     }
   }
 
-  private syncNightLights(theme: ParkingThemeId): void {
+  private syncThemeProps(theme: ParkingThemeId): void {
     const isNight = theme === 'night-drive';
+    const isHarbor = theme === 'harbor';
+    this.cityPropsGroup.visible = !isHarbor;
+    this.harborPropsGroup.visible = isHarbor;
+
     for (const mat of this.lampBulbs) {
       mat.emissiveIntensity = isNight ? 4.2 : 0.25;
     }
     for (const pt of this.lampLights) {
       pt.intensity = isNight ? 6.5 : 0.0;
+    }
+    for (const wmat of this.buildingWindows) {
+      wmat.emissive?.set(isNight ? 0xfbbf24 : 0x38bdf8);
+      wmat.emissiveIntensity = isNight ? 2.4 : 0.05;
+      wmat.color.set(isNight ? 0xfef08a : 0x38bdf8);
     }
   }
 
@@ -470,24 +773,18 @@ export class ParkingJamScene3D {
     aMat.map = this.asphaltTex;
     aMat.needsUpdate = true;
 
+    this.outerWorldTex.dispose();
+    this.outerWorldTex = createOuterWorldTexture(theme);
+    const gMat = this.outerGroundMesh.material as THREE.MeshStandardMaterial;
+    gMat.map = this.outerWorldTex;
+    gMat.color.set(0xffffff);
+    gMat.roughness = isHarbor ? 0.28 : isNight ? 0.78 : 0.85;
+    gMat.metalness = isHarbor ? 0.14 : isNight ? 0.08 : 0.02;
+    gMat.needsUpdate = true;
+
     (this.exitApronMesh.material as THREE.MeshStandardMaterial).color.set(
       isNight ? 0x0b1120 : isHarbor ? 0x132840 : 0x243040,
     );
-
-    const gMat = this.outerGroundMesh.material as THREE.MeshStandardMaterial;
-    if (isHarbor) {
-      gMat.color.set(0x0284c7);
-      gMat.roughness = 0.24;
-      gMat.metalness = 0.14;
-    } else if (isNight) {
-      gMat.color.set(0x050914);
-      gMat.roughness = 0.9;
-      gMat.metalness = 0.04;
-    } else {
-      gMat.color.set(0x22c55e);
-      gMat.roughness = 0.88;
-      gMat.metalness = 0.0;
-    }
 
     const curbColor = isHarbor ? 0xd97706 : isNight ? 0x1e293b : 0xdbe4ee;
     for (const cm of this.curbMeshes) {
@@ -526,7 +823,7 @@ export class ParkingJamScene3D {
       this.renderer.toneMappingExposure = 0.96;
     }
 
-    this.syncNightLights(theme);
+    this.syncThemeProps(theme);
   }
 
   private getModelKey(info: ParkingCarRenderInfo): string {
@@ -883,10 +1180,17 @@ export class ParkingJamScene3D {
     const snap = this.lastSnapshot;
     const isNight = this.currentTheme === 'night-drive';
 
-    // Gentle living breeze swaying the stylized trees
+    // Gentle living breeze swaying trees + bobbing harbor sailboats!
     for (const tr of this.treeRoots) {
       tr.obj.rotation.z = Math.sin(this.elapsed * 1.9 + tr.phase) * 0.032;
       tr.obj.rotation.x = Math.cos(this.elapsed * 1.5 + tr.phase) * 0.022;
+    }
+    if (this.harborPropsGroup.visible) {
+      for (const bt of this.boatRoots) {
+        bt.obj.position.y = bt.baseY + Math.sin(this.elapsed * 1.8 + bt.phase) * 0.045;
+        bt.obj.rotation.z = Math.sin(this.elapsed * 1.35 + bt.phase) * 0.06;
+        bt.obj.rotation.x = Math.cos(this.elapsed * 1.1 + bt.phase) * 0.04;
+      }
     }
 
     if (snap) {
@@ -1013,10 +1317,15 @@ export class ParkingJamScene3D {
     this.sparkGeom.dispose();
     this.beamGeom.dispose();
     this.asphaltTex.dispose();
+    this.outerWorldTex.dispose();
     this.exitSignTex.dispose();
     this.beamTex.dispose();
     disposeObject3D(this.lotGroup, true);
     disposeObject3D(this.propsGroup, false);
+    disposeObject3D(this.cityPropsGroup, false);
+    disposeObject3D(this.harborPropsGroup, false);
+    this.boatRoots = [];
+    this.buildingWindows = [];
     this.envRT.dispose();
     this.renderer.dispose();
   }

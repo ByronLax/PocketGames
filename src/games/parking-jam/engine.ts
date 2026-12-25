@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { ParkingJamAudio } from './audio';
 import { getParkingLevel, TOTAL_PARKING_LEVELS, type ParkingCarDef } from './levels';
 import { ParkingJamScene3D } from './scene3d';
@@ -117,6 +118,7 @@ export class ParkingJamEngine {
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
   private levelPage = 0;
+  private clearedLevel = 1;
   private parMoves = 4;
   private cars: Car[] = [];
   private history: Car[][] = [];
@@ -330,10 +332,11 @@ export class ParkingJamEngine {
   private checkWin(): void {
     const hero = this.cars.find((c) => c.hero);
     if (hero && hero.c + hero.len === 6 && this.exitRaf === null) {
+      this.clearedLevel = this.save.level;
       this.audio.heroEscapeFanfare();
       this.scene3d?.spawnExitCelebration();
       this.sdk.vibrate?.('success');
-      this.save.level += 1;
+      this.save.level = Math.min(TOTAL_PARKING_LEVELS, this.save.level + 1);
       if (this.save.level > this.save.unlockedLevel) {
         this.save.unlockedLevel = this.save.level;
       }
@@ -377,60 +380,39 @@ export class ParkingJamEngine {
     if (this.view === 'home') {
       const home = document.createElement('div');
       home.className = 'pj-home';
+      const heroSrc = publicAssetUrl('models/parking-jam/hero.png');
+      const pct = Math.min(100, Math.round((this.save.unlockedLevel / TOTAL_PARKING_LEVELS) * 100));
+      const chapter = Math.floor((this.save.level - 1) / 30) + 1;
+      const curTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
       home.innerHTML = `
         <div class="pj-top">
           <button class="pj-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
+          <div class="pj-chapter-chip">Ch. ${chapter} • ${curTheme.name}</div>
           <button class="pj-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="pj-hero">
-          <div class="pj-logo">
-            <svg width="82" height="82" viewBox="0 0 88 88">
-              <defs>
-                <linearGradient id="pj-red" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#fda4af"/>
-                  <stop offset="45%" stop-color="#f43f5e"/>
-                  <stop offset="100%" stop-color="#be123c"/>
-                </linearGradient>
-                <linearGradient id="pj-bus" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#bae6fd"/>
-                  <stop offset="50%" stop-color="#0ea5e9"/>
-                  <stop offset="100%" stop-color="#0369a1"/>
-                </linearGradient>
-              </defs>
-              <!-- 3D Blue City Bus -->
-              <rect x="55" y="12" width="22" height="64" rx="7" fill="#0c4a6e"/>
-              <rect x="55" y="9" width="22" height="63" rx="7" fill="url(#pj-bus)"/>
-              <rect x="58" y="16" width="16" height="40" rx="4" fill="#38bdf8" opacity="0.7"/>
-              <rect x="61" y="21" width="10" height="10" rx="2.5" fill="#e0f2fe"/>
-              <rect x="61" y="37" width="10" height="10" rx="2.5" fill="#e0f2fe"/>
-              <rect x="57" y="60" width="18" height="8" rx="3" fill="#1e293b"/>
-              <circle cx="61" cy="71" r="2.2" fill="#fef08a"/>
-              <circle cx="71" cy="71" r="2.2" fill="#fef08a"/>
-              <!-- 3D Red Sports Car -->
-              <rect x="11" y="39" width="10" height="4" rx="1.5" fill="#0f172a"/>
-              <rect x="33" y="39" width="10" height="4" rx="1.5" fill="#0f172a"/>
-              <rect x="11" y="65" width="10" height="4" rx="1.5" fill="#0f172a"/>
-              <rect x="33" y="65" width="10" height="4" rx="1.5" fill="#0f172a"/>
-              <rect x="7" y="45" width="42" height="24" rx="9" fill="#881337"/>
-              <rect x="7" y="41" width="42" height="24" rx="9" fill="url(#pj-red)"/>
-              <rect x="14" y="51" width="28" height="4" rx="2" fill="#ffffff" opacity="0.85"/>
-              <rect x="15" y="44" width="20" height="18" rx="5" fill="#1e293b"/>
-              <rect x="18" y="45" width="11" height="16" rx="4" fill="#fb7185"/>
-              <ellipse cx="47" cy="46" rx="2" ry="3.2" fill="#fef08a"/>
-              <ellipse cx="47" cy="60" rx="2" ry="3.2" fill="#fef08a"/>
-            </svg>
+          <div class="pj-hero-stage">
+            <div class="pj-hero-glow"></div>
+            <img class="pj-hero-img" src="${heroSrc}" alt="Parking Jam 3D" draggable="false" />
+            <span class="pj-edition-badge">3D DIORAMA</span>
           </div>
           <h1 class="pj-title">Parking Jam</h1>
-          <p class="pj-sub">Slide 3D cars, taxis &amp; city buses out of the way to free your red sports car!</p>
-          <div style="font-weight:800;">Level ${this.save.level} / ${TOTAL_PARKING_LEVELS}</div>
+          <p class="pj-sub">Slide 3D cars, taxis &amp; city buses out of the lot to free your sports car!</p>
+          <div class="pj-home-progress">
+            <div class="pj-home-progress-top">
+              <span>🚦 Level <strong>${this.save.level}</strong> of ${TOTAL_PARKING_LEVELS}</span>
+              <span>${pct}% Unlocked</span>
+            </div>
+            <div class="pj-progress-track"><div class="pj-progress-fill" style="width:${pct}%"></div></div>
+          </div>
         </div>
         <div class="pj-actions">
-          <button class="pj-play-cta" data-act="play">PLAY LEVEL ${this.save.level}</button>
+          <button class="pj-play-cta" data-act="play"><span class="pj-cta-ic">▶</span><span>PLAY LEVEL ${this.save.level}</span></button>
           <div class="pj-home-grid">
-            <button class="pj-sec-btn" data-act="levels">Levels (${TOTAL_PARKING_LEVELS})</button>
-            <button class="pj-sec-btn" data-act="themes">Themes</button>
-            <button class="pj-sec-btn" data-act="settings">Sound</button>
-            <button class="pj-sec-btn" data-act="how">How to Play</button>
+            <button class="pj-sec-btn" data-act="levels"><span class="pj-sec-ic">🗺️</span><span>Levels (${TOTAL_PARKING_LEVELS})</span></button>
+            <button class="pj-sec-btn" data-act="themes"><span class="pj-sec-ic">🎨</span><span>Themes</span></button>
+            <button class="pj-sec-btn" data-act="settings"><span class="pj-sec-ic">🔊</span><span>Sound</span></button>
+            <button class="pj-sec-btn" data-act="how"><span class="pj-sec-ic">❓</span><span>How to Play</span></button>
           </div>
         </div>
       `;
@@ -735,15 +717,45 @@ export class ParkingJamEngine {
       `;
     } else if (this.modal === 'win') {
       const stars = this.moves <= this.parMoves + 2 ? 3 : this.moves <= this.parMoves + 6 ? 2 : 1;
+      const rating = stars === 3 ? 'PERFECT ESCAPE!' : stars === 2 ? 'SMOOTH DRIVE!' : 'LOT CLEARED!';
+      const pct = Math.min(100, Math.round((this.save.unlockedLevel / TOTAL_PARKING_LEVELS) * 100));
+      card.classList.add('pj-modal-win');
       card.innerHTML = `
-        <div class="pj-modal-head"><h2 class="pj-modal-title">🎉 Jam Cleared!</h2></div>
-        <div style="text-align:center;font-size:2rem;color:#facc15;letter-spacing:6px;text-shadow:0 3px 10px rgba(250,204,21,0.5);">${'★'.repeat(stars)}<span style="opacity:0.25;">${'★'.repeat(3 - stars)}</span></div>
-        <p style="margin:0;text-align:center;font-weight:800;">Escaped in ${this.moves} moves (Par ${this.parMoves})!</p>
-        <button class="pj-btn-primary" data-act="next">Next Level (${this.save.level}) →</button>
+        <div class="pj-win-banner">
+          <div class="pj-win-badge">${rating}</div>
+          <h2 class="pj-win-title">Level ${this.clearedLevel} Cleared!</h2>
+          <div class="pj-stars-stage" aria-label="${stars} out of 3 stars">
+            ${[1, 2, 3].map((n) => `<span class="pj-star ${n <= stars ? 'is-lit' : ''}" style="--d:${n * 90}ms">★</span>`).join('')}
+          </div>
+        </div>
+        <div class="pj-stat-row">
+          <div class="pj-stat-tile"><span>Your Moves</span><strong>${this.moves}</strong></div>
+          <div class="pj-stat-tile"><span>Target Par</span><strong>${this.parMoves}</strong></div>
+          <div class="pj-stat-tile"><span>Progress</span><strong>${pct}%</strong></div>
+        </div>
+        <div class="pj-progress-track"><div class="pj-progress-fill" style="width:${pct}%"></div></div>
+        <div class="pj-win-actions">
+          <button class="pj-btn-primary" data-act="next">Next Level (${this.save.level}) →</button>
+          <div class="pj-win-subrow">
+            <button class="pj-btn-sec" data-act="replay">↺ Replay</button>
+            <button class="pj-btn-sec" data-act="levels">🗺️ Levels</button>
+          </div>
+        </div>
       `;
       card.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('[data-act="next"]')) {
+        const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+        if (act === 'next') {
           void this.sdk.showInterstitial('parking_jam_next_level').then(() => this.startLevel());
+        } else if (act === 'replay') {
+          this.audio.click();
+          this.save.level = this.clearedLevel;
+          this.persist();
+          this.startLevel();
+        } else if (act === 'levels') {
+          this.audio.click();
+          this.levelPage = Math.floor((this.save.level - 1) / 30);
+          this.modal = 'levels';
+          this.renderModal();
         }
       });
     }

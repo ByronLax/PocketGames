@@ -201,10 +201,10 @@ export class StackTowerScene3D {
   private async loadAssets(): Promise<void> {
     try {
       const [slabScene, pedScene, cloudScene, crystalScene] = await Promise.all([
-        loadGlbClone('models/stack-tower/slab_beveled.glb'),
-        loadGlbClone('models/stack-tower/pedestal.glb'),
-        loadGlbClone('models/stack-tower/cloud.glb'),
-        loadGlbClone('models/stack-tower/crystal.glb'),
+        loadGlbClone('models/stack-tower/slab_beveled.glb?v=2'),
+        loadGlbClone('models/stack-tower/pedestal.glb?v=2'),
+        loadGlbClone('models/stack-tower/cloud.glb?v=2'),
+        loadGlbClone('models/stack-tower/crystal.glb?v=2'),
       ]);
       if (this.disposed) {
         disposeObject3D(slabScene, false);
@@ -214,17 +214,31 @@ export class StackTowerScene3D {
         return;
       }
 
-      // Extract flat-chamfered 0.22-tall slab geometry from Blender GLB
+      // Extract flat-chamfered slab geometry and ALWAYS normalize its Y height to exact SLAB_H_3D (0.22)
       let extracted: THREE.BufferGeometry | null = null;
       slabScene.traverse((n) => {
         if (!extracted && (n as THREE.Mesh).isMesh) {
-          extracted = (n as THREE.Mesh).geometry;
+          extracted = (n as THREE.Mesh).geometry.clone();
         }
       });
       if (extracted) {
+        const geom = extracted as THREE.BufferGeometry;
+        geom.computeBoundingBox();
+        const bb = geom.boundingBox;
+        if (bb) {
+          const cx = (bb.min.x + bb.max.x) * 0.5;
+          const cy = (bb.min.y + bb.max.y) * 0.5;
+          const cz = (bb.min.z + bb.max.z) * 0.5;
+          const sx = Math.max(0.001, bb.max.x - bb.min.x);
+          const sy = Math.max(0.001, bb.max.y - bb.min.y);
+          const sz = Math.max(0.001, bb.max.z - bb.min.z);
+          geom.translate(-cx, -cy, -cz);
+          geom.scale(1 / sx, SLAB_H_3D / sy, 1 / sz);
+          geom.computeVertexNormals();
+        }
         const oldGeom = this.slabGeom;
-        this.slabGeom = extracted;
-        this.ownsSlabGeom = false;
+        this.slabGeom = geom;
+        this.ownsSlabGeom = true;
         this.gliderMesh.geometry = this.slabGeom;
         for (const m of this.stackedMeshes.values()) m.geometry = this.slabGeom;
         for (const m of this.chunkPool) m.geometry = this.slabGeom;
