@@ -2,9 +2,9 @@ export type BrickAudioTheme = 'neon-arcade' | 'candy-blocks' | 'ocean-glow';
 
 interface GrooveSpec {
   stepMs: number;
-  bass: readonly number[]; // root per bar (Hz)
-  arp: readonly (readonly number[])[]; // chord tones per bar
-  lead: readonly (number | null)[]; // 32 steps (4 bars of 8 steps)
+  bass: readonly number[];
+  arp: readonly (readonly number[])[];
+  lead: readonly (number | null)[];
   cutoff: number;
   bassType: OscillatorType;
   arpType: OscillatorType;
@@ -14,8 +14,8 @@ interface GrooveSpec {
 
 const GROOVES: Record<BrickAudioTheme, GrooveSpec> = {
   'neon-arcade': {
-    // 124 BPM driving synthwave: Am - F - C - G
-    stepMs: 242,
+    // 128 BPM high-energy neon synthwave: Am - F - C - G
+    stepMs: 234,
     bass: [55.0, 43.65, 65.41, 49.0],
     arp: [
       [220.0, 261.63, 329.63, 440.0],
@@ -24,20 +24,20 @@ const GROOVES: Record<BrickAudioTheme, GrooveSpec> = {
       [196.0, 246.94, 293.66, 392.0],
     ],
     lead: [
-      659.25, null, 659.25, 783.99, null, 880.0, 783.99, null,
+      659.25, null, 659.25, 783.99, null, 880.0, 783.99, 659.25,
       698.46, null, 698.46, 880.0, null, 1046.5, 880.0, null,
-      783.99, null, 783.99, 1046.5, null, 1318.51, 1046.5, null,
-      987.77, null, 880.0, 783.99, 659.25, null, null, null,
+      783.99, null, 783.99, 1046.5, null, 1318.51, 1046.5, 783.99,
+      987.77, null, 880.0, 783.99, 659.25, null, 587.33, null,
     ],
-    cutoff: 2300,
+    cutoff: 2600,
     bassType: 'sawtooth',
-    arpType: 'square',
+    arpType: 'triangle',
     leadType: 'sawtooth',
     fourOnFloor: true,
   },
   'candy-blocks': {
-    // 132 BPM bouncy arcade pop: C - Am - F - G
-    stepMs: 227,
+    // 134 BPM hyper-bouncy arcade sugar pop: C - Am - F - G
+    stepMs: 224,
     bass: [65.41, 55.0, 43.65, 49.0],
     arp: [
       [261.63, 329.63, 392.0, 523.25],
@@ -48,18 +48,18 @@ const GROOVES: Record<BrickAudioTheme, GrooveSpec> = {
     lead: [
       784.0, 880.0, 1046.5, null, 880.0, null, 784.0, 659.25,
       659.25, 784.0, 880.0, null, 784.0, null, 659.25, 523.25,
-      698.46, 880.0, 1046.5, null, 880.0, 698.46, 880.0, null,
+      698.46, 880.0, 1046.5, null, 880.0, 698.46, 880.0, 1046.5,
       783.99, null, 987.77, 783.99, 587.33, null, 783.99, null,
     ],
-    cutoff: 3000,
+    cutoff: 3300,
     bassType: 'triangle',
-    arpType: 'triangle',
-    leadType: 'square',
-    fourOnFloor: false,
+    arpType: 'sine',
+    leadType: 'triangle',
+    fourOnFloor: true,
   },
   'ocean-glow': {
-    // 96 BPM dreamy aquatic arpeggio: Dm9 - Bb - F - C
-    stepMs: 312,
+    // 110 BPM luminous aquatic electro-trance: Dm9 - Bb - F - C
+    stepMs: 272,
     bass: [73.42, 58.27, 87.31, 65.41],
     arp: [
       [293.66, 349.23, 440.0, 523.25],
@@ -68,12 +68,12 @@ const GROOVES: Record<BrickAudioTheme, GrooveSpec> = {
       [261.63, 329.63, 392.0, 523.25],
     ],
     lead: [
-      587.33, null, null, 698.46, null, 880.0, null, 783.99,
-      698.46, null, null, 783.99, null, 932.33, null, 880.0,
-      1046.5, null, 880.0, null, 698.46, null, 880.0, null,
+      587.33, null, 698.46, 880.0, null, 783.99, null, 698.46,
+      698.46, null, 783.99, 932.33, null, 880.0, null, 783.99,
+      1046.5, null, 880.0, null, 698.46, 880.0, 1046.5, null,
       783.99, null, 659.25, null, 523.25, null, null, null,
     ],
-    cutoff: 1700,
+    cutoff: 2200,
     bassType: 'sine',
     arpType: 'sine',
     leadType: 'triangle',
@@ -121,13 +121,12 @@ export class BrickBreakerAudio {
       this.bgmGain.connect(this.masterGain);
       this.masterGain.connect(ctx.destination);
 
-      // Echo bus (feedback delay) for spacey lead / arp tails
       const delay = ctx.createDelay(1.0);
-      delay.delayTime.value = 0.36;
+      delay.delayTime.value = 0.34;
       const fb = ctx.createGain();
-      fb.gain.value = 0.32;
+      fb.gain.value = 0.3;
       const wet = ctx.createGain();
-      wet.gain.value = 0.5;
+      wet.gain.value = 0.48;
       this.delaySend = ctx.createGain();
       this.delaySend.gain.value = 1;
       this.delaySend.connect(delay);
@@ -136,7 +135,7 @@ export class BrickBreakerAudio {
       delay.connect(wet);
       wet.connect(this.bgmGain);
 
-      const len = Math.floor(ctx.sampleRate * 0.6);
+      const len = Math.floor(ctx.sampleRate * 0.65);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -220,18 +219,32 @@ export class BrickBreakerAudio {
     osc.stop(start + dur + 0.04);
   }
 
-  private kick(ctx: AudioContext, dest: AudioNode, start: number, peak = 0.3): void {
+  private sweep(
+    ctx: AudioContext,
+    dest: AudioNode,
+    f1: number,
+    f2: number,
+    type: OscillatorType,
+    start: number,
+    dur: number,
+    peak: number,
+  ): void {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(150, start);
-    osc.frequency.exponentialRampToValueAtTime(42, start + 0.12);
-    g.gain.setValueAtTime(peak, start);
-    g.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(30, f1), start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), start + dur);
+    g.gain.setValueAtTime(0.001, start);
+    g.gain.linearRampToValueAtTime(peak, start + Math.min(0.012, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
     osc.connect(g);
     g.connect(dest);
     osc.start(start);
-    osc.stop(start + 0.18);
+    osc.stop(start + dur + 0.03);
+  }
+
+  private kick(ctx: AudioContext, dest: AudioNode, start: number, peak = 0.3): void {
+    this.sweep(ctx, dest, 160, 40, 'sine', start, 0.15, peak);
   }
 
   private noiseHit(
@@ -279,34 +292,26 @@ export class BrickBreakerAudio {
       flt.frequency.setValueAtTime(s.cutoff, now);
       flt.connect(this.bgmGain);
 
-      // Driving offbeat bass
       const root = s.bass[bar];
-      if (this.theme === 'ocean-glow') {
-        if (sub === 0 || sub === 4) this.voice(ctx, flt, root, s.bassType, now, 0.02, 0.5, 0.3);
-      } else {
-        const pattern = [1, 0.5, 1, 1, 1.5, 1, 2, 1];
-        this.voice(ctx, flt, root * pattern[sub], s.bassType, now, 0.006, 0.2, 0.2);
-      }
+      const pattern = [1, 1, 2, 1, 1.5, 1, 2, 1];
+      this.voice(ctx, flt, root * pattern[sub], s.bassType, now, 0.005, 0.19, 0.21);
 
-      // Rolling arpeggio
       const chord = s.arp[bar];
       const arpNote = chord[(sub * 3 + (sub >> 1)) % chord.length];
-      this.voice(ctx, flt, arpNote, s.arpType, now, 0.004, 0.16, this.theme === 'ocean-glow' ? 0.11 : 0.07, true);
+      this.voice(ctx, flt, arpNote, s.arpType, now, 0.004, 0.16, 0.085, true);
 
-      // Lead hook
       const lead = s.lead[step % s.lead.length];
       if (lead !== null) {
-        this.voice(ctx, flt, lead, s.leadType, now, 0.008, 0.26, 0.085, true);
+        this.voice(ctx, flt, lead, s.leadType, now, 0.007, 0.24, 0.085, true);
       }
 
-      // Drums
       if (s.fourOnFloor ? sub % 2 === 0 : sub === 0 || sub === 3 || sub === 4) {
-        this.kick(ctx, this.bgmGain, now, 0.24);
+        this.kick(ctx, this.bgmGain, now, 0.25);
       }
       if (sub === 2 || sub === 6) {
-        this.noiseHit(ctx, this.bgmGain, now, 0.11, 0.1, 'bandpass', 2000, 0.8);
+        this.noiseHit(ctx, this.bgmGain, now, 0.1, 0.11, 'bandpass', 2100, 0.8);
       }
-      this.noiseHit(ctx, this.bgmGain, now, 0.035, sub % 2 === 1 ? 0.05 : 0.026, 'highpass', 7600);
+      this.noiseHit(ctx, this.bgmGain, now, 0.032, sub % 2 === 1 ? 0.048 : 0.024, 'highpass', 7800);
     };
     tick();
     this.bgmTimer = window.setInterval(tick, GROOVES[this.theme].stepMs);
@@ -327,84 +332,133 @@ export class BrickBreakerAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      this.voice(ctx, dest, 660, 'square', now, 0.003, 0.05, 0.09);
-      this.voice(ctx, dest, 990, 'triangle', now + 0.012, 0.003, 0.05, 0.09);
+      this.sweep(ctx, dest, 560, 920, 'sine', now, 0.055, 0.16);
+      this.voice(ctx, dest, 1200, 'triangle', now + 0.01, 0.002, 0.045, 0.08);
     });
   }
 
-  /** Plasma pew when each ball leaves the turret. */
-  launch(): void {
+  /** Crisp plasma rail-cannon shot! */
+  launch(fire = false): void {
     this.withSfx((ctx, dest, now) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(980, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.09);
-      g.gain.setValueAtTime(0.1, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(g);
-      g.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.12);
+      this.sweep(ctx, dest, fire ? 1150 : 940, fire ? 180 : 260, fire ? 'sawtooth' : 'triangle', now, 0.085, 0.12);
+      if (fire) this.noiseHit(ctx, dest, now, 0.06, 0.08, 'bandpass', 2400, 0.9);
     });
   }
 
-  /** Glassy chime that climbs a pentatonic scale on consecutive hits. */
-  ricochet(step: number): void {
+  /** Crisp wall tick when a ball bounces off neon side rails. */
+  wallBounce(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.voice(ctx, dest, 320, 'sine', now, 0.002, 0.04, 0.06);
+    });
+  }
+
+  /** Musical ascending crystal ping on every brick hit! */
+  ricochet(step: number, fiery = false): void {
     const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
     const f = scale[Math.abs(step) % scale.length];
     this.withSfx((ctx, dest, now) => {
-      this.voice(ctx, dest, f, 'triangle', now, 0.003, 0.16, 0.17);
-      this.voice(ctx, dest, f * 2, 'sine', now, 0.003, 0.1, 0.06);
-      this.noiseHit(ctx, dest, now, 0.02, 0.04, 'highpass', 6000);
+      this.voice(ctx, dest, f, fiery ? 'sawtooth' : 'triangle', now, 0.002, 0.15, fiery ? 0.14 : 0.17);
+      this.voice(ctx, dest, f * 2, 'sine', now, 0.002, 0.11, 0.07);
+      this.noiseHit(ctx, dest, now, 0.022, 0.05, 'highpass', 5800);
     });
   }
 
-  /** Crystal shatter burst when a brick breaks. */
+  /** Glassy crystal shatter burst + bass pop when a brick breaks! */
   shatter(big: boolean): void {
     this.withSfx((ctx, dest, now) => {
-      this.noiseHit(ctx, dest, now, big ? 0.32 : 0.22, big ? 0.28 : 0.2, 'highpass', 3000);
-      this.kick(ctx, dest, now, 0.14);
-      const base = big ? 1318.51 : 1567.98;
-      [0, 0.04, 0.085, 0.13].forEach((d, i) => {
-        this.voice(ctx, dest, base * (1 + i * 0.26), 'sine', now + d, 0.002, 0.16, 0.1);
+      this.noiseHit(ctx, dest, now, big ? 0.34 : 0.22, big ? 0.28 : 0.2, 'highpass', 3200);
+      this.kick(ctx, dest, now, big ? 0.26 : 0.16);
+      const base = big ? 1174.66 : 1480.0;
+      [0, 0.035, 0.075, 0.115].forEach((d, i) => {
+        this.voice(ctx, dest, base * (1 + i * 0.24), 'sine', now + d, 0.002, 0.17, 0.11);
       });
     });
   }
 
-  /** +1 orb collected: bright rising sparkle. */
+  /** Massive 3x3 TNT Bomb Brick detonation! */
+  bombExplosion(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.kick(ctx, dest, now, 0.48);
+      this.sweep(ctx, dest, 185, 36, 'sawtooth', now, 0.34, 0.24);
+      this.noiseHit(ctx, dest, now, 0.45, 0.34, 'lowpass', 1600, 0.7);
+      [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this.voice(ctx, dest, f, 'triangle', now + 0.04 + i * 0.04, 0.003, 0.32, 0.14);
+      });
+    });
+  }
+
+  /** High-voltage sci-fi Plasma Laser Beam zap! */
+  laserBeam(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.sweep(ctx, dest, 2200, 320, 'sawtooth', now, 0.22, 0.16);
+      this.sweep(ctx, dest, 620, 1850, 'sine', now, 0.16, 0.16);
+      this.noiseHit(ctx, dest, now, 0.22, 0.18, 'bandpass', 3400, 1.3);
+    });
+  }
+
+  /** Golden Splitter Prism clone chime! */
+  splitPrism(): void {
+    this.withSfx((ctx, dest, now) => {
+      [880, 1174.66, 1567.98, 2093.0].forEach((f, i) => {
+        this.voice(ctx, dest, f, 'sine', now + i * 0.035, 0.002, 0.22, 0.13);
+      });
+    });
+  }
+
+  /** Super Fireball / Overdrive Fever activation roar + power chord! */
+  overdrive(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.sweep(ctx, dest, 220, 1320, 'sawtooth', now, 0.32, 0.18);
+      this.noiseHit(ctx, dest, now, 0.42, 0.22, 'bandpass', 1600, 0.6);
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this.voice(ctx, dest, f, 'triangle', now + 0.06 + i * 0.05, 0.004, 0.42, 0.17);
+      });
+    });
+  }
+
+  /** +1 / special orb collected chime. */
   orb(): void {
     this.withSfx((ctx, dest, now) => {
       [740, 988, 1318.51].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'triangle', now + i * 0.055, 0.004, 0.2, 0.15);
+        this.voice(ctx, dest, f, 'triangle', now + i * 0.05, 0.003, 0.22, 0.16);
       });
     });
   }
 
-  /** Mega blast for row clear. */
+  /** Orbital Laser Sweep wiping the bottom row! */
   rowClear(): void {
     this.withSfx((ctx, dest, now) => {
-      this.kick(ctx, dest, now, 0.4);
-      this.noiseHit(ctx, dest, now, 0.5, 0.3, 'lowpass', 1800);
-      [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'square', now + 0.05 + i * 0.06, 0.005, 0.3, 0.1);
+      this.kick(ctx, dest, now, 0.44);
+      this.sweep(ctx, dest, 1800, 180, 'sawtooth', now, 0.38, 0.2);
+      this.noiseHit(ctx, dest, now, 0.52, 0.32, 'lowpass', 2200);
+      [392, 523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this.voice(ctx, dest, f, 'triangle', now + 0.05 + i * 0.055, 0.004, 0.34, 0.14);
       });
     });
   }
 
-  /** Wave survived whoosh (rows slide down). */
+  /** Board Clear perfect wave fanfare! */
+  boardClear(): void {
+    this.withSfx((ctx, dest, now) => {
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
+        this.voice(ctx, dest, f, 'triangle', now + i * 0.07, 0.004, 0.44, 0.2);
+        this.voice(ctx, dest, f * 0.5, 'sine', now + i * 0.07, 0.006, 0.38, 0.1);
+      });
+    });
+  }
+
   waveAdvance(): void {
     this.withSfx((ctx, dest, now) => {
-      this.noiseHit(ctx, dest, now, 0.22, 0.09, 'bandpass', 700, 0.7);
-      this.voice(ctx, dest, 196, 'triangle', now, 0.01, 0.2, 0.14);
-      this.voice(ctx, dest, 294, 'triangle', now + 0.07, 0.01, 0.2, 0.12);
+      this.noiseHit(ctx, dest, now, 0.2, 0.08, 'bandpass', 720, 0.7);
+      this.voice(ctx, dest, 220, 'triangle', now, 0.008, 0.18, 0.13);
+      this.voice(ctx, dest, 330, 'triangle', now + 0.06, 0.008, 0.18, 0.12);
     });
   }
 
   revive(): void {
     this.withSfx((ctx, dest, now) => {
       [330, 440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'triangle', now + i * 0.07, 0.006, 0.34, 0.16);
+        this.voice(ctx, dest, f, 'triangle', now + i * 0.065, 0.005, 0.36, 0.17);
       });
     });
   }
@@ -414,7 +468,7 @@ export class BrickBreakerAudio {
       [523.25, 440, 349.23, 261.63, 174.61].forEach((f, i) => {
         this.voice(ctx, dest, f, 'sawtooth', now + i * 0.13, 0.01, 0.34, 0.12);
       });
-      this.kick(ctx, dest, now + 0.62, 0.3);
+      this.kick(ctx, dest, now + 0.62, 0.32);
     });
   }
 
