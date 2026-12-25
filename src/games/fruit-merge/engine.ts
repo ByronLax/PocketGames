@@ -3,8 +3,25 @@ import { FruitMergeAudio } from './audio';
 import './fruit-merge.css';
 
 type ThemeId = 'sunny-picnic' | 'berry-cream' | 'midnight-neon';
+type DifficultyId = 'chill' | 'classic' | 'frenzy';
 type ViewMode = 'home' | 'play';
 type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'evo' | 'gameover';
+
+interface FmDiffSpec {
+  id: DifficultyId;
+  label: string;
+  desc: string;
+  radiusScale: number;
+  bounce: number;
+  scoreMult: number;
+  freePops: number;
+}
+
+const FM_DIFFS: readonly FmDiffSpec[] = [
+  { id: 'chill', label: 'Chill', desc: 'Roomy jar • 2 free Pop boosters', radiusScale: 0.9, bounce: 0.1, scoreMult: 1, freePops: 2 },
+  { id: 'classic', label: 'Classic', desc: 'Authentic kawaii merge physics', radiusScale: 1, bounce: 0.14, scoreMult: 1, freePops: 1 },
+  { id: 'frenzy', label: 'Frenzy', desc: 'Plump bouncy fruits • 1.5× score!', radiusScale: 1.06, bounce: 0.22, scoreMult: 1.5, freePops: 1 },
+];
 
 interface FruitSpec {
   tier: number;
@@ -69,6 +86,8 @@ interface FloatingText {
 
 interface SaveData {
   bestScore: number;
+  bestByDiff: Record<DifficultyId, number>;
+  difficulty: DifficultyId;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -229,13 +248,33 @@ export class FruitMergeEngine {
     this.audio.unlock();
   };
 
+  private getDiff(): FmDiffSpec {
+    return FM_DIFFS.find((d) => d.id === this.save.difficulty) ?? FM_DIFFS[1];
+  }
+
+  private fruitR(tier: number): number {
+    return Math.round(FRUITS[tier].radius * this.getDiff().radiusScale);
+  }
+
   private loadSave(): SaveData {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SaveData>;
+        const best = typeof parsed.bestScore === 'number' ? parsed.bestScore : 0;
+        const diff: DifficultyId =
+          parsed.difficulty === 'chill' || parsed.difficulty === 'classic' || parsed.difficulty === 'frenzy'
+            ? parsed.difficulty
+            : 'classic';
+        const bestByDiff: Record<DifficultyId, number> = {
+          chill: parsed.bestByDiff?.chill ?? 0,
+          classic: parsed.bestByDiff?.classic ?? best,
+          frenzy: parsed.bestByDiff?.frenzy ?? 0,
+        };
         return {
-          bestScore: typeof parsed.bestScore === 'number' ? parsed.bestScore : 0,
+          bestScore: Math.max(best, bestByDiff.chill, bestByDiff.classic, bestByDiff.frenzy),
+          bestByDiff,
+          difficulty: diff,
           theme: parsed.theme && THEMES.some((t) => t.id === parsed.theme) ? parsed.theme : 'sunny-picnic',
           muted: Boolean(parsed.muted),
           sfxVolume: typeof parsed.sfxVolume === 'number' ? parsed.sfxVolume : 0.85,
@@ -245,7 +284,15 @@ export class FruitMergeEngine {
     } catch {
       // ignore storage errors
     }
-    return { bestScore: 0, theme: 'sunny-picnic', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return {
+      bestScore: 0,
+      bestByDiff: { chill: 0, classic: 0, frenzy: 0 },
+      difficulty: 'classic',
+      theme: 'sunny-picnic',
+      muted: false,
+      sfxVolume: 0.85,
+      bgmVolume: 0.4,
+    };
   }
 
   private persistSave(): void {
@@ -291,7 +338,7 @@ export class FruitMergeEngine {
     this.nextTier = this.pickSpawnTier();
     this.dropCooldown = 0;
     this.shakeCooldown = 0;
-    this.freePopsLeft = 1;
+    this.freePopsLeft = this.getDiff().freePops;
     this.revivedThisRun = false;
     this.gameOverTriggered = false;
     this.comboCount = 0;
@@ -351,13 +398,16 @@ export class FruitMergeEngine {
             <circle cx="58" cy="22" r="8" fill="#ff4d6d" stroke="#fff" stroke-width="2.5"/>
           </svg>
         </div>
-        <h1 class="fm-title">Fruit Merge</h1>
-        <p class="fm-subtitle">Drop cute fruits, merge matching pairs, and grow the giant Watermelon!</p>
-        <div class="fm-best-pill">Best Score: <span>${this.save.bestScore.toLocaleString()}</span></div>
+        <h1 class="fm-title">Fruit Merge 3D</h1>
+        <p class="fm-subtitle">Drop glossy 3D jelly fruits, merge matching pairs, and grow the giant Watermelon!</p>
+        <div class="fm-diff-bar" role="group" aria-label="Difficulty">
+          ${FM_DIFFS.map((d) => `<button class="fm-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Best ${(this.save.bestByDiff[d.id] ?? 0).toLocaleString()}</span></button>`).join('')}
+        </div>
+        <div style="font-size:0.78rem;font-weight:800;color:var(--fm-muted);">${this.getDiff().desc}</div>
       </div>
 
       <div class="fm-home-actions">
-        <button class="fm-play-cta" data-act="play">${SVG_PLAY}<span>PLAY NOW</span></button>
+        <button class="fm-play-cta" data-act="play">${SVG_PLAY}<span>PLAY ${this.getDiff().label.toUpperCase()}</span></button>
         <div class="fm-home-grid">
           <button class="fm-secondary-btn" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
           <button class="fm-secondary-btn" data-act="evo">${SVG_POP}<span>Fruits</span></button>
@@ -367,6 +417,15 @@ export class FruitMergeEngine {
     `;
 
     home.addEventListener('click', (e) => {
+      const diffBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-diff]');
+      if (diffBtn?.dataset.diff) {
+        this.audio.unlock();
+        this.audio.click();
+        this.save.difficulty = diffBtn.dataset.diff as DifficultyId;
+        this.persistSave();
+        this.render();
+        return;
+      }
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (!btn) return;
       this.audio.unlock();
@@ -753,8 +812,8 @@ export class FruitMergeEngine {
 
   private tryDropFruit(): void {
     if (this.dropCooldown > 0 || this.gameOverTriggered || this.modal !== 'none') return;
-    const spec = FRUITS[this.currentTier];
-    const x = Math.max(this.jarLeft + spec.radius + 2, Math.min(this.jarRight - spec.radius - 2, this.aimX));
+    const rad = this.fruitR(this.currentTier);
+    const x = Math.max(this.jarLeft + rad + 2, Math.min(this.jarRight - rad - 2, this.aimX));
     this.bodies.push({
       id: this.nextId++,
       tier: this.currentTier,
@@ -762,7 +821,7 @@ export class FruitMergeEngine {
       y: this.jarTop - 16,
       vx: (Math.random() - 0.5) * 14,
       vy: 40,
-      r: spec.radius,
+      r: rad,
       angle: 0,
       va: (Math.random() - 0.5) * 0.8,
       scale: 1,
@@ -1047,7 +1106,7 @@ export class FruitMergeEngine {
                 a.squash = Math.max(a.squash, jello);
                 b.squash = Math.max(b.squash, jello);
               }
-              const restitution = 0.14;
+              const restitution = this.getDiff().bounce;
               const jImp = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
               a.vx -= (jImp * nx) / massA;
               a.vy -= (jImp * ny) / massA;
@@ -1070,10 +1129,11 @@ export class FruitMergeEngine {
       this.bodies = this.bodies.filter((b) => !mergedIds.has(b.id));
       for (const m of newMerges) {
         const spec = FRUITS[m.tier];
+        const mRad = this.fruitR(m.tier);
         this.comboCount += 1;
         this.comboTimer = 1.15;
-        const clampedX = Math.max(this.jarLeft + spec.radius, Math.min(this.jarRight - spec.radius, m.x));
-        const clampedY = Math.min(this.jarBottom - spec.radius, m.y);
+        const clampedX = Math.max(this.jarLeft + mRad, Math.min(this.jarRight - mRad, m.x));
+        const clampedY = Math.min(this.jarBottom - mRad, m.y);
         this.bodies.push({
           id: this.nextId++,
           tier: m.tier,
@@ -1081,7 +1141,7 @@ export class FruitMergeEngine {
           y: clampedY,
           vx: m.vx,
           vy: m.vy,
-          r: spec.radius,
+          r: mRad,
           angle: 0,
           va: 0,
           scale: 1.26,
@@ -1089,8 +1149,14 @@ export class FruitMergeEngine {
           bornAt: now,
           aboveTime: 0,
         });
-        const bonus = this.comboCount > 1 ? Math.round(spec.points * (1 + (this.comboCount - 1) * 0.35)) : spec.points;
-        this.addScore(bonus, clampedX, clampedY - spec.radius * 0.5, this.comboCount > 1 ? `${this.comboCount}x COMBO` : undefined);
+        const basePts = this.comboCount > 1 ? Math.round(spec.points * (1 + (this.comboCount - 1) * 0.35)) : spec.points;
+        const bonus = Math.round(basePts * this.getDiff().scoreMult);
+        this.addScore(bonus, clampedX, clampedY - mRad * 0.5, this.comboCount > 1 ? `${this.comboCount}x COMBO` : undefined);
+        const diffId = this.getDiff().id;
+        if (this.score > (this.save.bestByDiff[diffId] ?? 0)) {
+          this.save.bestByDiff[diffId] = this.score;
+          this.persistSave();
+        }
         this.spawnBurst(clampedX, clampedY, spec.color, 10 + m.tier * 2);
         this.audio.merge(m.tier, this.comboCount);
         this.sdk.vibrate?.(m.tier >= 7 ? 'heavy' : 'medium');
@@ -1199,7 +1265,8 @@ export class FruitMergeEngine {
     // Aim guide & current fruit waiting to drop
     if (!this.gameOverTriggered && this.dropCooldown <= 0.12) {
       const spec = FRUITS[this.currentTier];
-      const clampedAim = Math.max(this.jarLeft + spec.radius + 2, Math.min(this.jarRight - spec.radius - 2, this.aimX));
+      const aimRad = this.fruitR(this.currentTier);
+      const clampedAim = Math.max(this.jarLeft + aimRad + 2, Math.min(this.jarRight - aimRad - 2, this.aimX));
 
       ctx.save();
       ctx.setLineDash([4, 6]);
@@ -1211,7 +1278,7 @@ export class FruitMergeEngine {
       ctx.stroke();
       ctx.restore();
 
-      this.drawFruit(ctx, clampedAim, this.jarTop - 22, spec.radius, spec, 0, 1);
+      this.drawFruit(ctx, clampedAim, this.jarTop - 22, aimRad, spec, 0, 1);
     }
 
     // Active fruits with jelly squash-and-stretch + danger expressions
@@ -1278,18 +1345,26 @@ export class FruitMergeEngine {
     ctx.scale(scale * (1 + squash), scale * (1 - squash * 0.78));
     ctx.rotate(angle);
 
-    // Body radial gradient
-    const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.12, 0, 0, r);
-    grad.addColorStop(0, spec.highlight);
-    grad.addColorStop(0.38, spec.color);
-    grad.addColorStop(1, spec.shade);
+    // 3D Candy-Jelly Contact Drop Shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.beginPath();
+    ctx.arc(r * 0.05, r * 0.12, r * 0.99, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5-Stop 3D Translucent Glazed Jelly Sphere Body
+    const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.08, 0, 0, r);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.22, spec.highlight);
+    grad.addColorStop(0.55, spec.color);
+    grad.addColorStop(0.88, spec.shade);
+    grad.addColorStop(1, spec.highlight);
 
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.lineWidth = Math.max(1.5, r * 0.055);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = Math.max(1.5, r * 0.06);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.stroke();
 
     // Watermelon stripes
@@ -1303,10 +1378,14 @@ export class FruitMergeEngine {
       }
     }
 
-    // Glossy highlight oval
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    // Crisp Curved Candy-Glaze Specular Window Highlight + Pinpoint Sparkle Dot!
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     ctx.beginPath();
-    ctx.ellipse(-r * 0.3, -r * 0.34, r * 0.24, r * 0.13, -0.6, 0, Math.PI * 2);
+    ctx.ellipse(-r * 0.32, -r * 0.36, r * 0.28, r * 0.14, -0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.54, -r * 0.08, Math.max(1.5, r * 0.08), 0, Math.PI * 2);
     ctx.fill();
 
     // Cute leaf/stem on top

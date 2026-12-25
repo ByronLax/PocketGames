@@ -456,3 +456,66 @@
   z-index: 40;
   white-space: nowrap;
 }
+
+
+/* 120-Level Chapter Tabs & Candy-Crush 3D Glossy Polish */
+.bp-home-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.bp-page-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.bp-page-tab {
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.15);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.bp-page-tab.is-active {
+  background: linear-gradient(135deg, var(--bp-accent), var(--bp-accent-2));
+  color: #fff;
+}
+
+.bp-level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  max-height: 245px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.bp-lvl-cell {
+  padding: 9px 4px;
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.15);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.bp-lvl-cell.is-active {
+  background: linear-gradient(135deg, var(--bp-accent), var(--bp-accent-2));
+  color: #fff;
+}
+
+.bp-lvl-cell:disabled {
+  opacity: 0.42;
+}
+
+.bp-play-cta,
+.bp-btn-primary {
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.24), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+
+.bp-level-grid {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  padding-right: 4px;
+}

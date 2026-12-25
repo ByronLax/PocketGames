@@ -1,38 +1,23 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import { TOTAL_WORD_LEVELS, WORD_PUZZLES, type WordPuzzle } from './puzzles';
 import './word-swipe.css';
 
 type ThemeId = 'meadow' | 'sunset' | 'starlight';
 type ViewMode = 'home' | 'play';
-type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'win';
+type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win';
 
 const STORAGE_KEY = 'pocketgames.word-swipe.v1';
 
 const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
-  { id: 'meadow', name: 'Meadow Breeze', palette: 'sunny', swatches: ['#a7f3d0', '#10b981', '#0ea5e9'] },
-  { id: 'sunset', name: 'Pastel Sunset', palette: 'pastel', swatches: ['#fbcfe8', '#ec4899', '#f97316'] },
-  { id: 'starlight', name: 'Starlight Calm', palette: 'neon', swatches: ['#312e81', '#38bdf8', '#a855f7'] },
-];
-
-interface WordPuzzle {
-  letters: string[];
-  words: string[];
-  bonus?: string[];
-}
-
-const PUZZLES: WordPuzzle[] = [
-  { letters: ['C', 'A', 'T', 'S'], words: ['CAT', 'ACT', 'SAT', 'CATS'], bonus: ['CAST', 'SCAT', 'ACTS'] },
-  { letters: ['S', 'T', 'A', 'R'], words: ['ART', 'RAT', 'TAR', 'STAR'], bonus: ['ARTS', 'RATS', 'TARS'] },
-  { letters: ['P', 'L', 'A', 'Y'], words: ['PAL', 'LAP', 'LAY', 'PLAY'], bonus: ['PAY', 'YAP'] },
-  { letters: ['S', 'M', 'I', 'L', 'E'], words: ['LIE', 'MILE', 'LIME', 'SLIM', 'SMILE'], bonus: ['SLIME', 'MILES', 'LIMES', 'ELM', 'LIES'] },
-  { letters: ['D', 'R', 'E', 'A', 'M'], words: ['RED', 'EAR', 'READ', 'DEAR', 'DREAM'], bonus: ['DARE', 'MARE', 'MADE', 'DAME', 'ARM', 'ARE'] },
-  { letters: ['H', 'E', 'A', 'R', 'T'], words: ['EAR', 'ART', 'HEAT', 'RATE', 'HEART'], bonus: ['EARTH', 'HATE', 'HEAR', 'TEAR', 'HARE', 'EAT', 'HAT', 'TEA'] },
-  { letters: ['C', 'L', 'O', 'U', 'D'], words: ['OLD', 'COLD', 'LOUD', 'CLOUD'], bonus: ['COULD', 'CLOD', 'COD', 'DUO'] },
-  { letters: ['S', 'P', 'A', 'R', 'K'], words: ['ARK', 'PAR', 'PARK', 'SPARK'], bonus: ['PARKS', 'ARKS', 'ASK', 'RAP', 'SAP'] },
+  { id: 'meadow', name: 'Candy Meadow', palette: 'sunny', swatches: ['#a7f3d0', '#10b981', '#0ea5e9'] },
+  { id: 'sunset', name: 'Sugar Sunset', palette: 'pastel', swatches: ['#fbcfe8', '#ec4899', '#f97316'] },
+  { id: 'starlight', name: 'Starlight Gem', palette: 'neon', swatches: ['#312e81', '#38bdf8', '#a855f7'] },
 ];
 
 interface SaveData {
   level: number;
+  unlockedLevel: number;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -52,7 +37,8 @@ export class WordSwipeEngine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
-  private puzzle: WordPuzzle = PUZZLES[0];
+  private levelPage = 0;
+  private puzzle: WordPuzzle = WORD_PUZZLES[0];
   private letters: string[] = [];
   private foundWords = new Set<string>();
   private bonusWords = new Set<string>();
@@ -118,8 +104,12 @@ export class WordSwipeEngine {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw) as Partial<SaveData>;
+        const lvl = typeof p.level === 'number' && p.level >= 1 ? p.level : 1;
+        const unlocked =
+          typeof p.unlockedLevel === 'number' && p.unlockedLevel >= lvl ? p.unlockedLevel : lvl;
         return {
-          level: typeof p.level === 'number' && p.level >= 1 ? p.level : 1,
+          level: lvl,
+          unlockedLevel: unlocked,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'meadow',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -129,7 +119,7 @@ export class WordSwipeEngine {
     } catch {
       // ignore
     }
-    return { level: 1, theme: 'meadow', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return { level: 1, unlockedLevel: 1, theme: 'meadow', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
   }
 
   private persist(): void {
@@ -141,7 +131,7 @@ export class WordSwipeEngine {
   }
 
   private startLevel(): void {
-    this.puzzle = PUZZLES[(this.save.level - 1) % PUZZLES.length];
+    this.puzzle = WORD_PUZZLES[(this.save.level - 1) % WORD_PUZZLES.length];
     this.letters = [...this.puzzle.letters];
     this.foundWords = new Set();
     this.bonusWords = new Set();
@@ -163,11 +153,10 @@ export class WordSwipeEngine {
       this.calloutText = '';
       this.calloutTimer = null;
       this.rootEl.querySelector('.ws2-callout')?.remove();
-    }, 1000);
+    }, 1050);
   }
 
   private animateFlyingLetters(word: string, indices: number[]): void {
-    // Wait one microtask so target .ws2-letter-slot elements are rendered in DOM
     const n = this.letters.length;
     const wheelRect = this.rootEl.querySelector('[data-ref="wheel"]')?.getBoundingClientRect();
     window.requestAnimationFrame(() => {
@@ -182,8 +171,8 @@ export class WordSwipeEngine {
         const slot = slots[k];
         if (!slot) return;
         const ang = (wheelIdx * Math.PI * 2) / n - Math.PI / 2;
-        const sx = wr.left - rootRect.left + 105 + Math.cos(ang) * 70;
-        const sy = wr.top - rootRect.top + 105 + Math.sin(ang) * 70;
+        const sx = wr.left - rootRect.left + 110 + Math.cos(ang) * 67;
+        const sy = wr.top - rootRect.top + 110 + Math.sin(ang) * 67;
         const sr = slot.getBoundingClientRect();
         const tx = sr.left - rootRect.left + sr.width / 2;
         const ty = sr.top - rootRect.top + sr.height / 2;
@@ -217,15 +206,18 @@ export class WordSwipeEngine {
     if (this.puzzle.words.includes(word) && !this.foundWords.has(word)) {
       this.foundWords.add(word);
       this.lastFoundWord = word;
-      const praise = ['NICE!', 'GREAT!', 'AWESOME!', 'BRILLIANT!'];
-      this.showCallout(praise[Math.min(praise.length - 1, word.length - 3)] ?? 'NICE!');
+      const praise = ['SWEET!', 'GREAT!', 'AWESOME!', 'GENIUS!'];
+      this.showCallout(praise[Math.min(praise.length - 1, word.length - 3)] ?? 'SWEET!');
       this.audio.fanfare();
       this.sdk.vibrate?.('medium');
       this.animateFlyingLetters(word, swipedIndices);
       if (this.foundWords.size >= this.puzzle.words.length) {
         this.save.level += 1;
+        if (this.save.level > this.save.unlockedLevel) {
+          this.save.unlockedLevel = this.save.level;
+        }
         this.persist();
-        this.sdk.reportScore(this.save.level);
+        this.sdk.reportScore(this.save.unlockedLevel);
         this.sdk.vibrate?.('success');
         this.modal = 'win';
       }
@@ -264,12 +256,17 @@ export class WordSwipeEngine {
       this.freeHints -= 1;
     }
     this.foundWords.add(nextWord);
+    this.lastFoundWord = nextWord;
+    this.showCallout(`💡 ${nextWord}!`);
     this.audio.fanfare();
     this.sdk.vibrate?.('medium');
     if (this.foundWords.size >= this.puzzle.words.length) {
       this.save.level += 1;
+      if (this.save.level > this.save.unlockedLevel) {
+        this.save.unlockedLevel = this.save.level;
+      }
       this.persist();
-      this.sdk.reportScore(this.save.level);
+      this.sdk.reportScore(this.save.unlockedLevel);
       this.modal = 'win';
     }
     this.render();
@@ -288,14 +285,43 @@ export class WordSwipeEngine {
           <button class="ws2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="ws2-hero">
-          <div class="ws2-logo">ABC</div>
-          <h1 class="ws2-title">Word Swipe</h1>
-          <p class="ws2-sub">Connect letters on the cozy wheel to discover hidden words and relax!</p>
-          <div style="font-weight:800;">Level ${this.save.level}</div>
+          <div class="ws2-logo">
+            <svg width="84" height="84" viewBox="0 0 88 88">
+              <defs>
+                <radialGradient id="ws-g1" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#fef08a"/>
+                  <stop offset="60%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#b45309"/>
+                </radialGradient>
+                <radialGradient id="ws-g2" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#fbcfe8"/>
+                  <stop offset="60%" stop-color="#ec4899"/>
+                  <stop offset="100%" stop-color="#9d174d"/>
+                </radialGradient>
+                <radialGradient id="ws-g3" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#bae6fd"/>
+                  <stop offset="60%" stop-color="#0ea5e9"/>
+                  <stop offset="100%" stop-color="#0369a1"/>
+                </radialGradient>
+              </defs>
+              <circle cx="44" cy="44" r="36" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.65)" stroke-width="2.5"/>
+              <polyline points="44,24 63,56 25,56" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+              <circle cx="44" cy="24" r="14" fill="url(#ws-g1)" stroke="#fff" stroke-width="2"/>
+              <circle cx="63" cy="56" r="14" fill="url(#ws-g2)" stroke="#fff" stroke-width="2"/>
+              <circle cx="25" cy="56" r="14" fill="url(#ws-g3)" stroke="#fff" stroke-width="2"/>
+              <text x="44" y="29" text-anchor="middle" fill="#fff" font-size="14" font-weight="900">W</text>
+              <text x="63" y="61" text-anchor="middle" fill="#fff" font-size="14" font-weight="900">O</text>
+              <text x="25" y="61" text-anchor="middle" fill="#fff" font-size="14" font-weight="900">R</text>
+            </svg>
+          </div>
+          <h1 class="ws2-title">Word Swipe 3D</h1>
+          <p class="ws2-sub">Swipe glossy 3D crystal letter gems across ${TOTAL_WORD_LEVELS} cozy handcrafted word puzzles!</p>
+          <div class="ws2-pill">Level ${this.save.level} / ${TOTAL_WORD_LEVELS}</div>
         </div>
         <div class="ws2-actions">
           <button class="ws2-play-cta" data-act="play">PLAY LEVEL ${this.save.level}</button>
           <div class="ws2-home-grid">
+            <button class="ws2-sec-btn" data-act="levels">Levels</button>
             <button class="ws2-sec-btn" data-act="themes">Themes</button>
             <button class="ws2-sec-btn" data-act="settings">Sound</button>
             <button class="ws2-sec-btn" data-act="how">How to Play</button>
@@ -309,7 +335,11 @@ export class WordSwipeEngine {
         this.audio.click();
         if (act === 'hub') this.sdk.exitToHub?.();
         else if (act === 'play') this.startLevel();
-        else if (act === 'themes' || act === 'settings' || act === 'how') {
+        else if (act === 'levels') {
+          this.levelPage = Math.floor((this.save.level - 1) / 40);
+          this.modal = 'levels';
+          this.renderModal();
+        } else if (act === 'themes' || act === 'settings' || act === 'how') {
           this.modal = act;
           this.renderModal();
         }
@@ -322,8 +352,8 @@ export class WordSwipeEngine {
       const wheelNodes = this.letters
         .map((ch, i) => {
           const ang = (i * Math.PI * 2) / n - Math.PI / 2;
-          const x = 105 + Math.cos(ang) * 70;
-          const y = 105 + Math.sin(ang) * 70;
+          const x = 110 + Math.cos(ang) * 67;
+          const y = 110 + Math.sin(ang) * 67;
           const picked = this.selectedIndices.includes(i);
           return `<button class="ws2-wheel-node ${picked ? 'is-picked' : ''}" style="left:${x}px;top:${y}px;" data-idx="${i}">${ch}</button>`;
         })
@@ -332,8 +362,11 @@ export class WordSwipeEngine {
       play.innerHTML = `
         <div class="ws2-top">
           <button class="ws2-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
-          <div style="font-family:var(--pg-font-display,'Fredoka',sans-serif);font-size:1.25rem;">Level ${this.save.level}</div>
-          <button class="ws2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <button class="ws2-lvl-pill" data-act="levels" title="Select Level"><span>Level ${this.save.level}</span><span style="font-size:0.75rem;opacity:0.75;">▾</span></button>
+          <div style="display:flex;gap:6px;">
+            <button class="ws2-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="ws2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          </div>
         </div>
         <div class="ws2-words">
           ${this.puzzle.words
@@ -350,20 +383,22 @@ export class WordSwipeEngine {
         ${this.calloutText ? `<div class="ws2-callout">${this.calloutText}</div>` : ''}
         <div class="ws2-preview ${this.shakePreview ? 'is-shake is-error' : ''}" data-ref="preview">${this.selectedIndices.length > 0 ? this.selectedIndices.map((i) => this.letters[i]).join('') : this.rejectedWord}</div>
         <div class="ws2-wheel-wrap" data-ref="wheel">
-          <svg width="210" height="210" style="position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 8px rgba(56,189,248,0.45));" data-ref="line-svg">
+          <div class="ws2-wheel-core">✦</div>
+          <svg width="220" height="220" style="position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.28));" data-ref="line-svg">
             <defs>
               <linearGradient id="ws2-ribbon" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="var(--ws2-accent)"/>
                 <stop offset="100%" stop-color="var(--ws2-accent-2)"/>
               </linearGradient>
             </defs>
+            <polyline data-ref="line-glow" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" points=""/>
             <polyline data-ref="line" fill="none" stroke="url(#ws2-ribbon)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" points=""/>
           </svg>
           ${wheelNodes}
         </div>
         <div class="ws2-dock">
-          <button class="ws2-dock-btn" data-act="shuffle">Shuffle</button>
-          <button class="ws2-dock-btn" data-act="hint">Hint<span class="ws2-badge ${this.freeHints > 0 ? 'is-free' : 'is-ad'}">${this.freeHints > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="ws2-dock-btn" data-act="shuffle">🔀 Shuffle</button>
+          <button class="ws2-dock-btn" data-act="hint">💡 Hint<span class="ws2-badge ${this.freeHints > 0 ? 'is-free' : 'is-ad'}">${this.freeHints > 0 ? 'FREE' : 'AD'}</span></button>
           <div class="ws2-dock-btn" style="display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;"><span>${this.foundWords.size}/${this.puzzle.words.length}</span>${this.bonusWords.size > 0 ? `<span style="color:#f59e0b;">★${this.bonusWords.size}</span>` : '<span>Words</span>'}</div>
         </div>
       `;
@@ -372,15 +407,17 @@ export class WordSwipeEngine {
       const wheel = play.querySelector<HTMLElement>('[data-ref="wheel"]');
       const previewEl = play.querySelector<HTMLElement>('[data-ref="preview"]');
       const polyEl = play.querySelector<SVGPolylineElement>('[data-ref="line"]');
+      const glowEl = play.querySelector<SVGPolylineElement>('[data-ref="line-glow"]');
 
       const updateLine = (extraX?: number, extraY?: number) => {
-        if (!polyEl) return;
         const pts = this.selectedIndices.map((i) => {
           const ang = (i * Math.PI * 2) / n - Math.PI / 2;
-          return `${105 + Math.cos(ang) * 70},${105 + Math.sin(ang) * 70}`;
+          return `${110 + Math.cos(ang) * 67},${110 + Math.sin(ang) * 67}`;
         });
         if (extraX !== undefined && extraY !== undefined) pts.push(`${extraX},${extraY}`);
-        polyEl.setAttribute('points', pts.join(' '));
+        const str = pts.join(' ');
+        polyEl?.setAttribute('points', str);
+        glowEl?.setAttribute('points', str);
       };
 
       const pickNode = (idx: number) => {
@@ -422,6 +459,13 @@ export class WordSwipeEngine {
         if (act === 'home') {
           this.view = 'home';
           this.render();
+        } else if (act === 'levels') {
+          this.levelPage = Math.floor((this.save.level - 1) / 40);
+          this.modal = 'levels';
+          this.renderModal();
+        } else if (act === 'themes') {
+          this.modal = 'themes';
+          this.renderModal();
         } else if (act === 'settings') {
           this.modal = 'settings';
           this.renderModal();
@@ -433,10 +477,6 @@ export class WordSwipeEngine {
           this.audio.click();
           this.render();
         } else if (act === 'hint') void this.revealHint();
-        else if (act === 'clear') {
-          this.selectedIndices = [];
-          this.render();
-        }
       });
     }
     this.renderModal();
@@ -452,7 +492,44 @@ export class WordSwipeEngine {
     const card = document.createElement('div');
     card.className = 'ws2-modal';
 
-    if (this.modal === 'themes') {
+    if (this.modal === 'levels') {
+      const pageSize = 40;
+      const totalPages = Math.ceil(TOTAL_WORD_LEVELS / pageSize);
+      const start = this.levelPage * pageSize + 1;
+      const end = Math.min(TOTAL_WORD_LEVELS, start + pageSize - 1);
+      const tabs = Array.from({ length: totalPages }, (_, p) => {
+        const s = p * pageSize + 1;
+        const e = Math.min(TOTAL_WORD_LEVELS, s + pageSize - 1);
+        return `<button class="ws2-page-tab ${p === this.levelPage ? 'is-active' : ''}" data-page="${p}">${s}–${e}</button>`;
+      }).join('');
+      const cells = Array.from({ length: end - start + 1 }, (_, idx) => {
+        const lv = start + idx;
+        const unlocked = lv <= this.save.unlockedLevel;
+        const active = lv === this.save.level;
+        return `<button class="ws2-lvl-cell ${active ? 'is-active' : ''}" ${unlocked ? `data-lv="${lv}"` : 'disabled'}>${unlocked ? lv : '🔒'}</button>`;
+      }).join('');
+      card.innerHTML = `
+        <div class="ws2-modal-head"><h2 class="ws2-modal-title">Select Level (${TOTAL_WORD_LEVELS})</h2><button class="ws2-close" data-close="1">✕</button></div>
+        <div class="ws2-page-tabs">${tabs}</div>
+        <div class="ws2-level-grid">${cells}</div>
+      `;
+      card.addEventListener('click', (e) => {
+        const pg = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+        if (pg !== undefined) {
+          this.audio.click();
+          this.levelPage = Number(pg);
+          this.renderModal();
+          return;
+        }
+        const lvStr = (e.target as HTMLElement).closest<HTMLElement>('[data-lv]')?.dataset.lv;
+        if (lvStr) {
+          this.audio.click();
+          this.save.level = Number(lvStr);
+          this.persist();
+          this.startLevel();
+        }
+      });
+    } else if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="ws2-modal-head"><h2 class="ws2-modal-title">Themes</h2><button class="ws2-close" data-close="1">✕</button></div>
         ${THEMES.map((t) => `<button class="ws2-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--ws2-accent)' : '1.5px solid var(--ws2-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
@@ -501,13 +578,15 @@ export class WordSwipeEngine {
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="ws2-modal-head"><h2 class="ws2-modal-title">How to Play</h2><button class="ws2-close" data-close="1">✕</button></div>
-        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag your finger across letters on the wheel to connect words and fill every row above! Use <strong>Shuffle</strong> to spot new words or <strong>Hint</strong> to reveal a word.</p>
+        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag across the glossy 3D letter gems to spell hidden words and fill every 3D candy tile row above! Discover extra Bonus Words for sparkle stars across ${TOTAL_WORD_LEVELS} unique levels.</p>
         <button class="ws2-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
       card.innerHTML = `
-        <div class="ws2-modal-head"><h2 class="ws2-modal-title">All Words Found!</h2></div>
-        <button class="ws2-btn-primary" data-act="next">Next Level →</button>
+        <div class="ws2-modal-head"><h2 class="ws2-modal-title">✨ Sweet! Level Clear!</h2></div>
+        <div style="text-align:center;font-size:2rem;color:#facc15;letter-spacing:6px;text-shadow:0 3px 10px rgba(250,204,21,0.5);">★★★</div>
+        <p style="margin:0;text-align:center;font-weight:800;color:var(--ws2-muted);">All ${this.puzzle.words.length} words discovered${this.bonusWords.size > 0 ? ` + ${this.bonusWords.size} bonus!` : '!'}</p>
+        <button class="ws2-btn-primary" data-act="next">Next Level (${this.save.level}) →</button>
       `;
       card.addEventListener('click', (e) => {
         if ((e.target as HTMLElement).closest('[data-act="next"]')) {

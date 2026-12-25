@@ -102,6 +102,7 @@ export class WaterSortEngine {
   private ripples: SplashRipple[] = [];
   private corkAnims = new Map<number, CorkAnim>();
   private playState: PlayState = 'playing';
+  private levelPage = 0;
   private addTubePending = false;
 
   // Canvas & layout
@@ -936,11 +937,35 @@ export class WaterSortEngine {
   }
 
   private populateLevelsModal(body: HTMLDivElement): void {
+    const totalLevels = Math.max(120, this.unlockedLevel + 10);
+    const pageSize = 30;
+    const totalPages = Math.ceil(totalLevels / pageSize);
+    const activePage = Math.min(totalPages - 1, Math.max(0, this.levelPage));
+
+    const tabs = document.createElement('div');
+    tabs.className = 'ws-page-tabs';
+    for (let p = 0; p < totalPages; p++) {
+      const s = p * pageSize + 1;
+      const e = Math.min(totalLevels, s + pageSize - 1);
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.className = `ws-page-tab${p === activePage ? ' is-active' : ''}`;
+      tb.textContent = `${s}–${e}`;
+      tb.addEventListener('click', () => {
+        this.audio.playTap();
+        this.levelPage = p;
+        this.renderModal();
+      });
+      tabs.appendChild(tb);
+    }
+    body.appendChild(tabs);
+
     const grid = document.createElement('div');
     grid.className = 'ws-level-grid';
 
-    const totalShown = Math.max(24, this.unlockedLevel + 8);
-    for (let lvl = 1; lvl <= totalShown; lvl++) {
+    const startLvl = activePage * pageSize + 1;
+    const endLvl = Math.min(totalLevels, startLvl + pageSize - 1);
+    for (let lvl = startLvl; lvl <= endLvl; lvl++) {
       const locked = lvl > this.unlockedLevel;
       const stars = this.starsByLevel[this.levelStarKey(lvl)] ?? 0;
       const isCurrent = lvl === this.currentLevel;

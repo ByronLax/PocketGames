@@ -18,16 +18,19 @@ export interface FlowLevel {
   pairs: FlowPair[];
 }
 
+export const TOTAL_FLOW_LEVELS = 120;
+
 export const PIPE_COLORS = [
-  '#ff4d6d', // Coral Red
-  '#38bdf8', // Sky Blue
-  '#4ade80', // Mint Green
-  '#facc15', // Sunny Yellow
-  '#c084fc', // Lavender Purple
-  '#fb923c', // Tangerine
-  '#f472b6', // Bubblegum Pink
-  '#2dd4bf', // Aqua Teal
-  '#a3e635', // Lime
+  '#ff4d6d', // Ruby Coral
+  '#38bdf8', // Sky Sapphire
+  '#4ade80', // Emerald Mint
+  '#facc15', // Honey Gold
+  '#c084fc', // Amethyst Violet
+  '#fb923c', // Tangerine Blaze
+  '#f472b6', // Bubblegum Rose
+  '#2dd4bf', // Tropical Teal
+  '#a3e635', // Electric Lime
+  '#818cf8', // Royal Indigo
 ];
 
 function mulberry32(seed: number): () => number {
@@ -46,13 +49,17 @@ function keyOf(p: GridPos): number {
 }
 
 /**
- * Generates a guaranteed 100%-solvable Hamiltonian-partitioned Flow Connect puzzle.
- * Every cell on the board belongs to exactly one solution path, and every path has length >= 3.
+ * Generates one of 120+ unique, guaranteed 100%-solvable Hamiltonian-partitioned Flow Connect puzzles.
+ * Scales smoothly from 5x5 -> 6x6 -> 7x7 -> 8x8 -> 9x9 Master Grids!
+ * Every cell belongs to exactly one solution path, and every path has length >= 3.
  */
 export function generateFlowLevel(level: number): FlowLevel {
-  const size = level <= 4 ? 5 : level <= 10 ? 6 : level <= 18 ? 7 : 8;
-  const pairCount = size === 5 ? 5 : size === 6 ? 6 : size === 7 ? 7 : 8;
-  const rng = mulberry32(level * 7919 + size * 104729 + 1337);
+  const safe = Math.max(1, Math.floor(level));
+  const size =
+    safe <= 10 ? 5 : safe <= 30 ? 6 : safe <= 60 ? 7 : safe <= 90 ? 8 : 9;
+  const pairCount =
+    size === 5 ? 5 : size === 6 ? 6 : size === 7 ? 7 : size === 8 ? 8 : 9;
+  const rng = mulberry32(safe * 7919 + size * 104729 + 1337);
 
   // 1. Build initial snake Hamiltonian path
   const path: GridPos[] = [];
@@ -81,7 +88,7 @@ export function generateFlowLevel(level: number): FlowLevel {
     { r: 0, c: 1 },
   ];
 
-  const iterations = size * size * 16;
+  const iterations = size * size * 18;
   for (let iter = 0; iter < iterations; iter++) {
     const useEnd = rng() < 0.5;
     const tip = useEnd ? path[path.length - 1] : path[0];
@@ -101,7 +108,6 @@ export function generateFlowLevel(level: number): FlowLevel {
     const pickIdx = neighbors[Math.floor(rng() * neighbors.length)];
 
     if (useEnd) {
-      // Reverse subpath [pickIdx + 1 .. end]
       let lo = pickIdx + 1;
       let hi = path.length - 1;
       while (lo < hi) {
@@ -112,7 +118,6 @@ export function generateFlowLevel(level: number): FlowLevel {
         hi--;
       }
     } else {
-      // Reverse subpath [0 .. pickIdx - 1]
       let lo = 0;
       let hi = pickIdx - 1;
       while (lo < hi) {
@@ -135,6 +140,7 @@ export function generateFlowLevel(level: number): FlowLevel {
     lengths[Math.floor(rng() * pairCount)] += 1;
   }
 
+  const colorShift = (safe - 1) % PIPE_COLORS.length;
   const pairs: FlowPair[] = [];
   let cursor = 0;
   for (let i = 0; i < pairCount; i++) {
@@ -142,7 +148,7 @@ export function generateFlowLevel(level: number): FlowLevel {
     cursor += lengths[i];
     pairs.push({
       id: i,
-      color: PIPE_COLORS[i % PIPE_COLORS.length],
+      color: PIPE_COLORS[(i + colorShift) % PIPE_COLORS.length],
       label: String(i + 1),
       start: seg[0],
       end: seg[seg.length - 1],
@@ -150,5 +156,5 @@ export function generateFlowLevel(level: number): FlowLevel {
     });
   }
 
-  return { level, size, pairs };
+  return { level: safe, size, pairs };
 }

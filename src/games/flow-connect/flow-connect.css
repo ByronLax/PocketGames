@@ -599,3 +599,30 @@
 .fc-corner-badge.is-ad {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
 }
+
+
+/* 120-Level Chapter Tabs & Candy-Crush 3D Glossy Polish */
+.fc-page-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.fc-page-tab {
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.16);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.fc-page-tab.is-active {
+  background: linear-gradient(135deg, var(--fc-accent), var(--fc-accent-2));
+  color: #fff;
+}
+
+.fc-play-cta,
+.fc-btn-primary {
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.24), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}

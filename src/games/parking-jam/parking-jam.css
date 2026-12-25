@@ -360,3 +360,37 @@
   background: rgba(128, 128, 128, 0.16);
   font-weight: 800;
 }
+
+
+/* 120-Level Chapter Tabs & Candy-Crush 3D Glossy Polish */
+.pj-page-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.pj-page-tab {
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.15);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pj-page-tab.is-active {
+  background: linear-gradient(135deg, var(--pj-accent), var(--pj-accent-2));
+  color: #fff;
+}
+
+.pj-play-cta,
+.pj-btn-primary {
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.24), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+
+.pj-level-grid {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  padding-right: 4px;
+}

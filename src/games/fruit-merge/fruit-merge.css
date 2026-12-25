@@ -621,3 +621,45 @@
 .fm-corner-badge.is-ad {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
 }
+
+
+/* Difficulty Selector & Candy-Crush 3D Glossy Polish */
+.fm-diff-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.fm-diff-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 6px;
+  border-radius: 16px;
+  background: var(--fm-card);
+  border: 2px solid var(--fm-border);
+  font-size: 0.78rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+}
+
+.fm-diff-pill span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  opacity: 0.78;
+}
+
+.fm-diff-pill.is-active {
+  background: linear-gradient(135deg, var(--fm-accent), var(--fm-accent-2));
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.fm-play-cta,
+.fm-btn-primary {
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.24), inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}

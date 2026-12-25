@@ -3,15 +3,32 @@ import type { GameSdk } from '../../sdk/gameSdk';
 import './merge-2048.css';
 
 type ThemeId = 'warm-cream' | 'pastel-pop' | 'neon-dark';
+type DifficultyId = 'easy' | 'classic' | 'master';
 type ViewMode = 'home' | 'play';
 type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'gameover';
 
 const STORAGE_KEY = 'pocketgames.merge-2048.v1';
 
+interface DiffSpec {
+  id: DifficultyId;
+  label: string;
+  size: number;
+  fourChance: number;
+  goal: number;
+  scoreMult: number;
+  desc: string;
+}
+
+const DIFFICULTIES: readonly DiffSpec[] = [
+  { id: 'easy', label: 'Easy 5×5', size: 5, fourChance: 0.1, goal: 2048, scoreMult: 1, desc: 'Spacious 5×5 board • Relaxed merges' },
+  { id: 'classic', label: 'Classic 4×4', size: 4, fourChance: 0.12, goal: 2048, scoreMult: 1, desc: 'Iconic 4×4 challenge • Goal 2048' },
+  { id: 'master', label: 'Master 4×4', size: 4, fourChance: 0.35, goal: 4096, scoreMult: 1.5, desc: 'Fast 4-spawns • Goal 4096 • 1.5× pts' },
+];
+
 const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
-  { id: 'warm-cream', name: 'Warm Cream', palette: 'sunny', swatches: ['#fff7e6', '#f59e0b', '#ef4444'] },
-  { id: 'pastel-pop', name: 'Pastel Pop', palette: 'pastel', swatches: ['#f3e8ff', '#ec4899', '#8b5cf6'] },
-  { id: 'neon-dark', name: 'Neon Dark', palette: 'neon', swatches: ['#1b223a', '#38bdf8', '#a855f7'] },
+  { id: 'warm-cream', name: 'Candy Caramel', palette: 'sunny', swatches: ['#fff7e6', '#f59e0b', '#ef4444'] },
+  { id: 'pastel-pop', name: 'Sugar Pop', palette: 'pastel', swatches: ['#f3e8ff', '#ec4899', '#8b5cf6'] },
+  { id: 'neon-dark', name: 'Neon Gem', palette: 'neon', swatches: ['#1b223a', '#38bdf8', '#a855f7'] },
 ];
 
 interface TileMoveAnim {
@@ -24,22 +41,26 @@ interface TileMoveAnim {
   spawned?: boolean;
 }
 
-const TILE_COLORS: Record<number, { bg: string; fg: string }> = {
-  2: { bg: '#fde68a', fg: '#78350f' },
-  4: { bg: '#fdba74', fg: '#7c2d12' },
-  8: { bg: '#fb923c', fg: '#ffffff' },
-  16: { bg: '#f97316', fg: '#ffffff' },
-  32: { bg: '#f43f5e', fg: '#ffffff' },
-  64: { bg: '#ec4899', fg: '#ffffff' },
-  128: { bg: '#a855f7', fg: '#ffffff' },
-  256: { bg: '#6366f1', fg: '#ffffff' },
-  512: { bg: '#38bdf8', fg: '#0c4a6e' },
-  1024: { bg: '#22c55e', fg: '#ffffff' },
-  2048: { bg: '#facc15', fg: '#713f12' },
+// Candy-Crush-inspired 3D glossy jewel gradient + thick extruded 3D base per value!
+const TILE_STYLES: Record<number, { grad: string; base: string; fg: string; glow?: string }> = {
+  2: { grad: 'linear-gradient(155deg, #fffbeb 0%, #fde68a 58%, #f59e0b 100%)', base: '#b45309', fg: '#78350f' },
+  4: { grad: 'linear-gradient(155deg, #ffedd5 0%, #fdba74 52%, #ea580c 100%)', base: '#9a3412', fg: '#7c2d12' },
+  8: { grad: 'linear-gradient(155deg, #fed7aa 0%, #fb923c 50%, #ea580c 100%)', base: '#9a3412', fg: '#ffffff' },
+  16: { grad: 'linear-gradient(155deg, #fda4af 0%, #fb7185 48%, #e11d48 100%)', base: '#881337', fg: '#ffffff' },
+  32: { grad: 'linear-gradient(155deg, #f9a8d4 0%, #ec4899 48%, #be185d 100%)', base: '#831843', fg: '#ffffff' },
+  64: { grad: 'linear-gradient(155deg, #e9d5ff 0%, #c084fc 48%, #9333ea 100%)', base: '#581c87', fg: '#ffffff' },
+  128: { grad: 'linear-gradient(155deg, #c7d2fe 0%, #818cf8 48%, #4f46e5 100%)', base: '#312e81', fg: '#ffffff', glow: 'rgba(129,140,248,0.5)' },
+  256: { grad: 'linear-gradient(155deg, #bae6fd 0%, #38bdf8 48%, #0284c7 100%)', base: '#0c4a6e', fg: '#ffffff', glow: 'rgba(56,189,248,0.55)' },
+  512: { grad: 'linear-gradient(155deg, #99f6e4 0%, #2dd4bf 48%, #0d9488 100%)', base: '#134e4a', fg: '#ffffff', glow: 'rgba(45,212,191,0.55)' },
+  1024: { grad: 'linear-gradient(155deg, #bbf7d0 0%, #4ade80 48%, #16a34a 100%)', base: '#14532d', fg: '#ffffff', glow: 'rgba(74,222,128,0.6)' },
+  2048: { grad: 'linear-gradient(155deg, #fef9c3 0%, #facc15 45%, #d97706 100%)', base: '#78350f', fg: '#713f12', glow: 'rgba(250,204,21,0.78)' },
+  4096: { grad: 'linear-gradient(155deg, #ffffff 0%, #67e8f9 42%, #8b5cf6 100%)', base: '#4c1d95', fg: '#ffffff', glow: 'rgba(167,139,250,0.82)' },
 };
 
 interface SaveData {
   bestScore: number;
+  bestByDiff: Record<DifficultyId, number>;
+  difficulty: DifficultyId;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -59,6 +80,7 @@ export class Merge2048Engine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
+  private size = 4;
   private grid: number[][] = [];
   private tileAnims: TileMoveAnim[] = [];
   private prevGrid: number[][] | null = null;
@@ -134,13 +156,29 @@ export class Merge2048Engine {
     else if (e.key === 'ArrowRight' || e.key === 'd') this.move('right');
   };
 
+  private getDiff(): DiffSpec {
+    return DIFFICULTIES.find((d) => d.id === this.save.difficulty) ?? DIFFICULTIES[1];
+  }
+
   private loadSave(): SaveData {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw) as Partial<SaveData>;
+        const best = typeof p.bestScore === 'number' ? p.bestScore : 0;
+        const diff: DifficultyId =
+          p.difficulty === 'easy' || p.difficulty === 'classic' || p.difficulty === 'master'
+            ? p.difficulty
+            : 'classic';
+        const bestByDiff: Record<DifficultyId, number> = {
+          easy: p.bestByDiff?.easy ?? 0,
+          classic: p.bestByDiff?.classic ?? best,
+          master: p.bestByDiff?.master ?? 0,
+        };
         return {
-          bestScore: typeof p.bestScore === 'number' ? p.bestScore : 0,
+          bestScore: Math.max(best, bestByDiff.easy, bestByDiff.classic, bestByDiff.master),
+          bestByDiff,
+          difficulty: diff,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'warm-cream',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -150,7 +188,15 @@ export class Merge2048Engine {
     } catch {
       // ignore
     }
-    return { bestScore: 0, theme: 'warm-cream', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return {
+      bestScore: 0,
+      bestByDiff: { easy: 0, classic: 0, master: 0 },
+      difficulty: 'classic',
+      theme: 'warm-cream',
+      muted: false,
+      sfxVolume: 0.85,
+      bgmVolume: 0.4,
+    };
   }
 
   private persist(): void {
@@ -162,12 +208,14 @@ export class Merge2048Engine {
   }
 
   private startGame(): void {
+    const diff = this.getDiff();
+    this.size = diff.size;
     this.view = 'play';
     this.modal = 'none';
     this.score = 0;
     this.prevGrid = null;
-    this.freeSmash = 1;
-    this.grid = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    this.freeSmash = diff.id === 'easy' ? 2 : 1;
+    this.grid = Array.from({ length: this.size }, () => Array<number>(this.size).fill(0));
     this.tileAnims = [];
     this.spawnTile();
     this.spawnTile();
@@ -177,8 +225,8 @@ export class Merge2048Engine {
 
   private syncStaticAnims(): void {
     this.tileAnims = [];
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < this.size; r++) {
+      for (let c = 0; c < this.size; c++) {
         if (this.grid[r][c] > 0) {
           this.tileAnims.push({ r, c, val: this.grid[r][c], fromR: r, fromC: c });
         }
@@ -187,13 +235,14 @@ export class Merge2048Engine {
   }
 
   private spawnTile(): [number, number] | null {
+    const diff = this.getDiff();
     const empty: [number, number][] = [];
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) if (this.grid[r][c] === 0) empty.push([r, c]);
+    for (let r = 0; r < this.size; r++) {
+      for (let c = 0; c < this.size; c++) if (this.grid[r][c] === 0) empty.push([r, c]);
     }
     if (empty.length === 0) return null;
     const [r, c] = empty[Math.floor(Math.random() * empty.length)];
-    this.grid[r][c] = Math.random() < 0.88 ? 2 : 4;
+    this.grid[r][c] = Math.random() < diff.fourChance ? 4 : 2;
     return [r, c];
   }
 
@@ -222,32 +271,34 @@ export class Merge2048Engine {
         tracks.push({ toIdx, fromIdx: nonZero[i].origIdx, val: nonZero[i].val });
       }
     }
-    while (out.length < 4) out.push(0);
+    while (out.length < this.size) out.push(0);
     return { out, gained, tracks };
   }
 
   private move(dir: 'up' | 'down' | 'left' | 'right'): void {
+    const diff = this.getDiff();
     const snapshot = this.grid.map((row) => [...row]);
     let gained = 0;
     let changed = false;
     const anims: TileMoveAnim[] = [];
+    const lastIdx = this.size - 1;
 
     const toCoord = (lineIdx: number, pos: number): [number, number] => {
       if (dir === 'left') return [lineIdx, pos];
-      if (dir === 'right') return [lineIdx, 3 - pos];
+      if (dir === 'right') return [lineIdx, lastIdx - pos];
       if (dir === 'up') return [pos, lineIdx];
-      return [3 - pos, lineIdx];
+      return [lastIdx - pos, lineIdx];
     };
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.size; i++) {
       const line: { val: number; origIdx: number }[] = [];
-      for (let j = 0; j < 4; j++) {
+      for (let j = 0; j < this.size; j++) {
         const [r, c] = toCoord(i, j);
         line.push({ val: this.grid[r][c], origIdx: j });
       }
       const res = this.slideLineWithTracks(line);
       gained += res.gained;
-      for (let j = 0; j < 4; j++) {
+      for (let j = 0; j < this.size; j++) {
         const [r, c] = toCoord(i, j);
         if (this.grid[r][c] !== res.out[j]) changed = true;
         this.grid[r][c] = res.out[j];
@@ -262,12 +313,17 @@ export class Merge2048Engine {
     if (!changed) return;
     this.prevGrid = snapshot;
     this.prevScore = this.score;
-    this.score += gained;
+    const pts = Math.round(gained * diff.scoreMult);
+    this.score += pts;
+    if (this.score > (this.save.bestByDiff[diff.id] ?? 0)) {
+      this.save.bestByDiff[diff.id] = this.score;
+    }
     if (this.score > this.save.bestScore) {
       this.save.bestScore = this.score;
-      this.persist();
     }
-    this.sdk.reportScore(this.score);
+    this.persist();
+    this.sdk.reportScore(this.save.bestScore);
+
     const spawned = this.spawnTile();
     if (spawned) {
       const [sr, sc] = spawned;
@@ -275,10 +331,10 @@ export class Merge2048Engine {
     }
     this.tileAnims = anims;
 
-    if (gained > 0) {
+    if (pts > 0) {
       this.audio.noteStep(Math.min(9, Math.floor(Math.log2(gained))));
       this.sdk.vibrate?.(gained >= 64 ? 'medium' : 'light');
-      this.spawnMergePopup(`+${gained}${gained >= 64 ? '!' : ''}`);
+      this.spawnMergePopup(`+${pts}${gained >= 64 ? ' ✨' : ''}`);
     } else {
       this.audio.click();
     }
@@ -303,12 +359,12 @@ export class Merge2048Engine {
   }
 
   private hasMoves(): boolean {
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < this.size; r++) {
+      for (let c = 0; c < this.size; c++) {
         const v = this.grid[r][c];
         if (v === 0) return true;
-        if (c < 3 && this.grid[r][c + 1] === v) return true;
-        if (r < 3 && this.grid[r + 1][c] === v) return true;
+        if (c < this.size - 1 && this.grid[r][c + 1] === v) return true;
+        if (r < this.size - 1 && this.grid[r + 1][c] === v) return true;
       }
     }
     return false;
@@ -331,8 +387,8 @@ export class Merge2048Engine {
     } else {
       this.freeSmash -= 1;
     }
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < this.size; r++) {
+      for (let c = 0; c < this.size; c++) {
         if (this.grid[r][c] <= 4) this.grid[r][c] = 0;
       }
     }
@@ -347,6 +403,7 @@ export class Merge2048Engine {
   private render(): void {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
+    const diff = this.getDiff();
 
     if (this.view === 'home') {
       const home = document.createElement('div');
@@ -357,13 +414,16 @@ export class Merge2048Engine {
           <button class="m2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="m2-hero">
-          <div class="m2-logo">2048</div>
-          <h1 class="m2-title">2048 Merge</h1>
-          <p class="m2-sub">Swipe glossy number tiles to combine matching pairs and reach the golden 2048!</p>
-          <div style="font-weight:800;">Best Score: ${this.save.bestScore.toLocaleString()}</div>
+          <div class="m2-logo"><span>2048</span></div>
+          <h1 class="m2-title">2048 Gem Merge</h1>
+          <p class="m2-sub">Slide glossy 3D candy-gem blocks to fuse numbers and crown the golden 2048!</p>
+          <div class="m2-diff-bar" role="group" aria-label="Difficulty">
+            ${DIFFICULTIES.map((d) => `<button class="m2-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Best ${(this.save.bestByDiff[d.id] ?? 0).toLocaleString()}</span></button>`).join('')}
+          </div>
+          <div class="m2-diff-note">${diff.desc}</div>
         </div>
         <div class="m2-actions">
-          <button class="m2-play-cta" data-act="play">PLAY NOW</button>
+          <button class="m2-play-cta" data-act="play">PLAY ${diff.label.toUpperCase()}</button>
           <div class="m2-home-grid">
             <button class="m2-sec-btn" data-act="themes">Themes</button>
             <button class="m2-sec-btn" data-act="settings">Sound</button>
@@ -372,6 +432,15 @@ export class Merge2048Engine {
         </div>
       `;
       home.addEventListener('click', (e) => {
+        const diffBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-diff]');
+        if (diffBtn?.dataset.diff) {
+          this.audio.unlock();
+          this.audio.click();
+          this.save.difficulty = diffBtn.dataset.diff as DifficultyId;
+          this.persist();
+          this.render();
+          return;
+        }
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
         if (!act) return;
         this.audio.unlock();
@@ -392,12 +461,15 @@ export class Merge2048Engine {
           <button class="m2-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="m2-scores">
             <div class="m2-score-box"><span class="m2-score-lbl">Score</span><span class="m2-score-val" data-ref="score">${this.score}</span></div>
-            <div class="m2-score-box"><span class="m2-score-lbl">Best</span><span class="m2-score-val" data-ref="best">${this.save.bestScore.toLocaleString()}</span></div>
+            <div class="m2-score-box"><span class="m2-score-lbl">Best</span><span class="m2-score-val" data-ref="best">${(this.save.bestByDiff[diff.id] ?? 0).toLocaleString()}</span></div>
           </div>
-          <button class="m2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <div style="display:flex;gap:6px;">
+            <button class="m2-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="m2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          </div>
         </div>
-        <div class="m2-goal-row"><span class="m2-goal-chip" data-ref="goal">Goal: 2048</span></div>
-        <div class="m2-board-wrap"><div class="m2-board" data-ref="board"></div></div>
+        <div class="m2-goal-row"><span class="m2-goal-chip" data-ref="goal">${diff.label} • Goal: ${diff.goal}</span></div>
+        <div class="m2-board-wrap"><div class="m2-board" data-size="${this.size}" data-ref="board"></div></div>
         <div class="m2-dock">
           <button class="m2-dock-btn" data-act="undo" data-ref="undo" ${!this.prevGrid ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>Undo</button>
           <button class="m2-dock-btn" data-act="clear">Clear 2s/4s<span class="m2-badge ${this.freeSmash > 0 ? 'is-free' : 'is-ad'}">${this.freeSmash > 0 ? 'FREE' : 'AD'}</span></button>
@@ -416,6 +488,9 @@ export class Merge2048Engine {
         if (act === 'home') {
           this.view = 'home';
           this.render();
+        } else if (act === 'themes') {
+          this.modal = 'themes';
+          this.renderModal();
         } else if (act === 'settings') {
           this.modal = 'settings';
           this.renderModal();
@@ -445,12 +520,16 @@ export class Merge2048Engine {
 
   private renderBoard(): void {
     if (!this.boardEl) return;
+    const diff = this.getDiff();
     if (this.scoreEl) this.scoreEl.textContent = this.score.toLocaleString();
-    if (this.bestEl) this.bestEl.textContent = this.save.bestScore.toLocaleString();
+    if (this.bestEl) this.bestEl.textContent = (this.save.bestByDiff[diff.id] ?? 0).toLocaleString();
     const maxTile = Math.max(0, ...this.grid.flat());
     const goalEl = this.rootEl.querySelector<HTMLElement>('[data-ref="goal"]');
     if (goalEl) {
-      goalEl.textContent = maxTile >= 2048 ? `👑 2048 Reached • Next: ${maxTile * 2}` : `Goal: 2048 • Top Tile: ${maxTile || 2}`;
+      goalEl.textContent =
+        maxTile >= diff.goal
+          ? `👑 ${diff.goal} Crowned • Top: ${maxTile}`
+          : `${diff.label} • Goal: ${diff.goal} • Top: ${maxTile || 2}`;
     }
     const undoBtn = this.rootEl.querySelector<HTMLButtonElement>('[data-ref="undo"]');
     if (undoBtn) {
@@ -458,24 +537,38 @@ export class Merge2048Engine {
       undoBtn.style.opacity = this.prevGrid ? '1' : '0.45';
       undoBtn.style.cursor = this.prevGrid ? 'pointer' : 'not-allowed';
     }
-    const slotsHtml = Array.from({ length: 16 }, () => `<div class="m2-cell"></div>`).join('');
+
+    const totalCells = this.size * this.size;
+    const slotsHtml = Array.from({ length: totalCells }, (_, idx) => {
+      const r = Math.floor(idx / this.size) + 1;
+      const c = (idx % this.size) + 1;
+      return `<div class="m2-cell" style="grid-row:${r};grid-column:${c};"></div>`;
+    }).join('');
     const list = this.tileAnims.length > 0 ? this.tileAnims : [];
+    const is5 = this.size === 5;
     const tilesHtml = list
       .map((t) => {
-        const col = TILE_COLORS[t.val] ?? { bg: '#facc15', fg: '#713f12' };
-        const sz = t.val >= 1024 ? '1.32rem' : t.val >= 128 ? '1.52rem' : '1.78rem';
+        const st = TILE_STYLES[t.val] ?? TILE_STYLES[4096];
+        const sz = is5
+          ? t.val >= 1024 ? '0.96rem' : t.val >= 128 ? '1.15rem' : '1.42rem'
+          : t.val >= 1024 ? '1.3rem' : t.val >= 128 ? '1.52rem' : '1.82rem';
         const dc = t.fromC - t.c;
         const dr = t.fromR - t.r;
         const cls = [
           'm2-tile',
           'has-val',
+          t.val >= 1024 ? 'is-royal' : '',
           dc !== 0 || dr !== 0 ? 'is-sliding' : '',
           t.merged ? 'is-merged' : '',
           t.spawned ? 'is-spawn' : '',
         ]
           .filter(Boolean)
           .join(' ');
-        return `<div class="${cls}" style="grid-row:${t.r + 1};grid-column:${t.c + 1};--dc:${dc};--dr:${dr};background:${col.bg};color:${col.fg};font-size:${sz};">${t.val}</div>`;
+        const shadow = st.glow
+          ? `0 5px 0 ${st.base}, 0 0 18px ${st.glow}, inset 0 2px 0 rgba(255,255,255,0.65)`
+          : `0 5px 0 ${st.base}, 0 8px 14px rgba(0,0,0,0.18), inset 0 2px 0 rgba(255,255,255,0.62)`;
+        const crown = t.val >= 2048 ? `<span class="m2-crown">👑</span>` : '';
+        return `<div class="${cls}" style="grid-row:${t.r + 1};grid-column:${t.c + 1};--dc:${dc};--dr:${dr};background:${st.grad};color:${st.fg};font-size:${sz};box-shadow:${shadow};">${crown}${t.val}</div>`;
       })
       .join('');
     this.boardEl.innerHTML = slotsHtml + tilesHtml;
@@ -540,20 +633,27 @@ export class Merge2048Engine {
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="m2-modal-head"><h2 class="m2-modal-title">How to Play</h2><button class="m2-close" data-close="1">✕</button></div>
-        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Swipe up, down, left, or right (or use Arrow keys / Controller D-Pad) to slide all tiles. Matching numbers merge and double! Reach 2048 and beyond.</p>
+        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Swipe up, down, left, or right (or use Arrow keys / D-Pad) to slide glossy 3D gem blocks. Matching numbers merge and double! Pick <strong>Easy 5×5</strong>, <strong>Classic 4×4</strong>, or <strong>Master 4096</strong>.</p>
         <button class="m2-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'gameover') {
+      const diff = this.getDiff();
       card.innerHTML = `
         <div class="m2-modal-head"><h2 class="m2-modal-title">No Moves Left!</h2></div>
-        <p style="margin:0;font-weight:800;">Score: ${this.score.toLocaleString()} • Best: ${this.save.bestScore.toLocaleString()}</p>
+        <p style="margin:0;font-weight:800;text-align:center;">${diff.label} Score: ${this.score.toLocaleString()} • Best: ${(this.save.bestByDiff[diff.id] ?? 0).toLocaleString()}</p>
         <button class="m2-btn-primary" data-act="revive">Clear 2s &amp; 4s to Continue (AD)</button>
         <button class="m2-btn-sec" data-act="retry">Play Again</button>
+        <button class="m2-btn-sec" data-act="home">Change Difficulty</button>
       `;
       card.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
         if (act === 'revive') void this.clearLowTiles();
         else if (act === 'retry') this.startGame();
+        else if (act === 'home') {
+          this.view = 'home';
+          this.modal = 'none';
+          this.render();
+        }
       });
     }
 

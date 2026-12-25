@@ -3,8 +3,41 @@ import type { GameSdk } from '../../sdk/gameSdk';
 import './brick-breaker.css';
 
 type ThemeId = 'neon-arcade' | 'candy-blocks' | 'ocean-glow';
+type DifficultyId = 'chill' | 'arcade' | 'extreme';
 type ViewMode = 'home' | 'play';
 type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'gameover';
+
+interface DiffSpec {
+  id: DifficultyId;
+  label: string;
+  desc: string;
+  startBalls: number;
+  hpMult: number;
+  ballSpeed: number;
+  extraOrbChance: number;
+}
+
+const DIFFICULTIES: readonly DiffSpec[] = [
+  { id: 'chill', label: 'Chill', desc: '7 starting balls • Softer crystals', startBalls: 7, hpMult: 0.75, ballSpeed: 580, extraOrbChance: 0.42 },
+  { id: 'arcade', label: 'Arcade', desc: '5 starting balls • Classic waves', startBalls: 5, hpMult: 1, ballSpeed: 635, extraOrbChance: 0.16 },
+  { id: 'extreme', label: 'Extreme', desc: 'Fast plasma • Armored boss waves', startBalls: 4, hpMult: 1.35, ballSpeed: 720, extraOrbChance: 0.22 },
+];
+
+// 12 rotating sculpted 7-column wave architectures so waves never look bland or random!
+const WAVE_PATTERNS: readonly number[][] = [
+  [1, 1, 0, 2, 0, 1, 1], // Twin Wings
+  [0, 1, 1, 2, 1, 1, 0], // Crystal Pyramid
+  [1, 0, 1, 1, 1, 0, 1], // Royal Arch
+  [2, 1, 0, 1, 0, 1, 2], // Fortress Towers
+  [1, 0, 1, 0, 1, 0, 1], // Candy Checker
+  [0, 2, 1, 0, 1, 2, 0], // Twin Pillars
+  [1, 1, 1, 0, 1, 1, 1], // Bridge Gate
+  [0, 1, 2, 2, 2, 1, 0], // Diamond Core
+  [2, 0, 1, 2, 1, 0, 2], // Crown Wave
+  [1, 2, 0, 1, 0, 2, 1], // Chevron Strike
+  [1, 1, 2, 1, 2, 1, 1], // Heavy Wall
+  [0, 2, 0, 3, 0, 2, 0], // Boss Gem Core
+];
 
 const COLS = 7;
 const MAX_ROWS = 8;
@@ -104,6 +137,8 @@ interface HitRing {
 
 interface SaveData {
   bestWave: number;
+  bestByDiff: Record<DifficultyId, number>;
+  difficulty: DifficultyId;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -228,13 +263,29 @@ export class BrickBreakerEngine {
 
   private onUnlock = (): void => this.audio.unlock();
 
+  private getDiff(): DiffSpec {
+    return DIFFICULTIES.find((d) => d.id === this.save.difficulty) ?? DIFFICULTIES[1];
+  }
+
   private loadSave(): SaveData {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw) as Partial<SaveData>;
+        const best = typeof p.bestWave === 'number' ? p.bestWave : 0;
+        const diff: DifficultyId =
+          p.difficulty === 'chill' || p.difficulty === 'arcade' || p.difficulty === 'extreme'
+            ? p.difficulty
+            : 'arcade';
+        const bestByDiff: Record<DifficultyId, number> = {
+          chill: p.bestByDiff?.chill ?? 0,
+          arcade: p.bestByDiff?.arcade ?? best,
+          extreme: p.bestByDiff?.extreme ?? 0,
+        };
         return {
-          bestWave: typeof p.bestWave === 'number' ? p.bestWave : 0,
+          bestWave: Math.max(best, bestByDiff.chill, bestByDiff.arcade, bestByDiff.extreme),
+          bestByDiff,
+          difficulty: diff,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'neon-arcade',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -244,7 +295,15 @@ export class BrickBreakerEngine {
     } catch {
       // ignore
     }
-    return { bestWave: 0, theme: 'neon-arcade', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return {
+      bestWave: 0,
+      bestByDiff: { chill: 0, arcade: 0, extreme: 0 },
+      difficulty: 'arcade',
+      theme: 'neon-arcade',
+      muted: false,
+      sfxVolume: 0.85,
+      bgmVolume: 0.4,
+    };
   }
 
   private persist(): void {
@@ -256,10 +315,11 @@ export class BrickBreakerEngine {
   }
 
   private startGame(): void {
+    const diff = this.getDiff();
     this.view = 'play';
     this.modal = 'none';
     this.wave = 1;
-    this.ballCount = 5;
+    this.ballCount = diff.startBalls;
     this.pendingExtraBalls = 0;
     this.firing = false;
     this.toSpawn = 0;
@@ -271,7 +331,7 @@ export class BrickBreakerEngine {
     this.shards = [];
     this.rings = [];
     this.popups = [];
-    this.freeClear = 1;
+    this.freeClear = diff.id === 'chill' ? 2 : 1;
     this.aimAngle = -Math.PI / 2;
     this.spawnWaveRow(false);
     this.render();
@@ -280,27 +340,45 @@ export class BrickBreakerEngine {
   }
 
   private spawnWaveRow(animateSlide = true): void {
+    const diff = this.getDiff();
     for (const b of this.bricks) b.r += 1;
     for (const o of this.orbs) o.r += 1;
     this.orbs = this.orbs.filter((o) => o.r < this.maxRows);
     if (animateSlide) this.waveSlide = 1;
 
-    const hp = this.wave + Math.floor(this.wave * 0.6);
-    const orbCol = Math.floor(Math.random() * COLS);
+    const baseHp = Math.max(1, Math.round((this.wave + Math.floor(this.wave * 0.55)) * diff.hpMult));
+    const pat = WAVE_PATTERNS[(this.wave - 1) % WAVE_PATTERNS.length];
+    const isBossWave = this.wave % 5 === 0;
+
+    const openCols = pat.map((v, idx) => (v === 0 ? idx : -1)).filter((i) => i >= 0);
+    const orbCol =
+      openCols.length > 0
+        ? openCols[(this.wave * 3) % openCols.length]
+        : (this.wave * 2) % COLS;
+    const secondOrbCol =
+      Math.random() < diff.extraOrbChance && openCols.length > 1
+        ? openCols[(this.wave * 3 + 1) % openCols.length]
+        : -1;
+
     for (let c = 0; c < COLS; c++) {
-      if (c === orbCol) {
+      if (c === orbCol || c === secondOrbCol) {
         this.orbs.push({ r: 0, c });
-      } else if (Math.random() < 0.56) {
-        const bHp = Math.random() < 0.2 ? hp * 2 : hp;
+      } else if (pat[c] > 0) {
+        const mult = pat[c] === 3 ? 2.4 : pat[c] === 2 ? 1.65 : 1;
+        const bossBoost = isBossWave && c === 3 ? 1.5 : 1;
+        const bHp = Math.max(1, Math.round(baseHp * mult * bossBoost));
         this.bricks.push({ r: 0, c, hp: bHp, maxHp: bHp, spawnPop: 1 });
       }
     }
 
+    if (this.wave > (this.save.bestByDiff[diff.id] ?? 0)) {
+      this.save.bestByDiff[diff.id] = this.wave;
+    }
     if (this.wave > this.save.bestWave) {
       this.save.bestWave = this.wave;
-      this.persist();
     }
-    this.sdk.reportScore(this.wave);
+    this.persist();
+    this.sdk.reportScore(this.save.bestWave);
 
     if (this.bricks.some((b) => b.r >= this.maxRows)) {
       this.audio.fail();
@@ -449,12 +527,15 @@ export class BrickBreakerEngine {
               <circle cx="42" cy="69" r="8.5" fill="url(#br-orb)"/>
             </svg>
           </div>
-          <h1 class="br-title">Brick Breaker</h1>
-          <p class="br-sub">Fire streams of plasma chrome orbs to shatter 3D crystal bricks!</p>
-          <div style="font-weight:800;">Best Wave: ${this.save.bestWave}</div>
+          <h1 class="br-title">Brick Breaker 3D</h1>
+          <p class="br-sub">Fire streams of glowing plasma orbs to shatter 3D crystal waves!</p>
+          <div class="br-diff-bar" role="group" aria-label="Difficulty">
+            ${DIFFICULTIES.map((d) => `<button class="br-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Wave ${this.save.bestByDiff[d.id] ?? 0}</span></button>`).join('')}
+          </div>
+          <div style="font-size:0.78rem;font-weight:800;color:var(--br-muted);">${this.getDiff().desc}</div>
         </div>
         <div class="br-actions">
-          <button class="br-play-cta" data-act="play">PLAY NOW</button>
+          <button class="br-play-cta" data-act="play">PLAY ${this.getDiff().label.toUpperCase()}</button>
           <div class="br-home-grid">
             <button class="br-sec-btn" data-act="themes">Themes</button>
             <button class="br-sec-btn" data-act="settings">Sound</button>
@@ -463,6 +544,15 @@ export class BrickBreakerEngine {
         </div>
       `;
       home.addEventListener('click', (e) => {
+        const diffBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-diff]');
+        if (diffBtn?.dataset.diff) {
+          this.audio.unlock();
+          this.audio.click();
+          this.save.difficulty = diffBtn.dataset.diff as DifficultyId;
+          this.persist();
+          this.render();
+          return;
+        }
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
         if (!act) return;
         this.audio.unlock();
@@ -716,7 +806,7 @@ export class BrickBreakerEngine {
           this.spawnTimer = 0.062;
           this.toSpawn -= 1;
           this.turretKick = 1;
-          const spd = 635;
+          const spd = this.getDiff().ballSpeed;
           this.balls.push({
             x: this.launchX + Math.cos(this.aimAngle) * 14,
             y: this.h - 22 + Math.sin(this.aimAngle) * 14,

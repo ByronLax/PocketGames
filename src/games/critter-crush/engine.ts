@@ -1,5 +1,6 @@
 import type { GameSdk } from '../../sdk/gameSdk';
 import { CritterCrushAudio } from './audio';
+import { generateCrushLevel, TOTAL_CRUSH_LEVELS } from './levels';
 import {
   CRUSH_THEMES,
   drawCrushPiece,
@@ -122,12 +123,14 @@ export class CritterCrushEngine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
+  private levelPage = 0;
   private currentLevel = 1;
+  private currentLevelName = 'Sugar Square';
   private typeCount = 5;
 
   // Board & level state
   private board: (CellPiece | null)[][] = [];
-  private jelly: boolean[][] = [];
+  private jelly: number[][] = [];
   private goals: LevelGoal[] = [];
   private movesLeft = 22;
   private score = 0;
@@ -344,9 +347,11 @@ export class CritterCrushEngine {
   }
 
   private startLevel(levelNum: number): void {
-    this.currentLevel = Math.max(1, levelNum);
-    this.typeCount = this.currentLevel <= 3 ? 5 : 6;
-    this.movesLeft = Math.max(18, 25 - Math.floor((this.currentLevel - 1) / 4));
+    const def = generateCrushLevel(levelNum);
+    this.currentLevel = def.level;
+    this.currentLevelName = def.name;
+    this.typeCount = def.typeCount;
+    this.movesLeft = def.moves;
     this.score = 0;
     this.combo = 0;
     this.freeHammers = 1;
@@ -365,32 +370,13 @@ export class CritterCrushEngine {
     this.boardShakeAmt = 0;
     this.texts = [];
 
-    // Setup jelly & level objectives
-    this.jelly = Array.from({ length: GRID }, () => Array<boolean>(GRID).fill(false));
-    this.goals = [];
-
-    if (this.currentLevel % 2 === 0) {
-      // Even levels: Clear glowing Jelly/Frosting tiles + Collect 1 critter!
-      let jellyCount = 0;
-      const start = this.currentLevel <= 4 ? 2 : 1;
-      const end = this.currentLevel <= 4 ? 5 : 6;
-      for (let r = start; r <= end; r++) {
-        for (let c = start; c <= end; c++) {
-          if ((r + c) % 2 === 0 || this.currentLevel >= 6) {
-            this.jelly[r][c] = true;
-            jellyCount++;
-          }
-        }
-      }
-      this.goals.push({ kind: 'jelly', target: jellyCount, current: 0 });
-      this.goals.push({ kind: 'collect', typeId: 0, target: 10 + this.currentLevel * 2, current: 0 });
-    } else {
-      // Odd levels: Collect 2 featured critters/candies!
-      const t1 = (this.currentLevel - 1) % this.typeCount;
-      const t2 = (t1 + 1) % this.typeCount;
-      this.goals.push({ kind: 'collect', typeId: t1, target: 12 + this.currentLevel * 2, current: 0 });
-      this.goals.push({ kind: 'collect', typeId: t2, target: 10 + this.currentLevel * 2, current: 0 });
-    }
+    this.jelly = def.jelly.map((row) => [...row]);
+    this.goals = def.goals.map((g) => ({
+      kind: g.kind,
+      typeId: g.typeId,
+      target: g.target,
+      current: 0,
+    }));
 
     this.generateInitialBoard();
     this.view = 'play';
@@ -459,7 +445,7 @@ export class CritterCrushEngine {
         <canvas class="cc-preview-canvas" width="420" height="184" data-ref="preview"></canvas>
         <h1 class="cc-title">Critter Crush</h1>
         <p class="cc-subtitle">Match adorable animated animals, candies, ocean pals &amp; gems with explosive power-ups!</p>
-        <div class="cc-theme-chip">Level ${this.save.unlockedLevel} • ${this.save.clearedLevels.length} Cleared • ${theme.name}</div>
+        <div class="cc-theme-chip">Level ${this.save.unlockedLevel} / ${TOTAL_CRUSH_LEVELS} • ${this.save.clearedLevels.length} Cleared • ${theme.name}</div>
       </div>
 
       <div class="cc-home-actions">
@@ -482,6 +468,7 @@ export class CritterCrushEngine {
       else if (act === 'play') this.startLevel(this.save.unlockedLevel);
       else if (act === 'mute') this.toggleMute();
       else if (act === 'levels') {
+        this.levelPage = Math.floor((this.save.unlockedLevel - 1) / 30);
         this.modal = 'levels';
         this.renderModalOnly();
       } else if (act === 'themes') {
@@ -513,10 +500,10 @@ export class CritterCrushEngine {
             <span class="cc-hud-label">Moves</span>
             <span class="cc-hud-num" data-ref="moves">${this.movesLeft}</span>
           </div>
-          <div class="cc-level-pill">
-            <span class="cc-hud-label">Level</span>
+          <button class="cc-level-pill" data-act="levels" title="${this.currentLevelName}">
+            <span class="cc-hud-label">Level ▾</span>
             <span class="cc-hud-num">${this.currentLevel}</span>
-          </div>
+          </button>
         </div>
         <button class="cc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
@@ -558,6 +545,11 @@ export class CritterCrushEngine {
       if (act === 'home') {
         this.audio.click();
         this.goHome();
+      } else if (act === 'levels') {
+        this.audio.click();
+        this.levelPage = Math.floor((this.currentLevel - 1) / 30);
+        this.modal = 'levels';
+        this.renderModalOnly();
       } else if (act === 'settings') {
         this.audio.click();
         this.modal = 'settings';
@@ -642,15 +634,25 @@ export class CritterCrushEngine {
         }
       });
     } else if (this.modal === 'levels') {
-      const maxShown = Math.max(20, this.save.unlockedLevel + 5);
+      const pageSize = 30;
+      const totalLevels = Math.max(TOTAL_CRUSH_LEVELS, this.save.unlockedLevel + 4);
+      const totalPages = Math.ceil(totalLevels / pageSize);
+      const start = this.levelPage * pageSize + 1;
+      const end = Math.min(totalLevels, start + pageSize - 1);
+      const tabs = Array.from({ length: totalPages }, (_, p) => {
+        const s = p * pageSize + 1;
+        const e = Math.min(totalLevels, s + pageSize - 1);
+        return `<button class="cc-page-tab ${p === this.levelPage ? 'is-active' : ''}" data-page="${p}">${s}–${e}</button>`;
+      }).join('');
       card.innerHTML = `
         <div class="cc-modal-head">
-          <h2 class="cc-modal-title">Select Level</h2>
+          <h2 class="cc-modal-title">Select Level (${TOTAL_CRUSH_LEVELS})</h2>
           <button class="cc-close-btn" data-close="1">✕</button>
         </div>
+        <div class="cc-page-tabs">${tabs}</div>
         <div class="cc-level-grid">
-          ${Array.from({ length: maxShown }, (_, i) => {
-            const lvl = i + 1;
+          ${Array.from({ length: end - start + 1 }, (_, i) => {
+            const lvl = start + i;
             const unlocked = lvl <= this.save.unlockedLevel;
             const cleared = this.save.clearedLevels.includes(lvl);
             const stars = this.save.starsByLevel[lvl] ?? (cleared ? 1 : 0);
@@ -660,6 +662,13 @@ export class CritterCrushEngine {
         </div>
       `;
       card.addEventListener('click', (e) => {
+        const pg = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+        if (pg !== undefined) {
+          this.audio.click();
+          this.levelPage = Number(pg);
+          this.renderModalOnly();
+          return;
+        }
         const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-lvl]');
         if (!btn) return;
         const lvl = Number(btn.dataset.lvl);
@@ -1238,8 +1247,9 @@ export class CritterCrushEngine {
           g.current = Math.min(g.target, g.current + 1);
         }
       }
-      if (this.jelly[r][c]) {
-        this.jelly[r][c] = false;
+      if (this.jelly[r][c] > 0) {
+        this.jelly[r][c] -= 1;
+        this.spawnBurst(cx, cy, '#bae6fd', 5, true);
         for (const g of this.goals) {
           if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
         }
@@ -1640,20 +1650,45 @@ export class CritterCrushEngine {
     ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
     ctx.fill();
 
-    // Checkerboard cells + glowing Jelly/Ice overlays
+    // 3D Sculpted Candy-Crush Tile Cells + Single/Double Layer Crystal Glacier Jelly!
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
+        const x = c * cs + 2;
+        const y = r * cs + 2;
+        const s = cs - 4;
         ctx.fillStyle = (r + c) % 2 === 0 ? theme.cellA : theme.cellB;
-        ctx.fillRect(c * cs + 1, r * cs + 1, cs - 2, cs - 2);
+        ctx.beginPath();
+        ctx.roundRect(x, y, s, s, 9);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
 
-        if (this.jelly[r][c]) {
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+        const jLvl = this.jelly[r][c];
+        if (jLvl > 0) {
+          // 3D Crystal Frosting / Double-Layer Glacier Block!
+          const jGrad = ctx.createLinearGradient(x, y, x, y + s);
+          if (jLvl >= 2) {
+            jGrad.addColorStop(0, 'rgba(224, 242, 254, 0.85)');
+            jGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.68)');
+            jGrad.addColorStop(1, 'rgba(2, 132, 199, 0.72)');
+          } else {
+            jGrad.addColorStop(0, 'rgba(224, 242, 254, 0.55)');
+            jGrad.addColorStop(1, 'rgba(56, 189, 248, 0.36)');
+          }
+          ctx.fillStyle = jGrad;
           ctx.beginPath();
-          ctx.roundRect(c * cs + 3, r * cs + 3, cs - 6, cs - 6, 8);
+          ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 8);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = jLvl >= 2 ? '#ffffff' : 'rgba(186, 230, 253, 0.9)';
+          ctx.lineWidth = jLvl >= 2 ? 2.6 : 1.8;
           ctx.stroke();
+
+          // Glossy diagonal ice sheen
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.beginPath();
+          ctx.roundRect(x + 4, y + 3, s - 8, s * 0.28, 5);
+          ctx.fill();
         }
       }
     }

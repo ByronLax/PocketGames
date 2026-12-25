@@ -299,13 +299,16 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'merge-2048') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <rect width="240" height="128" rx="0" fill="#fde6c4" />
-        <rect x="64" y="14" width="112" height="100" rx="14" fill="#bbada0" />
-        <rect x="72" y="22" width="44" height="38" rx="8" fill="#fb923c" />
-        <rect x="124" y="22" width="44" height="38" rx="8" fill="#f43f5e" />
-        <rect x="72" y="68" width="44" height="38" rx="8" fill="#38bdf8" />
-        <rect x="124" y="68" width="44" height="38" rx="8" fill="#facc15" />
-        <text x="146" y="92" textAnchor="middle" fill="#713f12" fontSize="14" fontWeight="900">2048</text>
+        <defs>
+          <linearGradient id="m2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#fff7ed" /><stop offset="100%" stopColor="#fbcfe8" /></linearGradient>
+        </defs>
+        <rect width="240" height="128" rx="0" fill="url(#m2-bg)" />
+        <rect x="62" y="12" width="116" height="104" rx="16" fill="#c4a484" stroke="#fff" strokeWidth="2.5" />
+        {/* 3D Glossy Candy-Gem 2048 Tiles */}
+        <g><rect x="70" y="24" width="46" height="38" rx="9" fill="#9a3412" /><rect x="70" y="20" width="46" height="38" rx="9" fill="#fb923c" stroke="#fed7aa" /><rect x="75" y="23" width="36" height="8" rx="4" fill="rgba(255,255,255,0.42)" /><text x="93" y="44" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">128</text></g>
+        <g><rect x="124" y="24" width="46" height="38" rx="9" fill="#881337" /><rect x="124" y="20" width="46" height="38" rx="9" fill="#f43f5e" stroke="#fda4af" /><rect x="129" y="23" width="36" height="8" rx="4" fill="rgba(255,255,255,0.42)" /><text x="147" y="44" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">512</text></g>
+        <g><rect x="70" y="72" width="46" height="38" rx="9" fill="#0c4a6e" /><rect x="70" y="68" width="46" height="38" rx="9" fill="#38bdf8" stroke="#bae6fd" /><rect x="75" y="71" width="36" height="8" rx="4" fill="rgba(255,255,255,0.45)" /><text x="93" y="92" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="900">1024</text></g>
+        <g><rect x="124" y="72" width="46" height="38" rx="9" fill="#78350f" /><rect x="124" y="68" width="46" height="38" rx="9" fill="#facc15" stroke="#fef9c3" /><rect x="129" y="71" width="36" height="8" rx="4" fill="rgba(255,255,255,0.52)" /><text x="147" y="92" textAnchor="middle" fill="#713f12" fontSize="13" fontWeight="900">2048</text></g>
       </svg>
     );
   }
@@ -357,12 +360,21 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'stack-tower') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bae6fd" /><stop offset="100%" stopColor="#fce7f3" /></linearGradient></defs>
+        <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#93c5fd" /><stop offset="55%" stopColor="#fce7f3" /><stop offset="100%" stopColor="#fef08a" /></linearGradient></defs>
         <rect width="240" height="128" rx="0" fill="url(#st-bg)" />
-        <rect x="56" y="88" width="128" height="20" rx="6" fill="#38bdf8" />
-        <rect x="68" y="66" width="104" height="20" rx="6" fill="#a855f7" />
-        <rect x="80" y="44" width="80" height="20" rx="6" fill="#ec4899" />
-        <rect x="98" y="22" width="68" height="20" rx="6" fill="#facc15" />
+        {/* True Isometric 3D Candy Tower */}
+        <polygon points="120,104 176,80 176,98 120,122" fill="#0284c7" />
+        <polygon points="120,104 64,80 64,98 120,122" fill="#38bdf8" />
+        <polygon points="120,56 176,80 120,104 64,80" fill="#bae6fd" />
+        <polygon points="120,84 166,64 166,80 120,100" fill="#9d174d" />
+        <polygon points="120,84 74,64 74,80 120,100" fill="#ec4899" />
+        <polygon points="120,44 166,64 120,84 74,64" fill="#fbcfe8" />
+        <polygon points="120,64 156,48 156,63 120,79" fill="#6b21a8" />
+        <polygon points="120,64 84,48 84,63 120,79" fill="#a855f7" />
+        <polygon points="120,32 156,48 120,64 84,48" fill="#e9d5ff" />
+        <polygon points="120,45 148,33 148,46 120,58" fill="#b45309" />
+        <polygon points="120,45 92,33 92,46 120,58" fill="#facc15" />
+        <polygon points="120,20 148,33 120,45 92,33" fill="#fef08a" />
       </svg>
     );
   }
@@ -445,13 +457,14 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'word-swipe') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs><linearGradient id="ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="100%" stopColor="#fef9c3" /></linearGradient></defs>
+        <defs><linearGradient id="ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#86efac" /><stop offset="55%" stopColor="#dcfce7" /><stop offset="100%" stopColor="#fef08a" /></linearGradient></defs>
         <rect width="240" height="128" rx="0" fill="url(#ws2-bg)" />
-        <circle cx="120" cy="68" r="46" fill="rgba(255,255,255,0.85)" />
-        <circle cx="120" cy="36" r="15" fill="#10b981" /><circle cx="152" cy="72" r="15" fill="#0ea5e9" /><circle cx="88" cy="72" r="15" fill="#f59e0b" />
-        <text x="120" y="41" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">A</text>
-        <text x="152" y="77" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">B</text>
-        <text x="88" y="77" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">C</text>
+        <circle cx="120" cy="68" r="48" fill="rgba(15,23,42,0.14)" />
+        <circle cx="120" cy="64" r="47" fill="rgba(255,255,255,0.94)" stroke="#fff" strokeWidth="3" />
+        <polyline points="86,74 120,36 154,74" fill="none" stroke="#10b981" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" opacity="0.82" />
+        <g><circle cx="120" cy="40" r="16" fill="#047857" /><circle cx="120" cy="36" r="16" fill="#10b981" stroke="#fff" strokeWidth="2" /><text x="120" y="41" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">W</text></g>
+        <g><circle cx="154" cy="78" r="16" fill="#0369a1" /><circle cx="154" cy="74" r="16" fill="#0ea5e9" stroke="#fff" strokeWidth="2" /><text x="154" y="79" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">O</text></g>
+        <g><circle cx="86" cy="78" r="16" fill="#b45309" /><circle cx="86" cy="74" r="16" fill="#f59e0b" stroke="#fff" strokeWidth="2" /><text x="86" y="79" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">R</text></g>
       </svg>
     );
   }

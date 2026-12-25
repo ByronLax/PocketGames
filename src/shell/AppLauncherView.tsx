@@ -258,11 +258,13 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'merge-2048') {
     return (
       <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <rect width="240" height="140" fill="#fde6c4" />
-        <rect x="64" y="18" width="112" height="104" rx="14" fill="#bbada0" />
-        <rect x="72" y="26" width="44" height="40" rx="8" fill="#fb923c" /><rect x="124" y="26" width="44" height="40" rx="8" fill="#f43f5e" />
-        <rect x="72" y="74" width="44" height="40" rx="8" fill="#38bdf8" /><rect x="124" y="74" width="44" height="40" rx="8" fill="#facc15" />
-        <text x="146" y="99" textAnchor="middle" fill="#713f12" fontSize="14" fontWeight="900">2048</text>
+        <defs><linearGradient id="app-m2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#fff7ed" /><stop offset="100%" stopColor="#fbcfe8" /></linearGradient></defs>
+        <rect width="240" height="140" fill="url(#app-m2-bg)" />
+        <rect x="62" y="16" width="116" height="108" rx="16" fill="#c4a484" stroke="#fff" strokeWidth="2.5" />
+        <rect x="70" y="28" width="46" height="40" rx="9" fill="#9a3412" /><rect x="70" y="24" width="46" height="40" rx="9" fill="#fb923c" stroke="#fed7aa" /><text x="93" y="49" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">128</text>
+        <rect x="124" y="28" width="46" height="40" rx="9" fill="#881337" /><rect x="124" y="24" width="46" height="40" rx="9" fill="#f43f5e" stroke="#fda4af" /><text x="147" y="49" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">512</text>
+        <rect x="70" y="78" width="46" height="40" rx="9" fill="#0c4a6e" /><rect x="70" y="74" width="46" height="40" rx="9" fill="#38bdf8" stroke="#bae6fd" /><text x="93" y="99" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="900">1024</text>
+        <rect x="124" y="78" width="46" height="40" rx="9" fill="#78350f" /><rect x="124" y="74" width="46" height="40" rx="9" fill="#facc15" stroke="#fef9c3" /><text x="147" y="99" textAnchor="middle" fill="#713f12" fontSize="13" fontWeight="900">2048</text>
       </svg>
     );
   }
@@ -311,9 +313,20 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'stack-tower') {
     return (
       <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bae6fd" /><stop offset="100%" stopColor="#fce7f3" /></linearGradient></defs>
-        <rect width="240" height="140" fill="url(#st-bg)" />
-        <rect x="56" y="96" width="128" height="20" rx="6" fill="#38bdf8" /><rect x="68" y="74" width="104" height="20" rx="6" fill="#a855f7" /><rect x="80" y="52" width="80" height="20" rx="6" fill="#ec4899" /><rect x="98" y="30" width="68" height="20" rx="6" fill="#facc15" />
+        <defs><linearGradient id="app-st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#93c5fd" /><stop offset="55%" stopColor="#fce7f3" /><stop offset="100%" stopColor="#fef08a" /></linearGradient></defs>
+        <rect width="240" height="140" fill="url(#app-st-bg)" />
+        <polygon points="120,110 176,86 176,104 120,128" fill="#0284c7" />
+        <polygon points="120,110 64,86 64,104 120,128" fill="#38bdf8" />
+        <polygon points="120,62 176,86 120,110 64,86" fill="#bae6fd" />
+        <polygon points="120,90 166,70 166,86 120,106" fill="#9d174d" />
+        <polygon points="120,90 74,70 74,86 120,106" fill="#ec4899" />
+        <polygon points="120,50 166,70 120,90 74,70" fill="#fbcfe8" />
+        <polygon points="120,70 156,54 156,69 120,85" fill="#6b21a8" />
+        <polygon points="120,70 84,54 84,69 120,85" fill="#a855f7" />
+        <polygon points="120,38 156,54 120,70 84,54" fill="#e9d5ff" />
+        <polygon points="120,51 148,39 148,52 120,64" fill="#b45309" />
+        <polygon points="120,51 92,39 92,52 120,64" fill="#facc15" />
+        <polygon points="120,26 148,39 120,51 92,39" fill="#fef08a" />
       </svg>
     );
   }
@@ -382,13 +395,14 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'word-swipe') {
     return (
       <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs><linearGradient id="ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="100%" stopColor="#fef9c3" /></linearGradient></defs>
-        <rect width="240" height="140" fill="url(#ws2-bg)" />
-        <circle cx="120" cy="72" r="46" fill="rgba(255,255,255,0.85)" />
-        <circle cx="120" cy="40" r="15" fill="#10b981" /><circle cx="152" cy="76" r="15" fill="#0ea5e9" /><circle cx="88" cy="76" r="15" fill="#f59e0b" />
-        <text x="120" y="45" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">A</text>
-        <text x="152" y="81" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">B</text>
-        <text x="88" y="81" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">C</text>
+        <defs><linearGradient id="app-ws2-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#86efac" /><stop offset="55%" stopColor="#dcfce7" /><stop offset="100%" stopColor="#fef08a" /></linearGradient></defs>
+        <rect width="240" height="140" fill="url(#app-ws2-bg)" />
+        <circle cx="120" cy="74" r="48" fill="rgba(15,23,42,0.14)" />
+        <circle cx="120" cy="70" r="47" fill="rgba(255,255,255,0.94)" stroke="#fff" strokeWidth="3" />
+        <polyline points="86,80 120,42 154,80" fill="none" stroke="#10b981" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" opacity="0.82" />
+        <circle cx="120" cy="46" r="16" fill="#047857" /><circle cx="120" cy="42" r="16" fill="#10b981" stroke="#fff" strokeWidth="2" /><text x="120" y="47" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">W</text>
+        <circle cx="154" cy="84" r="16" fill="#0369a1" /><circle cx="154" cy="80" r="16" fill="#0ea5e9" stroke="#fff" strokeWidth="2" /><text x="154" y="85" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">O</text>
+        <circle cx="86" cy="84" r="16" fill="#b45309" /><circle cx="86" cy="80" r="16" fill="#f59e0b" stroke="#fff" strokeWidth="2" /><text x="86" y="85" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">R</text>
       </svg>
     );
   }

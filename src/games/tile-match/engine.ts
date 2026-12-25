@@ -1,5 +1,6 @@
 import type { GameSdk } from '../../sdk/gameSdk';
 import { TileMatchAudio } from './audio';
+import { generateTileMatchLevel, TOTAL_TILE_MATCH_LEVELS } from './levels';
 import './tile-match.css';
 
 type TmThemeId = 'zen-garden' | 'bakery-pastel' | 'sky-meadow' | 'midnight-zen';
@@ -58,19 +59,23 @@ const TM_THEMES: readonly TmTheme[] = [
   },
 ];
 
-const TILE_TYPES: readonly { icon: string; tint: string }[] = [
-  { icon: '🍓', tint: '#ffe4e6' },
-  { icon: '🍊', tint: '#ffedd5' },
-  { icon: '🍋', tint: '#fef9c3' },
-  { icon: '🥝', tint: '#dcfce7' },
-  { icon: '🫐', tint: '#dbeafe' },
-  { icon: '🍇', tint: '#f3e8ff' },
-  { icon: '🍑', tint: '#fce7f3' },
-  { icon: '🍒', tint: '#fee2e2' },
-  { icon: '🌸', tint: '#fdf2f8' },
-  { icon: '⭐', tint: '#fef3c7' },
-  { icon: '🍩', tint: '#fae8ff' },
-  { icon: '🧁', tint: '#e0f2fe' },
+const TILE_TYPES: readonly { icon: string; tint: string; rim: string; base: string }[] = [
+  { icon: '🍓', tint: '#ffe4e6', rim: '#fb7185', base: '#be123c' },
+  { icon: '🍊', tint: '#ffedd5', rim: '#fb923c', base: '#c2410c' },
+  { icon: '🍋', tint: '#fef9c3', rim: '#facc15', base: '#a16207' },
+  { icon: '🥝', tint: '#dcfce7', rim: '#4ade80', base: '#15803d' },
+  { icon: '🫐', tint: '#dbeafe', rim: '#38bdf8', base: '#0369a1' },
+  { icon: '🍇', tint: '#f3e8ff', rim: '#c084fc', base: '#6b21a8' },
+  { icon: '🍑', tint: '#fce7f3', rim: '#f472b6', base: '#9d174d' },
+  { icon: '🍒', tint: '#fee2e2', rim: '#f87171', base: '#991b1b' },
+  { icon: '🌸', tint: '#fdf2f8', rim: '#ec4899', base: '#831843' },
+  { icon: '⭐', tint: '#fef3c7', rim: '#fbbf24', base: '#92400e' },
+  { icon: '🍩', tint: '#fae8ff', rim: '#e879f9', base: '#86198f' },
+  { icon: '🧁', tint: '#e0f2fe', rim: '#22d3ee', base: '#0e7490' },
+  { icon: '🍉', tint: '#dcfce7', rim: '#22c55e', base: '#166534' },
+  { icon: '🍍', tint: '#fef9c3', rim: '#eab308', base: '#854d0e' },
+  { icon: '💎', tint: '#cffafe', rim: '#06b6d4', base: '#155e75' },
+  { icon: '🍬', tint: '#fce7f3', rim: '#f43f5e', base: '#9f1239' },
 ];
 
 interface BoardTile {
@@ -118,23 +123,14 @@ interface PopParticle {
 
 const TRAY_CAPACITY = 7;
 
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export class TileMatchEngine {
   private readonly container: HTMLElement;
   private readonly sdk: GameSdk;
   private readonly audio: TileMatchAudio;
 
   private currentLevel = 1;
+  private currentLevelName = 'Zen Pyramid';
+  private levelPage = 0;
   private unlockedLevel = 1;
   private selectedTheme: TmThemeId = 'zen-garden';
   private sfxVolume = 0.85;
@@ -642,63 +638,20 @@ export class TileMatchEngine {
     this.sdk.setBestScore(this.unlockedLevel);
     this.sdk.reportScore(this.currentLevel, { unlockedLevel: this.unlockedLevel });
 
-    // Generate balanced multi-layer layout (always a multiple of 3 tiles!)
-    const rand = mulberry32(this.currentLevel * 9137 + 42);
-    const numTypes = Math.min(TILE_TYPES.length, 4 + Math.floor((this.currentLevel - 1) / 2));
-    const triplesCount = Math.min(18, 6 + this.currentLevel * 2); // 24 tiles on Lvl 1 -> up to 54 tiles
-    const totalTiles = triplesCount * 3;
-
-    const slots: Array<{ gx: number; gy: number; layer: number }> = [];
-    // Layer 0: 5x4 grid (20 slots) -> gx in 0,2,4,6,8; gy in 0,2,4,6
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 5; c++) {
-        slots.push({ gx: c * 2, gy: r * 2, layer: 0 });
-      }
-    }
-    // Layer 1: offset 4x3 grid (12 slots) centered over Layer 0
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 4; c++) {
-        slots.push({ gx: c * 2 + 1, gy: r * 2 + 1, layer: 1 });
-      }
-    }
-    // Layer 2: 3x3 grid (9 slots)
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        slots.push({ gx: c * 2 + 2, gy: r * 2 + 1, layer: 2 });
-      }
-    }
-    // Layer 3: 4x3 extra high stack for deeper levels
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 4; c++) {
-        slots.push({ gx: c * 2 + 1, gy: r * 2 + 1, layer: 3 });
-      }
-    }
-
-    const chosenSlots = slots.slice(0, totalTiles);
-    const typePool: number[] = [];
-    for (let t = 0; t < triplesCount; t++) {
-      const typeId = t % numTypes;
-      typePool.push(typeId, typeId, typeId);
-    }
-    // Shuffle types
-    for (let i = typePool.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      const tmp = typePool[i];
-      typePool[i] = typePool[j];
-      typePool[j] = tmp;
-    }
-
-    this.tiles = chosenSlots.map((s, idx) => ({
-      id: idx + 1,
-      typeId: typePool[idx],
-      gx: s.gx,
-      gy: s.gy,
-      layer: s.layer,
+    // Generate one of 120 unique shaped 3D boards (strictly totalTiles % 3 === 0 & constructively solvable!)
+    const def = generateTileMatchLevel(this.currentLevel);
+    this.currentLevelName = def.name;
+    this.tiles = def.tiles.map((t) => ({
+      id: t.id,
+      typeId: t.typeId,
+      gx: t.gx,
+      gy: t.gy,
+      layer: t.layer,
       removed: false,
     }));
 
-    this.hudLvlEl.textContent = `Level ${this.currentLevel}`;
-    this.homeLvlEl.textContent = `Level ${this.currentLevel}`;
+    this.hudLvlEl.textContent = `Lv ${this.currentLevel} • ${this.currentLevelName}`;
+    this.homeLvlEl.textContent = `Level ${this.currentLevel} / ${TOTAL_TILE_MATCH_LEVELS}`;
     this.syncControls();
     this.computeLayout();
   }
@@ -744,15 +697,19 @@ export class TileMatchEngine {
     };
 
     const availW = Math.min(this.width - padX * 2, 396);
-    const availH = Math.max(180, this.trayRect.y - 20);
-    this.tileW = Math.max(44, Math.min(68, availW / 5.2, availH / 4.5));
+    const availH = Math.max(180, this.trayRect.y - 26);
+    const maxGx = this.tiles.reduce((m, t) => Math.max(m, t.gx), 8);
+    const maxGy = this.tiles.reduce((m, t) => Math.max(m, t.gy), 6);
+    const colsSpan = maxGx / 2 + 1;
+    const rowsSpan = maxGy / 2 + 1;
+
+    this.tileW = Math.max(40, Math.min(66, availW / (colsSpan + 0.25), availH / (rowsSpan * 1.18 + 0.35)));
     this.tileH = Math.round(this.tileW * 1.14);
 
-    // Board spans gx 0..8 (5 tiles wide) and gy 0..6 (4 tiles tall)
-    const boardW = 5 * this.tileW;
-    const boardH = 4 * this.tileH;
+    const boardW = colsSpan * this.tileW;
+    const boardH = rowsSpan * this.tileH;
     this.boardOriginX = (this.width - boardW) / 2;
-    this.boardOriginY = Math.max(14, (this.trayRect.y - boardH) / 2 + 4);
+    this.boardOriginY = Math.max(22, (this.trayRect.y - boardH) / 2 + 10);
     this.recomputeTrayTargets();
   }
 
@@ -1180,11 +1137,32 @@ export class TileMatchEngine {
       }
       body.appendChild(grid);
     } else if (this.activeModal === 'levels') {
-      title.textContent = 'Select Level';
+      title.textContent = `Select Level (${TOTAL_TILE_MATCH_LEVELS})`;
+      const pageSize = 30;
+      const totalPages = Math.ceil(TOTAL_TILE_MATCH_LEVELS / pageSize);
+      const tabs = document.createElement('div');
+      tabs.className = 'tm-page-tabs';
+      for (let p = 0; p < totalPages; p++) {
+        const s = p * pageSize + 1;
+        const e = Math.min(TOTAL_TILE_MATCH_LEVELS, s + pageSize - 1);
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = `tm-page-tab${p === this.levelPage ? ' is-active' : ''}`;
+        tab.textContent = `${s}–${e}`;
+        tab.addEventListener('click', () => {
+          this.audio.playTap();
+          this.levelPage = p;
+          this.renderModal();
+        });
+        tabs.appendChild(tab);
+      }
+      body.appendChild(tabs);
+
       const grid = document.createElement('div');
       grid.className = 'tm-level-grid';
-      const count = Math.max(16, this.unlockedLevel + 4);
-      for (let i = 1; i <= count; i++) {
+      const start = this.levelPage * pageSize + 1;
+      const end = Math.min(TOTAL_TILE_MATCH_LEVELS, start + pageSize - 1);
+      for (let i = start; i <= end; i++) {
         const cell = document.createElement('button');
         cell.type = 'button';
         cell.className = `tm-level-cell${i === this.currentLevel ? ' is-current' : ''}`;
@@ -1464,44 +1442,89 @@ export class TileMatchEngine {
     blocked: boolean
   ): void {
     const def = TILE_TYPES[typeId % TILE_TYPES.length];
-    const r = Math.max(8, w * 0.22);
+    const r = Math.max(9, w * 0.24);
+    const depth = Math.max(6, Math.round(h * 0.11));
 
     ctx.save();
-    // 3D ceramic bottom edge
+    // 1. Soft 3D Ambient Ground Drop Shadow
+    ctx.fillStyle = blocked ? 'rgba(15, 23, 42, 0.18)' : 'rgba(15, 23, 42, 0.3)';
     ctx.beginPath();
-    ctx.roundRect(x, y + 5, w, h, r);
-    ctx.fillStyle = blocked ? '#94a3b8' : '#cbd5e1';
+    ctx.roundRect(x + 1.5, y + depth + 2.5, w, h, r);
     ctx.fill();
 
-    // Tile face
+    // 2. Thick 3D Extruded Candy-Ceramic Base Wall
+    const wallGrad = ctx.createLinearGradient(x, y + h - 4, x, y + h + depth);
+    wallGrad.addColorStop(0, blocked ? '#94a3b8' : def.rim);
+    wallGrad.addColorStop(1, blocked ? '#64748b' : def.base);
+    ctx.fillStyle = wallGrad;
+    ctx.beginPath();
+    ctx.roundRect(x, y + depth, w, h, r);
+    ctx.fill();
+
+    // 3. Glossy Sculpted Ivory/Candy Cushion Body
+    const faceGrad = ctx.createLinearGradient(x, y, x, y + h);
+    faceGrad.addColorStop(0, blocked ? '#e2e8f0' : '#ffffff');
+    faceGrad.addColorStop(0.55, blocked ? '#cbd5e1' : def.tint);
+    faceGrad.addColorStop(1, blocked ? '#94a3b8' : '#ffffff');
+    ctx.fillStyle = faceGrad;
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
-    ctx.fillStyle = blocked ? '#e2e8f0' : '#ffffff';
     ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = blocked ? 'rgba(100,116,139,0.3)' : 'rgba(148,163,184,0.45)';
+
+    // Crisp colored candy border rim
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = blocked ? 'rgba(100,116,139,0.45)' : def.rim;
     ctx.stroke();
 
-    // Inner soft pastel well
+    // 4. Inner Recessed Glossy Medallion Well
+    const wellGrad = ctx.createRadialGradient(
+      x + w * 0.38,
+      y + h * 0.34,
+      w * 0.05,
+      x + w * 0.5,
+      y + h * 0.52,
+      w * 0.52
+    );
+    wellGrad.addColorStop(0, '#ffffff');
+    wellGrad.addColorStop(0.7, def.tint);
+    wellGrad.addColorStop(1, def.rim + '44');
+    ctx.fillStyle = wellGrad;
+    ctx.globalAlpha = blocked ? 0.45 : 0.95;
     ctx.beginPath();
-    ctx.roundRect(x + 4, y + 4, w - 8, h - 8, Math.max(5, r - 3));
-    ctx.fillStyle = def.tint;
-    ctx.globalAlpha = blocked ? 0.45 : 0.9;
+    ctx.roundRect(x + 4, y + 4, w - 8, h - 9, Math.max(6, r - 3));
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Icon
+    // 5. Curved Top-Left Candy Glaze Specular Highlight!
+    if (!blocked) {
+      const glaze = ctx.createLinearGradient(x, y + 2, x, y + h * 0.42);
+      glaze.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      glaze.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glaze;
+      ctx.beginPath();
+      ctx.roundRect(x + 5, y + 2.5, w - 10, h * 0.36, [r - 3, r - 3, r, r]);
+      ctx.fill();
+    }
+
+    // 6. Crisp Pop-Out Emblem with subtle 3D drop shadow
     ctx.font = `${Math.round(w * 0.54)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.globalAlpha = blocked ? 0.35 : 1;
-    ctx.fillText(def.icon, x + w / 2, y + h / 2 + 2);
+    ctx.globalAlpha = blocked ? 0.36 : 1;
+    if (!blocked) {
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
+    }
+    ctx.fillText(def.icon, x + w / 2, y + h / 2 + 1.5);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
 
-    // Dim overlay when covered by an upper tile
+    // 7. Rich 3D Covered-Layer Dim Shade
     if (blocked) {
       ctx.beginPath();
-      ctx.roundRect(x, y, w, h + 5, r);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.roundRect(x, y, w, h + depth, r);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
       ctx.fill();
     }
     ctx.restore();

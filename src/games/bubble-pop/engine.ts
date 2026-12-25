@@ -1,13 +1,20 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import {
+  BUBBLE_COLS,
+  BUBBLE_ROWS,
+  generateBubbleLevel,
+  RAINBOW_COLOR,
+  TOTAL_BUBBLE_LEVELS,
+} from './levels';
 import './bubble-pop.css';
 
 type ThemeId = 'sky-pop' | 'ocean-bubble' | 'star-night';
 type ViewMode = 'home' | 'play';
-type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'win' | 'fail';
+type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win' | 'fail';
 
-const COLS = 9;
-const ROWS = 11;
+const COLS = BUBBLE_COLS;
+const ROWS = BUBBLE_ROWS;
 const STORAGE_KEY = 'pocketgames.bubble-pop.v1';
 
 interface BubbleColorSpec {
@@ -29,6 +36,8 @@ const COLORS: BubbleColorSpec[] = [
   { hi: '#fefce8', fill: '#facc15', mid: '#eab308', shade: '#78350f', rimBounce: '#fef08a' },
   // Amethyst Grape
   { hi: '#faf5ff', fill: '#c084fc', mid: '#9333ea', shade: '#3b0764', rimBounce: '#e9d5ff' },
+  // Tangerine Candy
+  { hi: '#fff7ed', fill: '#fb923c', mid: '#ea580c', shade: '#7c2d12', rimBounce: '#fed7aa' },
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
@@ -84,6 +93,7 @@ interface FloatText {
 
 interface SaveData {
   level: number;
+  unlockedLevel: number;
   bestScore: number;
   theme: ThemeId;
   muted: boolean;
@@ -105,6 +115,8 @@ export class BubblePopEngine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
+  private levelPage = 0;
+  private levelName = 'Candy Meadow';
   private grid: number[][] = [];
   private score = 0;
   private shotsLeft = 28;
@@ -219,8 +231,12 @@ export class BubblePopEngine {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw) as Partial<SaveData>;
+        const lvl = typeof p.level === 'number' && p.level >= 1 ? p.level : 1;
+        const unlocked =
+          typeof p.unlockedLevel === 'number' && p.unlockedLevel >= lvl ? p.unlockedLevel : lvl;
         return {
-          level: typeof p.level === 'number' && p.level >= 1 ? p.level : 1,
+          level: lvl,
+          unlockedLevel: unlocked,
           bestScore: typeof p.bestScore === 'number' ? p.bestScore : 0,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'sky-pop',
           muted: Boolean(p.muted),
@@ -231,7 +247,7 @@ export class BubblePopEngine {
     } catch {
       // ignore
     }
-    return { level: 1, bestScore: 0, theme: 'sky-pop', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return { level: 1, unlockedLevel: 1, bestScore: 0, theme: 'sky-pop', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
   }
 
   private persist(): void {
@@ -256,10 +272,12 @@ export class BubblePopEngine {
   }
 
   private startLevel(): void {
+    const def = generateBubbleLevel(this.save.level);
+    this.levelName = def.name;
     this.view = 'play';
     this.modal = 'none';
     this.score = 0;
-    this.shotsLeft = Math.max(22, 30 - Math.floor(this.save.level / 3));
+    this.shotsLeft = def.shots;
     this.shot = null;
     this.drops = [];
     this.sparks = [];
@@ -271,25 +289,39 @@ export class BubblePopEngine {
     this.fireballArmed = false;
     this.aimAngle = -Math.PI / 2;
 
-    const colorCount = this.save.level <= 2 ? 4 : 5;
-    const fillRows = Math.min(6, 4 + Math.floor((this.save.level - 1) / 2));
-    this.grid = Array.from({ length: ROWS }, (_, r) =>
-      Array.from({ length: COLS }, () => (r < fillRows ? Math.floor(Math.random() * colorCount) : -1)),
-    );
+    this.grid = def.grid.map((row) => [...row]);
     this.currentColor = this.pickBoardColor();
     this.nextColor = this.pickBoardColor();
     this.render();
     this.startLoop();
   }
 
-  private pickBoardColor(): number {
+  private getPresentColors(): number[] {
     const present = new Set<number>();
     for (const row of this.grid) {
-      for (const c of row) if (c >= 0) present.add(c);
+      for (const c of row) {
+        if (c >= 0 && c !== RAINBOW_COLOR) present.add(c);
+      }
     }
-    const list = Array.from(present);
+    return Array.from(present);
+  }
+
+  private pickBoardColor(): number {
+    const list = this.getPresentColors();
     if (list.length === 0) return 0;
     return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /** Guarantees the shooter NEVER gets stuck with a dead color that no longer exists on the board! */
+  private ensureValidShooterColors(): void {
+    const list = this.getPresentColors();
+    if (list.length === 0) return;
+    if (!list.includes(this.currentColor)) {
+      this.currentColor = list[Math.floor(Math.random() * list.length)];
+    }
+    if (!list.includes(this.nextColor)) {
+      this.nextColor = list[Math.floor(Math.random() * list.length)];
+    }
   }
 
   private goHome(): void {
@@ -347,11 +379,12 @@ export class BubblePopEngine {
           </div>
           <h1 class="bp-title">Bubble Pop</h1>
           <p class="bp-sub">Aim bank shots off the walls, pop glossy 3D bubble clusters, and drop huge avalanches!</p>
-          <div class="bp-pill">Level ${this.save.level} • Best ${this.save.bestScore.toLocaleString()}</div>
+          <div class="bp-pill">Level ${this.save.level} / ${TOTAL_BUBBLE_LEVELS} • Best ${this.save.bestScore.toLocaleString()}</div>
         </div>
         <div class="bp-actions">
           <button class="bp-play-cta" data-act="play">${SVG_PLAY}<span>PLAY LEVEL ${this.save.level}</span></button>
           <div class="bp-home-grid">
+            <button class="bp-sec-btn" data-act="levels">Levels</button>
             <button class="bp-sec-btn" data-act="themes">Themes</button>
             <button class="bp-sec-btn" data-act="settings">Sound</button>
             <button class="bp-sec-btn" data-act="how">How to Play</button>
@@ -365,7 +398,11 @@ export class BubblePopEngine {
         this.audio.click();
         if (act === 'hub') this.sdk.exitToHub?.();
         else if (act === 'play') this.startLevel();
-        else if (act === 'themes' || act === 'settings' || act === 'how') {
+        else if (act === 'levels') {
+          this.levelPage = Math.floor((this.save.level - 1) / 30);
+          this.modal = 'levels';
+          this.renderModal();
+        } else if (act === 'themes' || act === 'settings' || act === 'how') {
           this.modal = act;
           this.renderModal();
         }
@@ -378,7 +415,7 @@ export class BubblePopEngine {
         <div class="bp-top">
           <button class="bp-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="bp-hud-mid">
-            <div class="bp-stat-box"><span class="bp-stat-lbl">Level</span><span class="bp-stat-val">${this.save.level}</span></div>
+            <button class="bp-stat-box" data-act="levels" title="${this.levelName}"><span class="bp-stat-lbl">Level ▾</span><span class="bp-stat-val">${this.save.level}</span></button>
             <div class="bp-stat-box"><span class="bp-stat-lbl">Bubbles</span><span class="bp-stat-val" data-ref="shots">${this.shotsLeft}</span></div>
             <div class="bp-stat-box"><span class="bp-stat-lbl">Score</span><span class="bp-stat-val" data-ref="score">0</span></div>
           </div>
@@ -407,6 +444,11 @@ export class BubblePopEngine {
         if (act === 'home') {
           this.audio.click();
           this.goHome();
+        } else if (act === 'levels') {
+          this.audio.click();
+          this.levelPage = Math.floor((this.save.level - 1) / 30);
+          this.modal = 'levels';
+          this.renderModal();
         } else if (act === 'themes') {
           this.audio.click();
           this.modal = 'themes';
@@ -452,7 +494,44 @@ export class BubblePopEngine {
     const card = document.createElement('div');
     card.className = 'bp-modal';
 
-    if (this.modal === 'themes') {
+    if (this.modal === 'levels') {
+      const pageSize = 30;
+      const totalPages = Math.ceil(TOTAL_BUBBLE_LEVELS / pageSize);
+      const start = this.levelPage * pageSize + 1;
+      const end = Math.min(TOTAL_BUBBLE_LEVELS, start + pageSize - 1);
+      const tabs = Array.from({ length: totalPages }, (_, p) => {
+        const s = p * pageSize + 1;
+        const e = Math.min(TOTAL_BUBBLE_LEVELS, s + pageSize - 1);
+        return `<button class="bp-page-tab ${p === this.levelPage ? 'is-active' : ''}" data-page="${p}">${s}–${e}</button>`;
+      }).join('');
+      const cells = Array.from({ length: end - start + 1 }, (_, idx) => {
+        const lv = start + idx;
+        const unlocked = lv <= this.save.unlockedLevel;
+        const active = lv === this.save.level;
+        return `<button class="bp-lvl-cell ${active ? 'is-active' : ''}" ${unlocked ? `data-lv="${lv}"` : 'disabled'}>${unlocked ? lv : '🔒'}</button>`;
+      }).join('');
+      card.innerHTML = `
+        <div class="bp-modal-head"><h2 class="bp-modal-title">Select Level (${TOTAL_BUBBLE_LEVELS})</h2><button class="bp-close" data-close="1">✕</button></div>
+        <div class="bp-page-tabs">${tabs}</div>
+        <div class="bp-level-grid">${cells}</div>
+      `;
+      card.addEventListener('click', (e) => {
+        const pg = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+        if (pg !== undefined) {
+          this.audio.click();
+          this.levelPage = Number(pg);
+          this.renderModal();
+          return;
+        }
+        const lvStr = (e.target as HTMLElement).closest<HTMLElement>('[data-lv]')?.dataset.lv;
+        if (lvStr) {
+          this.audio.click();
+          this.save.level = Number(lvStr);
+          this.persist();
+          this.startLevel();
+        }
+      });
+    } else if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="bp-modal-head"><h2 class="bp-modal-title">Themes</h2><button class="bp-close" data-close="1">✕</button></div>
         ${THEMES.map((t) => `<button class="bp-theme-opt ${this.save.theme === t.id ? 'active' : ''}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;align-items:center;gap:6px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}${this.save.theme === t.id ? ' ✓' : ''}</span></button>`).join('')}
@@ -774,15 +853,22 @@ export class BubblePopEngine {
     const remaining = this.grid.some((row) => row.some((c) => c >= 0));
     if (!remaining) {
       this.save.level += 1;
+      if (this.save.level > this.save.unlockedLevel) {
+        this.save.unlockedLevel = this.save.level;
+      }
       this.persist();
       this.audio.fanfare();
       this.sdk.vibrate?.('success');
       this.modal = 'win';
       this.renderModal();
-    } else if (this.shotsLeft <= 0 || this.grid[ROWS - 1].some((c) => c >= 0)) {
-      this.audio.fail();
-      this.modal = 'fail';
-      this.renderModal();
+    } else {
+      // Auto-sync shooter so player NEVER holds a dead bubble color not on the board!
+      this.ensureValidShooterColors();
+      if (this.shotsLeft <= 0 || this.grid[ROWS - 1].some((c) => c >= 0)) {
+        this.audio.fail();
+        this.modal = 'fail';
+        this.renderModal();
+      }
     }
   }
 
@@ -804,7 +890,8 @@ export class BubblePopEngine {
       const [r, c] = q.shift()!;
       for (const [nr, nc] of this.neighbors(r, c)) {
         const k = `${nr},${nc}`;
-        if (!vis.has(k) && this.grid[nr][nc] === color) {
+        const cell = this.grid[nr][nc];
+        if (!vis.has(k) && (cell === color || cell === RAINBOW_COLOR)) {
           vis.add(k);
           res.push([nr, nc]);
           q.push([nr, nc]);
@@ -960,6 +1047,45 @@ export class BubblePopEngine {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (colorIdx === RAINBOW_COLOR) {
+      // 3D Iridescent Rainbow Prism Wild Bubble (matches ANY adjacent color!)
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
+      ctx.beginPath();
+      ctx.arc(x + r * 0.06, y + r * 0.14, r * 0.98, 0, Math.PI * 2);
+      ctx.fill();
+
+      const spin = this.animTime * 2.4;
+      const g = ctx.createLinearGradient(
+        x + Math.cos(spin) * r,
+        y + Math.sin(spin) * r,
+        x - Math.cos(spin) * r,
+        y - Math.sin(spin) * r,
+      );
+      g.addColorStop(0, '#fb7185');
+      g.addColorStop(0.25, '#facc15');
+      g.addColorStop(0.5, '#4ade80');
+      g.addColorStop(0.75, '#38bdf8');
+      g.addColorStop(1, '#c084fc');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = Math.max(1.4, r * 0.09);
+      ctx.stroke();
+
+      // White star glint in center
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.round(r * 1.1)}px Fredoka, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★', x, y + 1);
       ctx.restore();
       return;
     }

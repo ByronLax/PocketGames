@@ -1,5 +1,6 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import { getParkingLevel, TOTAL_PARKING_LEVELS, type ParkingCarDef } from './levels';
 import './parking-jam.css';
 
 type ThemeId = 'toy-city' | 'harbor' | 'night-drive';
@@ -91,15 +92,7 @@ const CAR_PAINTS: Record<string, PaintSpec> = {
   },
 };
 
-interface Car {
-  id: number;
-  r: number;
-  c: number;
-  len: number;
-  dir: 'h' | 'v';
-  color: string;
-  hero?: boolean;
-}
+type Car = ParkingCarDef;
 
 interface DustPuff {
   x: number;
@@ -107,65 +100,6 @@ interface DustPuff {
   r: number;
   life: number;
 }
-
-// Every level below is hand-verified & BFS-solvable!
-const LEVELS: Car[][] = [
-  // Level 1: 4 vehicles (1 City Bus + 3 Cars)
-  [
-    { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
-    { id: 1, r: 1, c: 2, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 2, r: 0, c: 3, len: 2, dir: 'h', color: '#4ade80' },
-    { id: 3, r: 4, c: 1, len: 2, dir: 'h', color: '#facc15' },
-  ],
-  // Level 2: 5 vehicles (1 City Bus + 4 Cars)
-  [
-    { id: 0, r: 2, c: 1, len: 2, dir: 'h', color: '#f43f5e', hero: true },
-    { id: 1, r: 0, c: 3, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 2, r: 3, c: 2, len: 2, dir: 'h', color: '#c084fc' },
-    { id: 3, r: 0, c: 0, len: 2, dir: 'v', color: '#4ade80' },
-    { id: 4, r: 4, c: 4, len: 2, dir: 'v', color: '#fb923c' },
-  ],
-  // Level 3: 6 vehicles (2 Buses + 4 Cars)
-  [
-    { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
-    { id: 1, r: 0, c: 2, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 2, r: 3, c: 1, len: 2, dir: 'h', color: '#facc15' },
-    { id: 3, r: 1, c: 4, len: 3, dir: 'v', color: '#4ade80' },
-    { id: 4, r: 0, c: 3, len: 2, dir: 'h', color: '#c084fc' },
-    { id: 5, r: 4, c: 3, len: 2, dir: 'h', color: '#fb923c' },
-  ],
-  // Level 4: 7 vehicles (3 Buses + 4 Cars)
-  [
-    { id: 0, r: 2, c: 1, len: 2, dir: 'h', color: '#f43f5e', hero: true },
-    { id: 1, r: 0, c: 0, len: 3, dir: 'v', color: '#4ade80' },
-    { id: 2, r: 0, c: 3, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 3, r: 3, c: 2, len: 2, dir: 'h', color: '#facc15' },
-    { id: 4, r: 1, c: 5, len: 3, dir: 'v', color: '#c084fc' },
-    { id: 5, r: 4, c: 0, len: 2, dir: 'v', color: '#fb923c' },
-    { id: 6, r: 5, c: 3, len: 2, dir: 'h', color: '#2dd4bf' },
-  ],
-  // Level 5: 7 vehicles (4 Buses + 3 Cars)
-  [
-    { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
-    { id: 1, r: 1, c: 2, len: 2, dir: 'v', color: '#38bdf8' },
-    { id: 2, r: 0, c: 1, len: 3, dir: 'h', color: '#4ade80' },
-    { id: 3, r: 0, c: 4, len: 3, dir: 'v', color: '#facc15' },
-    { id: 4, r: 3, c: 1, len: 3, dir: 'h', color: '#c084fc' },
-    { id: 5, r: 3, c: 5, len: 3, dir: 'v', color: '#fb923c' },
-    { id: 6, r: 4, c: 2, len: 2, dir: 'v', color: '#2dd4bf' },
-  ],
-  // Level 6: 8 vehicles (2 Buses + 6 Cars)
-  [
-    { id: 0, r: 2, c: 0, len: 2, dir: 'h', color: '#f43f5e', hero: true },
-    { id: 1, r: 0, c: 2, len: 3, dir: 'v', color: '#38bdf8' },
-    { id: 2, r: 3, c: 1, len: 2, dir: 'h', color: '#facc15' },
-    { id: 3, r: 2, c: 4, len: 2, dir: 'v', color: '#4ade80' },
-    { id: 4, r: 0, c: 3, len: 2, dir: 'h', color: '#c084fc' },
-    { id: 5, r: 1, c: 5, len: 3, dir: 'v', color: '#fb923c' },
-    { id: 6, r: 5, c: 2, len: 2, dir: 'h', color: '#2dd4bf' },
-    { id: 7, r: 4, c: 0, len: 2, dir: 'v', color: '#f472b6' },
-  ],
-];
 
 interface SaveData {
   level: number;
@@ -189,6 +123,8 @@ export class ParkingJamEngine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
+  private levelPage = 0;
+  private parMoves = 4;
   private cars: Car[] = [];
   private history: Car[][] = [];
   private moves = 0;
@@ -316,8 +252,9 @@ export class ParkingJamEngine {
       window.cancelAnimationFrame(this.exitRaf);
       this.exitRaf = null;
     }
-    const template = LEVELS[(this.save.level - 1) % LEVELS.length];
-    this.cars = template.map((c) => ({ ...c }));
+    const spec = getParkingLevel(this.save.level);
+    this.parMoves = spec.parMoves;
+    this.cars = spec.cars.map((c) => ({ ...c }));
     this.history = [];
     this.puffs = [];
     this.exitZoom = 0;
@@ -495,12 +432,12 @@ export class ParkingJamEngine {
           </div>
           <h1 class="pj-title">Parking Jam</h1>
           <p class="pj-sub">Slide 3D cars, taxis &amp; city buses out of the way to free your red sports car!</p>
-          <div style="font-weight:800;">Level ${this.save.level}</div>
+          <div style="font-weight:800;">Level ${this.save.level} / ${TOTAL_PARKING_LEVELS}</div>
         </div>
         <div class="pj-actions">
           <button class="pj-play-cta" data-act="play">PLAY LEVEL ${this.save.level}</button>
           <div class="pj-home-grid">
-            <button class="pj-sec-btn" data-act="levels">Levels</button>
+            <button class="pj-sec-btn" data-act="levels">Levels (${TOTAL_PARKING_LEVELS})</button>
             <button class="pj-sec-btn" data-act="themes">Themes</button>
             <button class="pj-sec-btn" data-act="settings">Sound</button>
             <button class="pj-sec-btn" data-act="how">How to Play</button>
@@ -514,7 +451,11 @@ export class ParkingJamEngine {
         this.audio.click();
         if (act === 'hub') this.sdk.exitToHub?.();
         else if (act === 'play') this.startLevel();
-        else if (act === 'levels' || act === 'themes' || act === 'settings' || act === 'how') {
+        else if (act === 'levels') {
+          this.levelPage = Math.floor((this.save.level - 1) / 30);
+          this.modal = 'levels';
+          this.renderModal();
+        } else if (act === 'themes' || act === 'settings' || act === 'how') {
           this.modal = act;
           this.renderModal();
         }
@@ -556,6 +497,7 @@ export class ParkingJamEngine {
           this.render();
         } else if (act === 'levels') {
           this.audio.click();
+          this.levelPage = Math.floor((this.save.level - 1) / 30);
           this.modal = 'levels';
           this.renderModal();
         } else if (act === 'themes') {
@@ -712,18 +654,34 @@ export class ParkingJamEngine {
     card.className = 'pj-modal';
 
     if (this.modal === 'levels') {
-      const total = Math.max(LEVELS.length, this.save.unlockedLevel + 2);
-      const buttons = Array.from({ length: total }, (_, idx) => {
-        const lv = idx + 1;
+      const pageSize = 30;
+      const totalPages = Math.ceil(TOTAL_PARKING_LEVELS / pageSize);
+      const start = this.levelPage * pageSize + 1;
+      const end = Math.min(TOTAL_PARKING_LEVELS, start + pageSize - 1);
+      const tabs = Array.from({ length: totalPages }, (_, p) => {
+        const s = p * pageSize + 1;
+        const e = Math.min(TOTAL_PARKING_LEVELS, s + pageSize - 1);
+        return `<button class="pj-page-tab ${p === this.levelPage ? 'is-active' : ''}" data-page="${p}">${s}–${e}</button>`;
+      }).join('');
+      const buttons = Array.from({ length: end - start + 1 }, (_, idx) => {
+        const lv = start + idx;
         const unlocked = lv <= this.save.unlockedLevel;
         const active = lv === this.save.level;
-        return `<button class="pj-btn-sec" ${unlocked ? `data-lv="${lv}"` : 'disabled'} style="padding:10px 6px;opacity:${unlocked ? '1' : '0.45'};border:${active ? '2px solid var(--pj-accent)' : '1.5px solid var(--pj-border)'}">${unlocked ? `Lv ${lv}` : `🔒 ${lv}`}</button>`;
+        return `<button class="pj-btn-sec" ${unlocked ? `data-lv="${lv}"` : 'disabled'} style="padding:9px 4px;font-size:0.82rem;opacity:${unlocked ? '1' : '0.42'};border:${active ? '2px solid var(--pj-accent)' : '1.5px solid var(--pj-border)'}">${unlocked ? lv : '🔒'}</button>`;
       }).join('');
       card.innerHTML = `
-        <div class="pj-modal-head"><h2 class="pj-modal-title">Select Level</h2><button class="pj-close" data-close="1">✕</button></div>
-        <div class="pj-level-grid">${buttons}</div>
+        <div class="pj-modal-head"><h2 class="pj-modal-title">Select Level (${TOTAL_PARKING_LEVELS})</h2><button class="pj-close" data-close="1">✕</button></div>
+        <div class="pj-page-tabs">${tabs}</div>
+        <div class="pj-level-grid" style="grid-template-columns:repeat(5,1fr);">${buttons}</div>
       `;
       card.addEventListener('click', (e) => {
+        const pg = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+        if (pg !== undefined) {
+          this.audio.click();
+          this.levelPage = Number(pg);
+          this.renderModal();
+          return;
+        }
         const lvStr = (e.target as HTMLElement).closest<HTMLElement>('[data-lv]')?.dataset.lv;
         if (!lvStr) return;
         this.audio.click();
@@ -785,10 +743,12 @@ export class ParkingJamEngine {
         <button class="pj-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
+      const stars = this.moves <= this.parMoves + 2 ? 3 : this.moves <= this.parMoves + 6 ? 2 : 1;
       card.innerHTML = `
-        <div class="pj-modal-head"><h2 class="pj-modal-title">Jam Cleared!</h2></div>
-        <p style="margin:0;font-weight:800;">Escaped in ${this.moves} moves!</p>
-        <button class="pj-btn-primary" data-act="next">Next Level →</button>
+        <div class="pj-modal-head"><h2 class="pj-modal-title">🎉 Jam Cleared!</h2></div>
+        <div style="text-align:center;font-size:2rem;color:#facc15;letter-spacing:6px;text-shadow:0 3px 10px rgba(250,204,21,0.5);">${'★'.repeat(stars)}<span style="opacity:0.25;">${'★'.repeat(3 - stars)}</span></div>
+        <p style="margin:0;text-align:center;font-weight:800;">Escaped in ${this.moves} moves (Par ${this.parMoves})!</p>
+        <button class="pj-btn-primary" data-act="next">Next Level (${this.save.level}) →</button>
       `;
       card.addEventListener('click', (e) => {
         if ((e.target as HTMLElement).closest('[data-act="next"]')) {

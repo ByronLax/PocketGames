@@ -1,6 +1,6 @@
 import type { GameSdk } from '../../sdk/types';
 import { FlowConnectAudio } from './audio';
-import { generateFlowLevel, type FlowLevel, type GridPos } from './levels';
+import { generateFlowLevel, TOTAL_FLOW_LEVELS, type FlowLevel, type GridPos } from './levels';
 import './flow-connect.css';
 
 type ThemeId = 'neon-arcade' | 'pastel-candy' | 'mint-meadow';
@@ -55,6 +55,7 @@ export class FlowConnectEngine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
+  private levelPage = 0;
   private currentLevelNum = 1;
   private level: FlowLevel;
   private paths = new Map<number, GridPos[]>();
@@ -481,24 +482,41 @@ export class FlowConnectEngine {
     card.className = 'fc-modal';
 
     if (this.modal === 'levels') {
-      const maxShown = Math.max(25, this.save.unlockedLevel + 5);
+      const pageSize = 30;
+      const totalLevels = Math.max(TOTAL_FLOW_LEVELS, this.save.unlockedLevel + 4);
+      const totalPages = Math.ceil(totalLevels / pageSize);
+      const start = this.levelPage * pageSize + 1;
+      const end = Math.min(totalLevels, start + pageSize - 1);
+      const tabs = Array.from({ length: totalPages }, (_, p) => {
+        const s = p * pageSize + 1;
+        const e = Math.min(totalLevels, s + pageSize - 1);
+        return `<button class="fc-page-tab ${p === this.levelPage ? 'is-active' : ''}" data-page="${p}">${s}–${e}</button>`;
+      }).join('');
       card.innerHTML = `
         <div class="fc-modal-head">
-          <h2 class="fc-modal-title">Select Level</h2>
+          <h2 class="fc-modal-title">Select Level (${TOTAL_FLOW_LEVELS})</h2>
           <button class="fc-close-btn" data-close="1">✕</button>
         </div>
+        <div class="fc-page-tabs">${tabs}</div>
         <div class="fc-level-grid">
-          ${Array.from({ length: maxShown }, (_, idx) => {
-            const num = idx + 1;
+          ${Array.from({ length: end - start + 1 }, (_, idx) => {
+            const num = start + idx;
             const unlocked = num <= this.save.unlockedLevel;
             const cleared = this.save.clearedLevels.includes(num);
             const st = this.save.starsByLevel[num] ?? (cleared ? 1 : 0);
             const starHtml = cleared ? `<span style="display:block;font-size:0.52rem;line-height:1;color:#fde047;">${'★'.repeat(st)}</span>` : '';
-            return `<button class="fc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" style="flex-direction:column;gap:1px;" data-lvl="${num}" ${!unlocked ? 'disabled' : ''}><span>${num}</span>${starHtml}</button>`;
+            return `<button class="fc-lvl-cell ${cleared ? 'cleared' : ''} ${!unlocked ? 'locked' : ''}" style="flex-direction:column;gap:1px;" data-lvl="${num}" ${!unlocked ? 'disabled' : ''}><span>${unlocked ? num : '🔒'}</span>${starHtml}</button>`;
           }).join('')}
         </div>
       `;
       card.addEventListener('click', (e) => {
+        const pg = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+        if (pg !== undefined) {
+          this.audio.click();
+          this.levelPage = Number(pg);
+          this.renderModalOnly();
+          return;
+        }
         const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-lvl]');
         if (!btn) return;
         const lvl = Number(btn.dataset.lvl);
@@ -930,32 +948,51 @@ export class FlowConnectEngine {
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // Sleek recessed board backdrop
-    ctx.fillStyle = isDark ? '#0d1323' : '#f1f5f9';
+    // 3D Sculpted Recessed Candy-Glass Board Frame & Cushion Grid Tiles
+    ctx.fillStyle = isDark ? '#0b1121' : '#e2e8f0';
     ctx.beginPath();
-    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
+    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 22);
     ctx.fill();
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-    // Soft rounded recessed grid tiles
-    const pad = Math.max(2.5, cell * 0.055);
-    const tileR = Math.max(6, cell * 0.16);
+    const pad = Math.max(2.5, cell * 0.06);
+    const tileR = Math.max(6, cell * 0.18);
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
-        ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.52)' : 'rgba(255, 255, 255, 0.92)';
+        const tx = c * cell + pad;
+        const ty = r * cell + pad;
+        const ts = cell - pad * 2;
+        // Soft 3D cell recessed bevel
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(148, 163, 184, 0.26)';
         ctx.beginPath();
-        ctx.roundRect(c * cell + pad, r * cell + pad, cell - pad * 2, cell - pad * 2, tileR);
+        ctx.roundRect(tx, ty + 2, ts, ts, tileR);
         ctx.fill();
-        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.22)';
+
+        const tileGrad = ctx.createLinearGradient(tx, ty, tx, ty + ts);
+        if (isDark) {
+          tileGrad.addColorStop(0, 'rgba(38, 50, 74, 0.75)');
+          tileGrad.addColorStop(1, 'rgba(22, 31, 50, 0.78)');
+        } else {
+          tileGrad.addColorStop(0, '#ffffff');
+          tileGrad.addColorStop(1, '#f1f5f9');
+        }
+        ctx.fillStyle = tileGrad;
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, ts, ts, tileR);
+        ctx.fill();
+        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
     }
 
-    // Subtle tinted tile glow for drawn paths
+    // Subtle tinted candy-glow for drawn paths
     for (const pair of this.level.pairs) {
       const path = this.paths.get(pair.id);
       if (!path) continue;
-      ctx.fillStyle = `${pair.color}${isDark ? '22' : '1d'}`;
+      ctx.fillStyle = `${pair.color}${isDark ? '2c' : '22'}`;
       for (const p of path) {
         ctx.beginPath();
         ctx.roundRect(p.c * cell + pad, p.r * cell + pad, cell - pad * 2, cell - pad * 2, tileR);
@@ -963,128 +1000,142 @@ export class FlowConnectEngine {
       }
     }
 
-    // Refined glowing neon glass pipes
-    const pipeW = Math.max(8, cell * 0.22);
+    // 3D Translucent Candy-Glass Pipes with Drop Shadow & Specular Highlight!
+    const pipeW = Math.max(8, cell * 0.25);
     for (const pair of this.level.pairs) {
       const path = this.paths.get(pair.id);
       if (!path || path.length < 2) continue;
+
+      const tracePipe = (offY = 0) => {
+        ctx.beginPath();
+        path.forEach((p, idx) => {
+          const cx = (p.c + 0.5) * cell;
+          const cy = (p.r + 0.5) * cell + offY;
+          if (idx === 0) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        });
+      };
 
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Soft outer glow
+      // 3D drop shadow under pipe
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.lineWidth = pipeW * 1.15;
+      tracePipe(3.5);
+      ctx.stroke();
+
+      // Outer neon glow
       if (isDark) {
         ctx.strokeStyle = `${pair.color}55`;
-        ctx.lineWidth = pipeW * 1.55;
-        ctx.beginPath();
-        path.forEach((p, idx) => {
-          const cx = (p.c + 0.5) * cell;
-          const cy = (p.r + 0.5) * cell;
-          if (idx === 0) ctx.moveTo(cx, cy);
-          else ctx.lineTo(cx, cy);
-        });
+        ctx.lineWidth = pipeW * 1.6;
+        tracePipe(0);
         ctx.stroke();
       }
 
-      // Crisp main tube
+      // Main 3D glossy candy tube
       ctx.strokeStyle = pair.color;
       ctx.lineWidth = pipeW;
-      ctx.beginPath();
-      path.forEach((p, idx) => {
-        const cx = (p.c + 0.5) * cell;
-        const cy = (p.r + 0.5) * cell;
-        if (idx === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      });
+      tracePipe(0);
       ctx.stroke();
 
-      // Delicate inner glass specular highlight
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-      ctx.lineWidth = Math.max(2, pipeW * 0.26);
+      // Top-edge curved glass specular gleam
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.lineWidth = Math.max(2.2, pipeW * 0.28);
+      tracePipe(-pipeW * 0.16);
       ctx.stroke();
 
-      // Traveling light-energy pulse along completed glowing pipes!
+      // Traveling energy pearl along completed pipes!
       if (this.isPairComplete(pair.id) && path.length >= 2) {
         const segCount = path.length - 1;
-        const posF = ((this.animPhase * 1.4 + pair.id * 0.37) % 1) * segCount;
+        const posF = ((this.animPhase * 1.45 + pair.id * 0.37) % 1) * segCount;
         const segIdx = Math.min(segCount - 1, Math.floor(posF));
         const segT = posF - segIdx;
         const a = path[segIdx];
         const b = path[segIdx + 1];
-        const px = ((a.c + 0.5) + (b.c - a.c) * segT) * cell;
-        const py = ((a.r + 0.5) + (b.r - a.r) * segT) * cell;
+        const px = (a.c + 0.5 + (b.c - a.c) * segT) * cell;
+        const py = (a.r + 0.5 + (b.r - a.r) * segT) * cell;
         ctx.fillStyle = '#ffffff';
         ctx.shadowColor = '#ffffff';
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 12;
         ctx.beginPath();
-        ctx.arc(px, py, Math.max(3, pipeW * 0.34), 0, Math.PI * 2);
+        ctx.arc(px, py, Math.max(3.2, pipeW * 0.36), 0, Math.PI * 2);
         ctx.fill();
         ctx.shadowBlur = 0;
       }
       ctx.restore();
     }
 
-    // Sleek jewel-like endpoint nodes (refined proportion + outer breathing glowing ring!)
-    const dotR = cell * 0.235;
+    // 3D Domed Candy-Gem Endpoint Orbs!
+    const dotR = cell * 0.265;
     for (const pair of this.level.pairs) {
       const connected = this.isPairComplete(pair.id);
       const breathe = connected ? 1 + 0.08 * Math.sin(this.animPhase * 4.5 + pair.id) : 1;
-      const ringR = cell * 0.305 * breathe;
+      const ringR = cell * 0.335 * breathe;
       for (const ep of [pair.start, pair.end]) {
         const cx = (ep.c + 0.5) * cell;
         const cy = (ep.r + 0.5) * cell;
 
         ctx.save();
-        // Outer halo ring (subtle when open, glowing crisp when connected!)
+        // Outer halo ring
         ctx.beginPath();
         ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-        ctx.fillStyle = `${pair.color}${connected ? '2e' : '14'}`;
+        ctx.fillStyle = `${pair.color}${connected ? '32' : '18'}`;
         ctx.fill();
-        ctx.strokeStyle = `${pair.color}${connected ? 'cc' : '55'}`;
-        ctx.lineWidth = connected ? 2 : 1.5;
+        ctx.strokeStyle = `${pair.color}${connected ? 'dd' : '60'}`;
+        ctx.lineWidth = connected ? 2.2 : 1.5;
         ctx.stroke();
 
-        // 3D glossy jewel orb
+        // 3D contact shadow under gem orb
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+        ctx.beginPath();
+        ctx.arc(cx + 1, cy + 3, dotR * 0.98, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3D Spherical Candy-Gem Gradient
         if (isDark) {
           ctx.shadowColor = pair.color;
-          ctx.shadowBlur = connected ? 14 : 9;
+          ctx.shadowBlur = connected ? 16 : 10;
         }
         const grad = ctx.createRadialGradient(
-          cx - dotR * 0.32,
-          cy - dotR * 0.34,
-          dotR * 0.12,
+          cx - dotR * 0.34,
+          cy - dotR * 0.36,
+          dotR * 0.08,
           cx,
           cy,
           dotR,
         );
         grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.24, pair.color);
-        grad.addColorStop(1, pair.color);
+        grad.addColorStop(0.26, pair.color);
+        grad.addColorStop(0.84, pair.color);
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0.55)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Subtle crisp rim
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 1.4;
         ctx.stroke();
 
-        // Delicate specular pearl highlight
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+        // Curved top-left specular candy glaze + pinpoint sparkle
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.beginPath();
-        ctx.ellipse(cx - dotR * 0.28, cy - dotR * 0.32, dotR * 0.24, dotR * 0.13, -0.55, 0, Math.PI * 2);
+        ctx.ellipse(cx - dotR * 0.3, cy - dotR * 0.33, dotR * 0.28, dotR * 0.14, -0.58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx - dotR * 0.5, cy - dotR * 0.04, Math.max(1.2, dotR * 0.09), 0, Math.PI * 2);
         ctx.fill();
 
         if (this.save.showLabels) {
           ctx.fillStyle = '#ffffff';
-          ctx.font = `900 ${Math.max(11, Math.floor(dotR * 1.05))}px Nunito, sans-serif`;
+          ctx.font = `900 ${Math.max(11, Math.floor(dotR * 1.02))}px Nunito, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
           ctx.strokeText(pair.label, cx, cy + 0.5);
           ctx.fillText(pair.label, cx, cy + 0.5);
         }

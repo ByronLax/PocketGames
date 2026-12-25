@@ -25,40 +25,40 @@
 
 .st-root[data-theme='pastel-sky']::before {
   background:
-    radial-gradient(circle at 18% 18%, rgba(255, 255, 255, 0.78) 0 42px, transparent 43px),
-    radial-gradient(circle at 26% 20%, rgba(255, 255, 255, 0.65) 0 28px, transparent 29px),
-    radial-gradient(circle at 82% 24%, rgba(255, 255, 255, 0.68) 0 46px, transparent 47px);
+    radial-gradient(circle at 18% 18%, rgba(255, 255, 255, 0.85) 0 46px, transparent 47px),
+    radial-gradient(circle at 27% 20%, rgba(255, 255, 255, 0.72) 0 32px, transparent 33px),
+    radial-gradient(circle at 82% 24%, rgba(255, 255, 255, 0.75) 0 50px, transparent 51px);
 }
 
 .st-root[data-theme='pastel-sky']::after {
   background:
-    radial-gradient(ellipse 95% 24% at 24% 104%, rgba(244, 114, 182, 0.28), transparent 72%),
-    radial-gradient(ellipse 95% 24% at 78% 104%, rgba(167, 139, 250, 0.3), transparent 72%);
+    radial-gradient(ellipse 95% 28% at 24% 104%, rgba(244, 114, 182, 0.34), transparent 72%),
+    radial-gradient(ellipse 95% 28% at 78% 104%, rgba(167, 139, 250, 0.36), transparent 72%);
 }
 
 .st-root[data-theme='neon-cyber']::before {
   background:
-    radial-gradient(circle at 16% 16%, rgba(56, 189, 248, 0.75) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 78% 14%, rgba(244, 114, 182, 0.8) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 50% 20%, rgba(99, 102, 241, 0.28) 0 110px, transparent 112px);
+    radial-gradient(circle at 16% 16%, rgba(56, 189, 248, 0.8) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 78% 14%, rgba(244, 114, 182, 0.85) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 50% 20%, rgba(99, 102, 241, 0.3) 0 120px, transparent 122px);
 }
 
 .st-root[data-theme='neon-cyber']::after {
   background:
-    radial-gradient(ellipse 95% 24% at 26% 104%, rgba(56, 189, 248, 0.25), transparent 72%),
-    radial-gradient(ellipse 95% 24% at 78% 104%, rgba(244, 63, 94, 0.25), transparent 72%);
+    radial-gradient(ellipse 95% 26% at 26% 104%, rgba(56, 189, 248, 0.28), transparent 72%),
+    radial-gradient(ellipse 95% 26% at 78% 104%, rgba(244, 63, 94, 0.28), transparent 72%);
 }
 
 .st-root[data-theme='sweet-cake']::before {
   background:
-    radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.75) 0 38px, transparent 39px),
-    radial-gradient(circle at 84% 18%, rgba(253, 186, 116, 0.36) 0 54px, transparent 55px);
+    radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.82) 0 40px, transparent 41px),
+    radial-gradient(circle at 84% 18%, rgba(253, 186, 116, 0.42) 0 56px, transparent 57px);
 }
 
 .st-root[data-theme='sweet-cake']::after {
   background:
-    radial-gradient(ellipse 95% 24% at 24% 104%, rgba(251, 146, 60, 0.26), transparent 72%),
-    radial-gradient(ellipse 95% 24% at 78% 104%, rgba(244, 114, 182, 0.3), transparent 72%);
+    radial-gradient(ellipse 95% 28% at 24% 104%, rgba(251, 146, 60, 0.32), transparent 72%),
+    radial-gradient(ellipse 95% 28% at 78% 104%, rgba(244, 114, 182, 0.34), transparent 72%);
 }
 
 :where(.st-root button) {
@@ -72,11 +72,11 @@
 }
 
 .st-root[data-theme='pastel-sky'] {
-  --st-bg: linear-gradient(180deg, #bae6fd 0%, #fce7f3 55%, #fef3c7 100%);
+  --st-bg: linear-gradient(180deg, #93c5fd 0%, #fce7f3 52%, #fef08a 100%);
   --st-text: #2f2448;
   --st-muted: #6e5b8f;
-  --st-card: rgba(255, 255, 255, 0.9);
-  --st-border: rgba(148, 163, 184, 0.34);
+  --st-card: rgba(255, 255, 255, 0.92);
+  --st-border: rgba(255, 255, 255, 0.85);
   --st-accent: #ec4899;
   --st-accent-2: #8b5cf6;
 }
@@ -86,17 +86,17 @@
   --st-text: #f8fafc;
   --st-muted: #a5b4fc;
   --st-card: rgba(24, 26, 56, 0.9);
-  --st-border: rgba(148, 163, 184, 0.25);
+  --st-border: rgba(148, 163, 184, 0.28);
   --st-accent: #38bdf8;
   --st-accent-2: #f43f5e;
 }
 
 .st-root[data-theme='sweet-cake'] {
-  --st-bg: linear-gradient(180deg, #fff5d6 0%, #ffd8b5 55%, #ffc2d4 100%);
+  --st-bg: linear-gradient(180deg, #fef08a 0%, #fed7aa 52%, #fbcfe8 100%);
   --st-text: #4a281d;
   --st-muted: #8a5e4a;
-  --st-card: rgba(255, 255, 255, 0.92);
-  --st-border: rgba(235, 168, 112, 0.4);
+  --st-card: rgba(255, 255, 255, 0.93);
+  --st-border: rgba(255, 255, 255, 0.85);
   --st-accent: #f97316;
   --st-accent-2: #ec4899;
 }
@@ -117,7 +117,7 @@
 .st-home {
   align-items: center;
   justify-content: space-between;
-  max-height: 760px;
+  max-height: 770px;
   margin: auto;
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
 }
@@ -145,23 +145,47 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 13px;
+  padding: 8px 14px;
   border-radius: 999px;
   background: var(--st-card);
-  border: 1.5px solid var(--st-border);
+  border: 2px solid var(--st-border);
   font-size: 0.84rem;
   font-weight: 800;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.65);
 }
 
 .st-icon-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--st-card);
-  border: 1.5px solid var(--st-border);
+  border: 2px solid var(--st-border);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+.st-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--st-card);
+  border: 2px solid var(--st-border);
+  font-weight: 800;
+  font-size: 0.84rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+}
+
+.st-diff-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--st-accent), var(--st-accent-2));
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
 }
 
 .st-hero {
@@ -170,32 +194,76 @@
   align-items: center;
   text-align: center;
   gap: 10px;
+  width: 100%;
 }
 
 .st-logo {
-  width: 108px;
-  height: 108px;
-  border-radius: 26px;
+  width: 112px;
+  height: 112px;
+  border-radius: 30px;
   background: var(--st-card);
-  border: 2px solid var(--st-border);
+  border: 3px solid var(--st-border);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 12px 0 rgba(0, 0, 0, 0.14), 0 20px 34px rgba(0, 0, 0, 0.18), inset 0 3px 0 rgba(255, 255, 255, 0.8);
 }
 
 .st-title {
   margin: 0;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 2.2rem;
+  font-size: 2.25rem;
+  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.4);
 }
 
 .st-sub {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--st-muted);
-  max-width: 280px;
+  max-width: 290px;
+}
+
+.st-diff-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.st-diff-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 6px;
+  border-radius: 16px;
+  background: var(--st-card);
+  border: 2px solid var(--st-border);
+  font-size: 0.8rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  transition: transform 0.12s ease;
+}
+
+.st-diff-pill span {
+  font-size: 0.7rem;
+  font-weight: 800;
+  opacity: 0.75;
+}
+
+.st-diff-pill.is-active {
+  background: linear-gradient(135deg, var(--st-accent), var(--st-accent-2));
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transform: translateY(-2px);
+}
+
+.st-diff-note {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--st-muted);
 }
 
 .st-actions {
@@ -206,15 +274,35 @@
 }
 
 .st-play-cta {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   padding: 16px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, var(--st-accent), var(--st-accent-2));
+  border-radius: 22px;
+  background: linear-gradient(180deg, var(--st-accent), var(--st-accent-2));
   color: #fff;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 1.3rem;
+  font-size: 1.32rem;
   font-weight: 700;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.26), 0 14px 26px rgba(0, 0, 0, 0.2), inset 0 3px 0 rgba(255, 255, 255, 0.45);
+}
+
+.st-play-cta::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 12px;
+  right: 12px;
+  height: 40%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.st-play-cta:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.26);
 }
 
 .st-home-grid {
@@ -227,17 +315,18 @@
   padding: 11px 8px;
   border-radius: 16px;
   background: var(--st-card);
-  border: 1.5px solid var(--st-border);
-  font-size: 0.8rem;
+  border: 2px solid var(--st-border);
+  font-size: 0.82rem;
   font-weight: 800;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.65);
 }
 
 .st-score-hero {
   text-align: center;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 3.2rem;
+  font-size: 3.3rem;
   line-height: 1;
-  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.16), 0 10px 22px rgba(0, 0, 0, 0.2);
 }
 
 .st-canvas {
@@ -254,6 +343,7 @@
   font-weight: 800;
   color: var(--st-muted);
   padding-top: 4px;
+  transition: opacity 0.3s ease;
 }
 
 .st-modal-backdrop {
@@ -272,12 +362,13 @@
   width: 100%;
   max-width: 345px;
   background: var(--st-card);
-  border: 2px solid var(--st-border);
-  border-radius: 24px;
+  border: 2.5px solid var(--st-border);
+  border-radius: 26px;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
 }
 
 .st-modal-head {
@@ -289,7 +380,7 @@
 .st-modal-title {
   margin: 0;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 1.32rem;
+  font-size: 1.35rem;
 }
 
 .st-close {
@@ -303,12 +394,13 @@
 .st-btn-primary {
   width: 100%;
   padding: 13px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, var(--st-accent), var(--st-accent-2));
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--st-accent), var(--st-accent-2));
   color: #fff;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
   font-size: 1.05rem;
   font-weight: 700;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.42);
 }
 
 .st-btn-sec {

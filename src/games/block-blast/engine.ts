@@ -118,11 +118,19 @@ const STORAGE_BGM_VOL_KEY = 'bgmVolume';
 const STORAGE_THEME_KEY = 'selectedTheme';
 const STORAGE_BLOCK_STYLE_KEY = 'selectedBlockStyle';
 const STORAGE_PATTERN_KEY = 'patternAssist';
+const STORAGE_DIFF_KEY = 'difficulty';
 const INTERSTITIAL_COOLDOWN_MS = 60_000;
 const INTERSTITIAL_EVERY_N_GAME_OVERS = 2;
 
+type BbDifficultyId = 'chill' | 'classic' | 'master';
 type BbViewMode = 'home' | 'play';
 type BbModalType = 'none' | 'themes' | 'howto' | 'settings';
+
+const BB_DIFFS: readonly { id: BbDifficultyId; label: string; desc: string; rerolls: number; mult: number }[] = [
+  { id: 'chill', label: 'Chill', desc: 'Open board • 2 Free Rerolls', rerolls: 2, mult: 1 },
+  { id: 'classic', label: 'Classic', desc: 'Standard 8×8 Arcade', rerolls: 1, mult: 1 },
+  { id: 'master', label: 'Master', desc: 'Pre-seeded gems • 1.5× Score!', rerolls: 1, mult: 1.5 },
+];
 
 export class BlockBlastEngine {
   private readonly container: HTMLElement;
@@ -135,6 +143,7 @@ export class BlockBlastEngine {
   private bgmVolume = 0.45;
   private selectedTheme: BbThemeId = 'midnight-neon';
   private selectedBlockStyle: BbBlockStyleId = 'glossy';
+  private difficulty: BbDifficultyId = 'classic';
   private patternAssist = false;
 
   // Navigation & Modal state
@@ -249,6 +258,8 @@ export class BlockBlastEngine {
     this.selectedBlockStyle = BB_BLOCK_STYLES.some((s) => s.id === savedStyle)
       ? savedStyle
       : 'glossy';
+    const savedDiff = this.sdk.storage.get<BbDifficultyId>(STORAGE_DIFF_KEY, 'classic');
+    this.difficulty = BB_DIFFS.some((d) => d.id === savedDiff) ? savedDiff : 'classic';
     this.patternAssist = this.sdk.storage.get<boolean>(STORAGE_PATTERN_KEY, false);
 
     this.audio = new BlockBlastAudio(
@@ -497,14 +508,48 @@ export class BlockBlastEngine {
 
     hero.append(chip, title, sub, mosaic);
 
+    // Difficulty selector bar on Block Blast Home
+    const diffBar = document.createElement('div');
+    diffBar.className = 'bb-diff-bar';
+    const diffDesc = document.createElement('div');
+    diffDesc.className = 'bb-diff-note';
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'bb-play-cta';
+
+    const syncDiffUi = () => {
+      const cur = BB_DIFFS.find((d) => d.id === this.difficulty) ?? BB_DIFFS[1];
+      diffDesc.textContent = cur.desc;
+      playBtn.innerHTML = `${BB_ICONS.play}<span>PLAY ${cur.label.toUpperCase()}</span>`;
+      Array.from(diffBar.children).forEach((el) => {
+        const b = el as HTMLButtonElement;
+        b.classList.toggle('is-active', b.dataset.diff === this.difficulty);
+      });
+    };
+
+    for (const d of BB_DIFFS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bb-diff-pill';
+      btn.dataset.diff = d.id;
+      btn.textContent = d.label;
+      btn.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.playTap();
+        this.difficulty = d.id;
+        this.sdk.storage.set(STORAGE_DIFF_KEY, d.id);
+        this.startFreshRun();
+        syncDiffUi();
+      });
+      diffBar.appendChild(btn);
+    }
+    syncDiffUi();
+    hero.append(diffBar, diffDesc);
+
     // Bottom Actions
     const actions = document.createElement('div');
     actions.className = 'bb-home-actions';
 
-    const playBtn = document.createElement('button');
-    playBtn.type = 'button';
-    playBtn.className = 'bb-play-cta';
-    playBtn.innerHTML = `${BB_ICONS.play}<span>PLAY</span>`;
     playBtn.addEventListener('click', () => {
       this.audio.unlock();
       this.audio.playPop();
@@ -1124,8 +1169,20 @@ export class BlockBlastEngine {
   // RUN LIFECYCLE & HELPERS
   // =========================
   private startFreshRun(): void {
+    const diffSpec = BB_DIFFS.find((d) => d.id === this.difficulty) ?? BB_DIFFS[1];
     this.runToken++;
     this.grid = createEmptyGrid();
+    // Master difficulty pre-seeds a symmetrical jewel puzzle challenge on the 8x8 board!
+    if (this.difficulty === 'master') {
+      const seedColors = ['#38bdf8', '#f59e0b', '#ec4899', '#a855f7'];
+      const coords: [number, number][] = [
+        [2, 2], [2, 5], [5, 2], [5, 5],
+        [3, 3], [3, 4], [4, 3], [4, 4],
+      ];
+      coords.forEach(([r, c], idx) => {
+        this.grid[r][c] = seedColors[idx % seedColors.length];
+      });
+    }
     this.dock = generateDockPieces(this.grid);
     this.score = 0;
     this.bestAtRunStart = this.sdk.getBestScore();
@@ -1135,7 +1192,7 @@ export class BlockBlastEngine {
     this.linesClearedRun = 0;
     this.bestComboRun = 0;
     this.bestStreakRun = 0;
-    this.rerollsLeft = 1;
+    this.rerollsLeft = diffSpec.rerolls;
     this.gameOver = false;
     this.reviveUsedThisRun = false;
     this.revivePending = false;
@@ -1726,9 +1783,10 @@ export class BlockBlastEngine {
         this.grid[r][c] = null;
       }
 
+      const diffMult = (BB_DIFFS.find((d) => d.id === this.difficulty) ?? BB_DIFFS[1]).mult;
       const linePoints = totalLines * 100 * totalLines;
       const streakBonus = this.streak > 1 ? (this.streak - 1) * 50 : 0;
-      gained += linePoints + streakBonus;
+      gained = Math.round((gained + linePoints + streakBonus) * diffMult);
 
       const boardEmpty = this.grid.every((row) => row.every((cell) => cell === null));
       if (boardEmpty) {
