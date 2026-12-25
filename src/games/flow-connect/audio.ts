@@ -1,3 +1,10 @@
+import {
+  clashMortarBlast,
+  clashVictoryFanfare,
+  clashWoodblock,
+  clashWoodenClick,
+} from '../../sdk/clashSfx';
+
 export class FlowConnectAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -208,17 +215,7 @@ export class FlowConnectAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(580, now);
-      osc.frequency.exponentialRampToValueAtTime(410, now + 0.05);
-      gain.gain.setValueAtTime(0.15, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.07);
+      clashWoodenClick(ctx, dest, now);
     });
   }
 
@@ -226,52 +223,29 @@ export class FlowConnectAudio {
     this.withSfx((ctx, dest, now) => {
       const pentatonic = [329.63, 369.99, 440.0, 493.88, 554.37, 659.25, 739.99, 880.0];
       const freq = pentatonic[Math.min(pentatonic.length - 1, Math.max(0, pathLen - 1))];
+      clashWoodblock(ctx, dest, now, freq * 1.4, 0.1);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
       osc.connect(gain);
       gain.connect(dest);
       osc.start(now);
-      osc.stop(now + 0.08);
+      osc.stop(now + 0.095);
     });
   }
 
   connect(): void {
     this.withSfx((ctx, dest, now) => {
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i === 3 ? 'sine' : 'triangle';
-        const t = now + i * 0.042;
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.24, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(t);
-        osc.stop(t + 0.28);
-      });
+      clashMortarBlast(ctx, dest, now, null, 0.65);
     });
   }
 
   win(): void {
     this.withSfx((ctx, dest, now) => {
-      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
-        const t = now + i * 0.07;
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.26, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(t);
-        osc.stop(t + 0.48);
-      });
+      clashVictoryFanfare(ctx, dest, now, null);
     });
   }
 

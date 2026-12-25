@@ -1,4 +1,11 @@
 import type { CrushThemeId } from './themes';
+import {
+  clashMortarBlast,
+  clashVictoryFanfare,
+  clashWhoosh,
+  clashWoodblock,
+  clashWoodenClick,
+} from '../../sdk/clashSfx';
 
 interface Groove {
   stepMs: number;
@@ -351,11 +358,14 @@ export class CritterCrushAudio {
         this.voice(ctx, flt, chord[li] * 4, g.leadType, now, 0.005, 0.22, 0.08, g.echo);
       }
 
-      // Soft studio shaker & kick groove
+      // Soft studio shaker, Clash woodblock & kick groove
       if (g.drums !== 'soft') {
         if (sub === 0 || sub === 4 || (g.drums === 'pop' && sub === 6)) this.kick(ctx, this.bgmGain, now, 0.2);
-        if (sub === 2 || sub === 6) this.noise(ctx, this.bgmGain, now, 0.075, 0.07, 'bandpass', 2400, 1.0);
-        this.noise(ctx, this.bgmGain, now, 0.028, sub % 2 === 1 ? 0.04 : 0.02, 'highpass', 8200);
+        if (sub === 2 || sub === 6) {
+          clashWoodblock(ctx, this.bgmGain, now, sub === 2 ? 740 : 900, 0.085);
+          this.noise(ctx, this.bgmGain, now, 0.07, 0.055, 'bandpass', 2400, 1.0);
+        }
+        this.noise(ctx, this.bgmGain, now, 0.028, sub % 2 === 1 ? 0.036 : 0.018, 'highpass', 8200);
       } else if (sub === 0) {
         this.kick(ctx, this.bgmGain, now, 0.12);
       }
@@ -379,15 +389,13 @@ export class CritterCrushAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      this.sweep(ctx, dest, 540, 880, 'sine', now, 0.055, 0.18);
-      this.voice(ctx, dest, 1180, 'triangle', now + 0.01, 0.002, 0.045, 0.08);
+      clashWoodenClick(ctx, dest, now);
     });
   }
 
   swap(): void {
     this.withSfx((ctx, dest, now) => {
-      this.sweep(ctx, dest, 320, 640, 'sine', now, 0.075, 0.17);
-      this.noise(ctx, dest, now, 0.055, 0.05, 'bandpass', 1800, 1.2);
+      clashWhoosh(ctx, dest, now, this.noiseBuf, true, 0.16);
     });
   }
 
@@ -437,15 +445,10 @@ export class CritterCrushAudio {
     });
   }
 
-  /** Deep explosive bass punch + crunchy wrapper crackle + sparkle burst for Wrapped Bomb! */
+  /** Deep Clash of Clans Mortar/Bomb explosion + debris clatter + sparkle burst! */
   bombBlast(): void {
     this.withSfx((ctx, dest, now) => {
-      this.kick(ctx, dest, now, 0.44);
-      this.sweep(ctx, dest, 180, 42, 'sawtooth', now, 0.28, 0.22);
-      this.noise(ctx, dest, now, 0.38, 0.3, 'lowpass', 1900, 0.7);
-      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'triangle', now + 0.04 + i * 0.04, 0.003, 0.3, 0.14);
-      });
+      clashMortarBlast(ctx, dest, now, this.noiseBuf, 1.15);
     });
   }
 
@@ -485,19 +488,10 @@ export class CritterCrushAudio {
     this.bombBlast();
   }
 
-  /** Triumphant Candy-Crush Sugar Crush victory fanfare! */
+  /** Heroic Clash of Clans Brass & Harp Victory Fanfare! */
   win(): void {
     this.withSfx((ctx, dest, now) => {
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
-      notes.forEach((freq, i) => {
-        const t = now + i * 0.08;
-        this.voice(ctx, dest, freq, 'triangle', t, 0.005, 0.45, 0.22);
-        this.voice(ctx, dest, freq * 0.5, 'sine', t, 0.008, 0.42, 0.11);
-      });
-      [1046.5, 1318.51, 1567.98, 2093.0].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'sine', now + 0.52 + i * 0.055, 0.003, 0.55, 0.12);
-      });
-      this.noise(ctx, dest, now + 0.48, 0.6, 0.06, 'highpass', 6200);
+      clashVictoryFanfare(ctx, dest, now, this.noiseBuf);
     });
   }
 

@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { isRealAdProviderActive } from '../../sdk/ads';
 import { publicAssetUrl } from '../../sdk/threeUtils';
 import { BlockBlastAudio } from './audio';
@@ -225,6 +226,7 @@ export class BlockBlastEngine {
   private particles: BlockParticle[] = [];
   private placePops: PlacePop[] = [];
   private floatingTexts: FloatingText[] = [];
+  private clashVfx = new ClashVfxSystem();
   private boardShakeTime = 0;
   private boardShakeStrength = 0;
   private timeSec = 0;
@@ -1967,6 +1969,11 @@ export class BlockBlastEngine {
     const cy = this.boardRect.y + (r + 0.5) * this.cellSize;
     const def = getBlockColorDef(color);
     const style = this.selectedBlockStyle;
+    if ((r + c) % 2 === 0) {
+      this.clashVfx.spawnBlast(cx, cy, this.cellSize * 0.85, def.base, style === 'neon' ? 'elixir' : 'fire');
+    } else {
+      this.clashVfx.spawnHit(cx, cy, def.light, 1.0);
+    }
 
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
@@ -2067,6 +2074,7 @@ export class BlockBlastEngine {
       if (this.boardShakeTime > 0) {
         this.boardShakeTime = Math.max(0, this.boardShakeTime - dt);
       }
+      this.clashVfx.update(sec);
 
       for (let i = this.placePops.length - 1; i >= 0; i--) {
         this.placePops[i].progress += dt / 160;
@@ -2216,6 +2224,8 @@ export class BlockBlastEngine {
         this.cellSize * scale
       );
     }
+
+    this.clashVfx.draw(ctx);
 
     for (const p of this.particles) {
       const alpha = Math.max(0, 1 - p.life / p.maxLife);
@@ -2375,27 +2385,25 @@ export class BlockBlastEngine {
     const inDanger = activePieces.length > 1 && fittingCount === 1 && !this.gameOver;
 
     ctx.save();
-    // Chunky 3D Royal Gold / Neon outer bezel framing the deep glass board
-    ctx.shadowColor = 'rgba(6, 3, 24, 0.62)';
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 12;
+    // Sculpted borderless Clash stone/slate 3D board bevel (zero harsh yellow outline!)
+    ctx.shadowColor = 'rgba(6, 3, 24, 0.56)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
     ctx.beginPath();
-    ctx.roundRect(x - 11, y - 11, w + 22, h + 22, 22);
-    const rimGrad = ctx.createLinearGradient(x - 11, y - 11, x + w + 11, y + h + 11);
-    rimGrad.addColorStop(0, '#fff4b8');
-    rimGrad.addColorStop(0.28, theme.boardRim);
-    rimGrad.addColorStop(0.75, theme.boardRimAccent);
-    rimGrad.addColorStop(1, '#fff4b8');
+    ctx.roundRect(x - 9, y - 9, w + 18, h + 18, 22);
+    const rimGrad = ctx.createLinearGradient(x - 9, y - 9, x - 9, y + h + 9);
+    rimGrad.addColorStop(0, theme.isLight ? '#fffdf8' : '#2e386d');
+    rimGrad.addColorStop(1, theme.isLight ? '#d8c9ae' : '#14193a');
     ctx.fillStyle = rimGrad;
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
 
-    ctx.lineWidth = inDanger ? 3.5 : 2;
-    ctx.strokeStyle = inDanger
-      ? `rgba(255, 56, 56, ${0.55 + 0.45 * Math.sin(this.timeSec * 8)})`
-      : 'rgba(255, 255, 255, 0.65)';
-    ctx.stroke();
+    if (inDanger) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(255, 56, 56, ${0.55 + 0.45 * Math.sin(this.timeSec * 8)})`;
+      ctx.stroke();
+    }
 
     ctx.beginPath();
     ctx.roundRect(x - 6, y - 6, w + 12, h + 12, 17);
@@ -2571,17 +2579,26 @@ export class BlockBlastEngine {
       }
 
       ctx.save();
+      ctx.shadowColor = 'rgba(6, 3, 24, 0.34)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 4;
       ctx.beginPath();
       ctx.roundRect(slot.x + shakeX, slot.y, slot.w, slot.h, 16);
       ctx.fillStyle = isSelected
         ? theme.isLight
-          ? 'rgba(224, 242, 254, 0.92)'
-          : 'rgba(56, 189, 248, 0.16)'
-        : theme.dockBg;
+          ? 'rgba(224, 242, 254, 0.94)'
+          : 'rgba(56, 189, 248, 0.22)'
+        : theme.isLight
+          ? 'rgba(255, 252, 244, 0.88)'
+          : 'rgba(18, 22, 54, 0.72)';
       ctx.fill();
-      ctx.lineWidth = isSelected ? 2 : 1;
-      ctx.strokeStyle = isSelected ? '#0ea5e9' : theme.dockBorder;
-      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      if (isSelected) {
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+      }
 
       if (piece && !isDragged && !isSnapping) {
         const fits = canPieceFitAnywhere(this.grid, piece);

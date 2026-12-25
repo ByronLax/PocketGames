@@ -1,5 +1,6 @@
 import type { GameSdk } from '../../sdk/types';
 import { publicAssetUrl } from '../../sdk/threeUtils';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { FlowConnectAudio } from './audio';
 import { generateFlowLevel, TOTAL_FLOW_LEVELS, type FlowLevel, type GridPos } from './levels';
 import './flow-connect.css';
@@ -102,6 +103,7 @@ export class FlowConnectEngine {
   private lastTs = 0;
   private burstRings: FlowRing[] = [];
   private burstSparks: FlowSpark[] = [];
+  private clashVfx = new ClashVfxSystem();
   private toastTimer: number | null = null;
   private unsubAd: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
@@ -226,6 +228,8 @@ export class FlowConnectEngine {
         sp.rot += dt * 7;
         if (sp.life <= 0) this.burstSparks.splice(i, 1);
       }
+      this.clashVfx.update(dt);
+      this.clashVfx.update(dt);
       if (this.view === 'play') {
         this.draw();
         this.rafId = window.requestAnimationFrame(tick);
@@ -876,6 +880,7 @@ export class FlowConnectEngine {
   private spawnConnectBurst(pos: GridPos, color: string): void {
     const cx = (pos.c + 0.5) * this.cellPx;
     const cy = (pos.r + 0.5) * this.cellPx;
+    this.clashVfx.spawnBlast(cx, cy, Math.max(32, this.cellPx * 0.72), color, 'crystal');
     this.burstRings.push({
       x: cx,
       y: cy,
@@ -952,6 +957,7 @@ export class FlowConnectEngine {
 
     this.won = true;
     this.activePairId = null;
+    this.clashVfx.spawnBlast(this.boardPx * 0.5, this.boardPx * 0.5, this.boardPx * 0.34, '#ffd43b', 'fire');
     this.audio.win();
     this.sdk.vibrate?.('success');
     const stars = this.moves <= this.level.pairs.length ? 3 : this.moves <= this.level.pairs.length + 3 ? 2 : 1;
@@ -1025,14 +1031,14 @@ export class FlowConnectEngine {
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // Deep Obsidian Royal Cyber-Glass Board (maximum neon conduit contrast on ALL themes!)
-    ctx.fillStyle = 'rgba(11, 12, 34, 0.90)';
+    // Deep Sculpted Borderless Royal Board (zero harsh thin outline!)
+    const boardGrad = ctx.createLinearGradient(0, 0, 0, this.boardPx);
+    boardGrad.addColorStop(0, isDark ? 'rgba(18, 22, 54, 0.94)' : 'rgba(26, 22, 62, 0.92)');
+    boardGrad.addColorStop(1, 'rgba(9, 10, 28, 0.96)');
+    ctx.fillStyle = boardGrad;
     ctx.beginPath();
-    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 22);
+    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 24);
     ctx.fill();
-    ctx.strokeStyle = isDark ? 'rgba(0, 216, 255, 0.48)' : 'rgba(255, 212, 59, 0.55)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
 
     const pad = Math.max(2.5, cell * 0.06);
     const tileR = Math.max(6, cell * 0.18);
@@ -1249,6 +1255,8 @@ export class FlowConnectEngine {
       ctx.fill();
       ctx.restore();
     }
+
+    this.clashVfx.draw(ctx);
 
     // Controller cell cursor
     if (this.gpCursor) {

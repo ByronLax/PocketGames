@@ -1,3 +1,10 @@
+import {
+  clashWoodenClick,
+  clashWhoosh,
+  clashWoodblock,
+  clashVictoryFanfare,
+} from '../../sdk/clashSfx';
+
 export type StackAudioTheme = 'pastel-sky' | 'neon-cyber' | 'sweet-cake';
 
 interface ThemeMusicSpec {
@@ -331,8 +338,7 @@ export class StackTowerAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      this.playTone(ctx, dest, 640, 'sine', now, 0.004, 0.06, 0.18);
-      this.playTone(ctx, dest, 960, 'triangle', now + 0.015, 0.004, 0.05, 0.09);
+      clashWoodenClick(ctx, dest, now);
     });
   }
 
@@ -341,6 +347,8 @@ export class StackTowerAudio {
    */
   placeSlice(score: number): void {
     this.withSfx((ctx, dest, now) => {
+      clashWoodblock(ctx, dest, now, 320 + Math.min(280, score * 8), 0.16);
+      clashWhoosh(ctx, dest, now + 0.015, this.noiseBuf, false, 0.14);
       // Warm pitched marimba thock climbing softly with score
       const baseF = 240 + Math.min(340, score * 9);
       const osc = ctx.createOscillator();
@@ -394,8 +402,9 @@ export class StackTowerAudio {
       this.playTone(ctx, dest, root * 1.5, 'sine', now + 0.012, 0.006, 0.28, 0.14, true);
       this.playTone(ctx, dest, root * 2, 'sine', now + 0.028, 0.005, 0.24, 0.1, true);
 
-      // Magical sparkling harp flourish when streak >= 4 grows the block!
+      // Magical sparkling harp + Clash brass flourish when streak >= 4 grows the block!
       if (isGrowth) {
+        clashVictoryFanfare(ctx, dest, now + 0.02, this.noiseBuf);
         [1, 1.25, 1.5, 2.0].forEach((mult, i) => {
           this.playTone(ctx, dest, root * mult, 'sine', now + 0.04 + i * 0.045, 0.006, 0.34, 0.14, true);
         });

@@ -1380,7 +1380,6 @@ export class TileMatchEngine {
   private render(): void {
     if (this.width <= 0 || this.height <= 0) return;
     const ctx = this.ctx;
-    const theme = this.getTheme();
 
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
@@ -1397,22 +1396,36 @@ export class TileMatchEngine {
       this.drawTile(ctx, pos.x, pos.y, this.tileW, this.tileH, tile.typeId, blocked);
     }
 
-    // Draw 7-slot Tray
+    // Draw 7-slot Borderless Sculpted Clash Wood/Ivory Tray!
     const tr = this.trayRect;
     ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
-    ctx.shadowBlur = 16;
+    // 3D extruded base lip
+    ctx.fillStyle = '#9e8868';
     ctx.beginPath();
-    ctx.roundRect(tr.x, tr.y, tr.w, tr.h, 18);
-    ctx.fillStyle = theme.trayBg;
+    ctx.roundRect(tr.x, tr.y + 5, tr.w, tr.h, 20);
+    ctx.fill();
+
+    // Carved warm parchment/ivory deck
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    const trayGrad = ctx.createLinearGradient(tr.x, tr.y, tr.x, tr.y + tr.h);
+    trayGrad.addColorStop(0, '#fffdf7');
+    trayGrad.addColorStop(1, '#ede1c9');
+    ctx.beginPath();
+    ctx.roundRect(tr.x, tr.y, tr.w, tr.h, 20);
+    ctx.fillStyle = trayGrad;
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.lineWidth = 2;
-    ctx.strokeStyle =
-      this.tray.length >= TRAY_CAPACITY - 1 ? '#f43f5e' : theme.trayBorder;
-    ctx.stroke();
+    ctx.shadowOffsetY = 0;
 
-    // Subtle 7 slot dividers + danger pulse on slots 6-7 when tray >= 5!
+    if (this.tray.length >= TRAY_CAPACITY - 1) {
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#f43f5e';
+      ctx.stroke();
+    }
+
+    // Recessed warm tan slots + soft danger glow on slots 6-7 when tray >= 5
     const slotW = (tr.w - 16) / TRAY_CAPACITY;
     const inDanger = this.tray.length >= TRAY_CAPACITY - 2;
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.009);
@@ -1424,15 +1437,10 @@ export class TileMatchEngine {
       const sh = tr.h - 16;
       ctx.roundRect(sx, sy, sw, sh, 10);
       if (inDanger && i >= TRAY_CAPACITY - 2) {
-        ctx.fillStyle = `rgba(244, 63, 94, ${0.14 + pulse * 0.18})`;
+        ctx.fillStyle = `rgba(244, 63, 94, ${0.18 + pulse * 0.22})`;
         ctx.fill();
-        ctx.strokeStyle = `rgba(244, 63, 94, ${0.45 + pulse * 0.45})`;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
       } else {
-        ctx.fillStyle = theme.isDark
-          ? 'rgba(30, 41, 59, 0.6)'
-          : 'rgba(148, 163, 184, 0.16)';
+        ctx.fillStyle = '#ddd0b6';
         ctx.fill();
       }
     }

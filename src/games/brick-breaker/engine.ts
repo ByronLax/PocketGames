@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { publicAssetUrl } from '../../sdk/threeUtils';
 import { BrickBreakerAudio } from './audio';
 import './brick-breaker.css';
@@ -271,6 +272,7 @@ export class BrickBreakerEngine {
   private shards: Shard[] = [];
   private rings: HitRing[] = [];
   private popups: FloatText[] = [];
+  private clashVfx = new ClashVfxSystem();
   private banner: ComboBanner | null = null;
   private flashAlpha = 0;
   private flashColor = '#ffffff';
@@ -455,6 +457,7 @@ export class BrickBreakerEngine {
     this.shards = [];
     this.rings = [];
     this.popups = [];
+    this.clashVfx.clear();
     this.banner = null;
     this.flashAlpha = 0;
     this.freeClear = diff.id === 'chill' ? 2 : 1;
@@ -682,6 +685,13 @@ export class BrickBreakerEngine {
     this.poppingBricks.push({ x: rc.cx, y: rc.cy, bw: rc.w, bh: rc.h, pal, life: 0, maxLife: 0.22 });
     this.rings.push({ x: rc.cx, y: rc.cy, maxR: this.cellW * 1.2, color: pal.glow, life: 0, maxLife: 0.36 });
     this.rings.push({ x: rc.cx, y: rc.cy, maxR: this.cellW * 0.68, color: '#ffffff', life: 0, maxLife: 0.22 });
+    this.clashVfx.spawnBlast(
+      rc.cx,
+      rc.cy,
+      br.kind === 'boss' ? this.cellW * 1.65 : br.kind === 'bomb' ? this.cellW * 1.45 : this.cellW * 0.72,
+      pal.faceTop,
+      br.kind === 'laser-h' || br.kind === 'laser-v' ? 'crystal' : br.kind === 'boss' ? 'elixir' : 'fire',
+    );
     this.shake = Math.min(12, this.shake + (count >= 18 ? 4.5 : 2.2));
     for (let k = 0; k < count; k++) {
       const a = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.45;
@@ -733,7 +743,10 @@ export class BrickBreakerEngine {
       }
     }
 
-    if (br.hp > 0) return;
+    if (br.hp > 0) {
+      this.clashVfx.spawnHit(rc.cx, rc.cy, getBrickPalette(br).glow, 0.75);
+      return;
+    }
 
     // Remove dead brick first to prevent infinite recursion during chain blasts
     const idx = this.bricks.indexOf(br);
@@ -1026,7 +1039,7 @@ export class BrickBreakerEngine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="br-modal-head"><h2 class="br-modal-title">Themes</h2><button class="br-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="br-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--br-accent)' : '1.5px solid var(--br-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:2px solid rgba(255,255,255,0.85);"></span>`).join('')}</span></button>`).join('')}
+        ${THEMES.map((t) => `<button class="br-theme-opt${this.save.theme === t.id ? ' active' : ''}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;width:100%;font-weight:900;" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};box-shadow:0 2px 4px rgba(0,0,0,0.25);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -1395,6 +1408,7 @@ export class BrickBreakerEngine {
       p.y -= 42 * dt;
       if (p.life <= 0) this.popups.splice(i, 1);
     }
+    this.clashVfx.update(dt);
   }
 
   private traceBrickShape(
@@ -2437,6 +2451,9 @@ export class BrickBreakerEngine {
       }
       ctx.restore();
     }
+
+    // 10.5 Clash of Clans Multi-Puff Fireball & Smoke Cloud Blasts!
+    this.clashVfx.draw(ctx);
 
     // 11. Screen-Flash Overlay on Explosions & Overdrive
     if (this.flashAlpha > 0.01) {

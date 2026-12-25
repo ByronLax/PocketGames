@@ -1,4 +1,11 @@
 export type BrickAudioTheme = 'neon-arcade' | 'candy-blocks' | 'ocean-glow';
+import {
+  clashMortarBlast,
+  clashVictoryFanfare,
+  clashWhoosh,
+  clashWoodblock,
+  clashWoodenClick,
+} from '../../sdk/clashSfx';
 
 interface GrooveSpec {
   stepMs: number;
@@ -309,7 +316,8 @@ export class BrickBreakerAudio {
         this.kick(ctx, this.bgmGain, now, 0.25);
       }
       if (sub === 2 || sub === 6) {
-        this.noiseHit(ctx, this.bgmGain, now, 0.1, 0.11, 'bandpass', 2100, 0.8);
+        clashWoodblock(ctx, this.bgmGain, now, sub === 2 ? 680 : 840, 0.09);
+        this.noiseHit(ctx, this.bgmGain, now, 0.095, 0.09, 'bandpass', 2100, 0.8);
       }
       this.noiseHit(ctx, this.bgmGain, now, 0.032, sub % 2 === 1 ? 0.048 : 0.024, 'highpass', 7800);
     };
@@ -332,16 +340,15 @@ export class BrickBreakerAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      this.sweep(ctx, dest, 560, 920, 'sine', now, 0.055, 0.16);
-      this.voice(ctx, dest, 1200, 'triangle', now + 0.01, 0.002, 0.045, 0.08);
+      clashWoodenClick(ctx, dest, now);
     });
   }
 
-  /** Crisp plasma rail-cannon shot! */
+  /** Crisp Clash cannon launch thump + plasma swoosh! */
   launch(fire = false): void {
     this.withSfx((ctx, dest, now) => {
+      clashWhoosh(ctx, dest, now, this.noiseBuf, true, fire ? 0.19 : 0.13);
       this.sweep(ctx, dest, fire ? 1150 : 940, fire ? 180 : 260, fire ? 'sawtooth' : 'triangle', now, 0.085, 0.12);
-      if (fire) this.noiseHit(ctx, dest, now, 0.06, 0.08, 'bandpass', 2400, 0.9);
     });
   }
 
@@ -363,27 +370,17 @@ export class BrickBreakerAudio {
     });
   }
 
-  /** Glassy crystal shatter burst + bass pop when a brick breaks! */
+  /** Clash of Clans Mortar/Stone brick shatter burst! */
   shatter(big: boolean): void {
     this.withSfx((ctx, dest, now) => {
-      this.noiseHit(ctx, dest, now, big ? 0.34 : 0.22, big ? 0.28 : 0.2, 'highpass', 3200);
-      this.kick(ctx, dest, now, big ? 0.26 : 0.16);
-      const base = big ? 1174.66 : 1480.0;
-      [0, 0.035, 0.075, 0.115].forEach((d, i) => {
-        this.voice(ctx, dest, base * (1 + i * 0.24), 'sine', now + d, 0.002, 0.17, 0.11);
-      });
+      clashMortarBlast(ctx, dest, now, this.noiseBuf, big ? 0.95 : 0.65);
     });
   }
 
-  /** Massive 3x3 TNT Bomb Brick detonation! */
+  /** Massive 3x3 Clash Mortar / TNT Vault detonation! */
   bombExplosion(): void {
     this.withSfx((ctx, dest, now) => {
-      this.kick(ctx, dest, now, 0.48);
-      this.sweep(ctx, dest, 185, 36, 'sawtooth', now, 0.34, 0.24);
-      this.noiseHit(ctx, dest, now, 0.45, 0.34, 'lowpass', 1600, 0.7);
-      [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'triangle', now + 0.04 + i * 0.04, 0.003, 0.32, 0.14);
-      });
+      clashMortarBlast(ctx, dest, now, this.noiseBuf, 1.3);
     });
   }
 
@@ -437,13 +434,10 @@ export class BrickBreakerAudio {
     });
   }
 
-  /** Board Clear perfect wave fanfare! */
+  /** Board Clear perfect wave Clash fanfare! */
   boardClear(): void {
     this.withSfx((ctx, dest, now) => {
-      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'triangle', now + i * 0.07, 0.004, 0.44, 0.2);
-        this.voice(ctx, dest, f * 0.5, 'sine', now + i * 0.07, 0.006, 0.38, 0.1);
-      });
+      clashVictoryFanfare(ctx, dest, now, this.noiseBuf);
     });
   }
 

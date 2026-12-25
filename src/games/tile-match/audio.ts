@@ -3,6 +3,13 @@
  * Features independent Music & SFX sliders, pause/resume for ads/background,
  * and full Web Audio node disposal on unmount.
  */
+import {
+  clashMortarBlast,
+  clashVictoryFanfare,
+  clashWhoosh,
+  clashWoodenClick,
+} from '../../sdk/clashSfx';
+
 export class TileMatchAudio {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
@@ -253,28 +260,35 @@ export class TileMatchAudio {
   }
 
   playMatch(combo = 1): void {
+    const ctx = this.getContext();
+    if (ctx && this.sfxGain && !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005) {
+      clashMortarBlast(ctx, this.sfxGain, ctx.currentTime, null, 0.65 + Math.min(combo, 4) * 0.08);
+    }
     const root = 523.25 * Math.pow(1.06, Math.min(combo - 1, 6));
-    this.playTone(150, 56, 0.11, 0, 'sine', 0.24);
-    this.playTone(root, root * 1.02, 0.18, 0, 'triangle', 0.26);
-    this.playTone(root * 1.25, root * 1.26, 0.2, 0.048, 'triangle', 0.24);
-    this.playTone(root * 1.5, root * 1.52, 0.26, 0.096, 'sine', 0.26);
-    this.playTone(root * 2, root * 2.02, 0.24, 0.14, 'sine', 0.16);
+    this.playTone(root, root * 1.02, 0.18, 0, 'triangle', 0.24);
+    this.playTone(root * 1.25, root * 1.26, 0.2, 0.048, 'triangle', 0.22);
+    this.playTone(root * 1.5, root * 1.52, 0.26, 0.096, 'sine', 0.24);
   }
 
   playWin(): void {
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
-      this.playTone(f, f, 0.26, idx * 0.08, 'triangle', 0.24);
-    });
+    const ctx = this.getContext();
+    if (ctx && this.sfxGain && !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005) {
+      clashVictoryFanfare(ctx, this.sfxGain, ctx.currentTime, null);
+    }
   }
 
   playShuffle(): void {
-    [340, 440, 560, 480].forEach((f, i) => {
-      this.playTone(f, f * 1.15, 0.05, i * 0.035, 'sine', 0.16);
-    });
+    const ctx = this.getContext();
+    if (ctx && this.sfxGain && !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005) {
+      clashWhoosh(ctx, this.sfxGain, ctx.currentTime, null, true, 0.16);
+    }
   }
 
   playUndo(): void {
-    this.playTone(480, 310, 0.09, 0, 'sine', 0.2);
+    const ctx = this.getContext();
+    if (ctx && this.sfxGain && !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005) {
+      clashWhoosh(ctx, this.sfxGain, ctx.currentTime, null, false, 0.14);
+    }
   }
 
   playFail(): void {
@@ -283,7 +297,10 @@ export class TileMatchAudio {
   }
 
   playTap(): void {
-    this.playTone(540, 660, 0.055, 0, 'sine', 0.18);
+    const ctx = this.getContext();
+    if (ctx && this.sfxGain && !this.disposed && !this.isGlobalMuted() && this.getSfxVolume() > 0.005) {
+      clashWoodenClick(ctx, this.sfxGain, ctx.currentTime);
+    }
   }
 
   suspend(): void {

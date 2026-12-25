@@ -1,4 +1,10 @@
 import type { BbBlockStyleId } from './themes';
+import {
+  clashWoodenClick,
+  clashWhoosh,
+  clashMortarBlast,
+  clashWoodblock,
+} from '../../sdk/clashSfx';
 
 /**
  * Dedicated Web Audio synthesizer for Block Blast.
@@ -404,6 +410,10 @@ export class BlockBlastAudio {
   }
 
   playPlace(style: BbBlockStyleId = 'glossy'): void {
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashWoodblock(ctx, this.sfxGain, ctx.currentTime, 310, 0.16);
+    }
     if (style === 'candy') {
       this.playTone(190, 290, 0.07, 0, 'sine', 0.26);
       this.playTone(420, 560, 0.05, 0.025, 'sine', 0.14);
@@ -423,12 +433,20 @@ export class BlockBlastAudio {
   }
 
   playSlideBack(): void {
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashWhoosh(ctx, this.sfxGain, ctx.currentTime, this.noiseBuf, false, 0.16);
+    }
     this.playTone(320, 175, 0.11, 0, 'sine', 0.18);
   }
 
   playClear(streak = 1, style: BbBlockStyleId = 'glossy'): void {
     const boost = Math.min(streak - 1, 6);
     const root = 440 * Math.pow(1.06, boost);
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashMortarBlast(ctx, this.sfxGain, ctx.currentTime, this.noiseBuf, Math.min(1.2, 0.72 + boost * 0.09));
+    }
     this.playBlastNoise(0.22, 0.16);
     this.playTone(140, 52, 0.12, 0, 'sine', 0.28); // sub punch!
 
@@ -463,6 +481,10 @@ export class BlockBlastAudio {
     const boost = Math.min(intensity, 7);
     const root = 523.25 * Math.pow(1.055, boost);
     const notes = [root, root * 1.25, root * 1.5, root * 2, root * 2.5];
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashMortarBlast(ctx, this.sfxGain, ctx.currentTime, this.noiseBuf, Math.min(1.35, 0.9 + boost * 0.08));
+    }
     this.playBlastNoise(0.32, 0.24);
     this.playTone(165, 45, 0.18, 0, 'sine', 0.34);
 
@@ -507,6 +529,12 @@ export class BlockBlastAudio {
   }
 
   playTap(): void {
+    if (!this.canPlaySfx()) return;
+    const ctx = this.getContext();
+    if (ctx && this.sfxGain) {
+      clashWoodenClick(ctx, this.sfxGain, ctx.currentTime);
+      return;
+    }
     this.playTone(520, 640, 0.055, 0, 'sine', 0.16);
   }
 

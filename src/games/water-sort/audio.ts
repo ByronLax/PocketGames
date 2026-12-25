@@ -1,3 +1,10 @@
+import {
+  clashWoodenClick,
+  clashWhoosh,
+  clashWoodblock,
+  clashVictoryFanfare,
+} from '../../sdk/clashSfx';
+
 /**
  * Dedicated Web Audio synthesizer for Water Sort.
  * - Warm, aesthetic lo-fi Rhodes & silk-pad background music (low-pass filtered maj7/add9 chords)
@@ -385,6 +392,13 @@ export class WaterSortAudio {
   }
 
   playTap(): void {
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) {
+        clashWoodenClick(ctx, this.sfxGain, ctx.currentTime);
+        return;
+      }
+    }
     this.playTone(540, 680, 0.06, 0, 'sine', 0.2);
   }
 
@@ -526,6 +540,10 @@ export class WaterSortAudio {
   }
 
   playTubeSolved(): void {
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashWoodblock(ctx, this.sfxGain, ctx.currentTime, 620, 0.22);
+    }
     this.playTone(220, 540, 0.065, 0, 'sine', 0.28);
     this.playTone(587.33, 587.33, 0.24, 0.05, 'triangle', 0.24);
     this.playTone(880, 880, 0.28, 0.11, 'sine', 0.22);
@@ -533,6 +551,10 @@ export class WaterSortAudio {
   }
 
   playWin(): void {
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashVictoryFanfare(ctx, this.sfxGain, ctx.currentTime, this.noiseBuffer);
+    }
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((freq, idx) => {
       this.playTone(freq, freq, 0.28 + idx * 0.04, idx * 0.085, 'triangle', 0.26);
@@ -541,6 +563,10 @@ export class WaterSortAudio {
   }
 
   playUndo(): void {
+    if (this.canPlaySfx()) {
+      const ctx = this.getContext();
+      if (ctx && this.sfxGain) clashWhoosh(ctx, this.sfxGain, ctx.currentTime, this.noiseBuffer, false, 0.18);
+    }
     this.playTone(520, 310, 0.1, 0, 'sine', 0.22);
   }
 

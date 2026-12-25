@@ -1,0 +1,685 @@
+/* ==========================================================================
+   PocketGames — Supercell / Clash of Clans Borderless Sculpted 3D UI System
+   Eliminates all cheap thin neon/yellow wireframe borders across Hub & all 12
+   games, replacing them with tactile carved 3D glossy buttons, sunlit HUD
+   medallions, and warm parchment/stone Clash-style menus & score cards.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. POCKETGAMES HUB LOBBY (Clash-of-Clans Borderless Glossy Cards & Pills)
+   -------------------------------------------------------------------------- */
+.pg-hero,
+.pg-daily-strip,
+.pg-feature-card,
+.pg-hero-preview-card,
+.pg-overlay-card,
+.pg-info-card {
+  border: none !important;
+  background: linear-gradient(180deg, #1d2948 0%, #131c34 100%) !important;
+  box-shadow:
+    0 7px 0 #090e1c,
+    0 18px 36px rgba(0, 0, 0, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.pg-hero-pill,
+.pg-streak-pill {
+  border: none !important;
+  background: linear-gradient(180deg, #ffe04d 0%, #f59705 100%) !important;
+  color: #3b1900 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 3.5px 0 #944800, inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.pg-quest-chip {
+  border: none !important;
+  background: linear-gradient(180deg, #27375e 0%, #1b2847 100%) !important;
+  box-shadow: 0 3.5px 0 #0c1326, inset 0 1.5px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+.pg-icon-btn,
+.pg-cta-secondary {
+  border: none !important;
+  background: linear-gradient(180deg, #324675 0%, #223156 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 0 #10182e, inset 0 2px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+.pg-cta-primary,
+.pg-nav-play-btn {
+  border: none !important;
+  background: linear-gradient(180deg, #8df23c 0%, #58cc16 48%, #3ba409 100%) !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 #1c5c04 !important;
+  box-shadow: 0 5px 0 #1f6404, inset 0 2.5px 0 rgba(255, 255, 255, 0.62) !important;
+}
+
+.pg-pill {
+  border: none !important;
+  background: linear-gradient(180deg, #273758 0%, #1a2640 100%) !important;
+  color: #dbeafe !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 0 #0d1424, inset 0 2px 0 rgba(255, 255, 255, 0.14) !important;
+  transition: transform 0.1s ease, box-shadow 0.1s ease !important;
+}
+
+.pg-pill.is-active {
+  background: linear-gradient(180deg, #ffe047 0%, #f59e0b 60%, #d97706 100%) !important;
+  color: #361900 !important;
+  box-shadow: 0 4px 0 #8a4200, inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.pg-search-input {
+  border: none !important;
+  background: linear-gradient(180deg, #1b2844 0%, #131d33 100%) !important;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+.pg-card,
+.pg-app-card,
+.pg-game-card {
+  border: none !important;
+  box-shadow:
+    0 7px 0 rgba(8, 12, 26, 0.82),
+    0 14px 28px rgba(0, 0, 0, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. PRIMARY PLAY CTAs & PRIMARY MODAL ACTIONS — Supercell Emerald 3D Pill
+   -------------------------------------------------------------------------- */
+:is(
+  .bb-play-cta, .br-play-cta, .bp-play-cta, .cc-play-cta, .fc-play-cta,
+  .fm-play-cta, .m2-play-cta, .pj-play-cta, .st-play-cta, .tm-play-cta,
+  .ws-play-cta, .ws2-play-cta,
+  .bb-btn-primary, .br-btn-primary, .bp-btn-primary, .cc-btn-primary, .fc-btn-primary,
+  .fm-btn-primary, .m2-btn-primary, .pj-btn-primary, .st-btn-primary, .tm-root .tm-btn-primary, .tm-btn-primary,
+  .ws-btn-primary, .ws2-btn-primary
+) {
+  position: relative;
+  border: none !important;
+  outline: none !important;
+  border-radius: 20px !important;
+  background: linear-gradient(180deg, #8df23c 0%, #58cc16 48%, #3ba409 100%) !important;
+  color: #ffffff !important;
+  font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2.5px 0 #1c5c04, 0 4px 8px rgba(0, 0, 0, 0.28) !important;
+  box-shadow:
+    0 6px 0 #1f6404,
+    0 12px 24px rgba(10, 32, 6, 0.36),
+    inset 0 3px 1px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 0 rgba(20, 80, 0, 0.22) !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.12s ease !important;
+}
+
+:is(
+  .bb-play-cta, .br-play-cta, .bp-play-cta, .cc-play-cta, .fc-play-cta,
+  .fm-play-cta, .m2-play-cta, .pj-play-cta, .st-play-cta, .tm-play-cta,
+  .ws-play-cta, .ws2-play-cta,
+  .bb-btn-primary, .br-btn-primary, .bp-btn-primary, .cc-btn-primary, .fc-btn-primary,
+  .fm-btn-primary, .m2-btn-primary, .pj-btn-primary, .st-btn-primary, .tm-btn-primary,
+  .ws-btn-primary, .ws2-btn-primary
+):active {
+  transform: translateY(4px) !important;
+  box-shadow:
+    0 2px 0 #1f6404,
+    0 5px 10px rgba(10, 32, 6, 0.3),
+    inset 0 2px 1px rgba(255, 255, 255, 0.5) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. HUB BACK BUTTON & TOP ICON BUTTONS — Carved Ivory-Pearl Supercell Tiles
+   -------------------------------------------------------------------------- */
+:is(
+  .bb-hub-btn, .br-hub-btn, .bp-hub-btn, .cc-hub-btn, .fc-hub-btn,
+  .fm-hub-btn, .m2-hub-btn, .pj-hub-btn, .st-hub-btn, .tm-hub-btn,
+  .ws-hub-btn, .ws2-hub-btn, .tm-pill-btn, .tm-stat-pill
+) {
+  border: none !important;
+  outline: none !important;
+  background: linear-gradient(180deg, #fffdf8 0%, #ece2cf 100%) !important;
+  color: #382515 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 #ffffff !important;
+  box-shadow:
+    0 4px 0 #9e8a6f,
+    0 8px 16px rgba(14, 10, 24, 0.28),
+    inset 0 2px 0 #ffffff !important;
+}
+
+:is(
+  .bb-hub-btn, .br-hub-btn, .bp-hub-btn, .cc-hub-btn, .fc-hub-btn,
+  .fm-hub-btn, .m2-hub-btn, .pj-hub-btn, .st-hub-btn, .tm-hub-btn,
+  .ws-hub-btn, .ws2-hub-btn, .tm-pill-btn
+):active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1px 0 #9e8a6f, inset 0 1px 0 #ffffff !important;
+}
+
+:is(
+  .bb-icon-btn, .br-icon-btn, .bp-icon-btn, .cc-icon-btn, .fc-icon-btn,
+  .fm-icon-btn, .m2-icon-btn, .pj-icon-btn, .st-icon-btn, .tm-icon-btn,
+  .ws-icon-btn, .ws2-icon-btn
+) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, #fffdf8 0%, #ebe1ce 100%) !important;
+  color: #382515 !important;
+  box-shadow:
+    0 4px 0 #9e8a6f,
+    0 8px 16px rgba(14, 10, 24, 0.26),
+    inset 0 2px 0 #ffffff !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+}
+
+:is(
+  .bb-icon-btn, .br-icon-btn, .bp-icon-btn, .cc-icon-btn, .fc-icon-btn,
+  .fm-icon-btn, .m2-icon-btn, .pj-icon-btn, .st-icon-btn, .tm-icon-btn,
+  .ws-icon-btn, .ws2-icon-btn
+):active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1px 0 #9e8a6f, inset 0 1px 0 #ffffff !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. HOME SECONDARY BUTTONS & DIFFICULTY PILLS — Carved Ivory & Royal Gold
+   -------------------------------------------------------------------------- */
+:is(
+  .br-sec-btn, .bp-sec-btn, .cc-secondary-btn, .fc-secondary-btn,
+  .fm-secondary-btn, .m2-sec-btn, .pj-sec-btn, .st-sec-btn,
+  .tm-secondary-btn, .ws2-sec-btn,
+  .bb-home-grid button, .ws-home-grid button,
+  .bb-lobby-tile, .ws-lobby-tile, .tm-lobby-tile
+) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, #fffdf7 0%, #ede3cf 100%) !important;
+  color: #382515 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  box-shadow:
+    0 5px 0 #9e8a6f,
+    0 10px 18px rgba(14, 10, 24, 0.26),
+    inset 0 2.5px 0 #ffffff !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+}
+
+:is(.bb-lobby-tile, .ws-lobby-tile, .tm-lobby-tile) :is(span, .bb-lobby-tile-label, .ws-lobby-tile-label) {
+  color: #382515 !important;
+  text-shadow: none !important;
+}
+
+:is(
+  .br-sec-btn, .bp-sec-btn, .cc-secondary-btn, .fc-secondary-btn,
+  .fm-secondary-btn, .m2-sec-btn, .pj-sec-btn, .st-sec-btn,
+  .tm-secondary-btn, .ws2-sec-btn,
+  .bb-home-grid button, .ws-home-grid button,
+  .bb-lobby-tile, .ws-lobby-tile, .tm-lobby-tile
+):active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 2px 0 #9e8a6f, inset 0 1.5px 0 #ffffff !important;
+}
+
+:is(
+  .bb-diff-pill, .br-diff-pill, .fm-diff-pill, .m2-diff-pill, .st-diff-pill
+) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 15px !important;
+  background: linear-gradient(180deg, #fdf8ee 0%, #e7dac2 100%) !important;
+  color: #3d2817 !important;
+  font-weight: 900 !important;
+  box-shadow:
+    0 4px 0 #9c876a,
+    0 8px 16px rgba(14, 10, 24, 0.24),
+    inset 0 2px 0 #ffffff !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+}
+
+:is(
+  .bb-diff-pill, .br-diff-pill, .fm-diff-pill, .m2-diff-pill, .st-diff-pill
+).is-active {
+  background: linear-gradient(180deg, #ffe352 0%, #ffaa0a 55%, #e57a00 100%) !important;
+  color: #3b1900 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow:
+    0 5px 0 #944800,
+    0 10px 20px rgba(148, 72, 0, 0.35),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.72) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. SUBTITLES, KICKERS, PROGRESS CARDS & BADGES — Zero Cheap Outlines!
+   -------------------------------------------------------------------------- */
+:is(
+  .bb-logo-sub, .br-sub, .bp-sub, .cc-subtitle, .fc-subtitle,
+  .fm-subtitle, .m2-sub, .pj-sub, .st-sub, .tm-sub, .ws-logo-sub, .ws2-sub
+) {
+  border: none !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  text-shadow: 0 2px 0 rgba(24, 14, 8, 0.75), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+}
+
+:is(
+  .bb-mode-chip, .bp-kicker, .bp-pill, .fc-kicker, .fc-home-pill, .fm-kicker, .m2-kicker,
+  .m2-goal-chip, .pj-chapter-chip, .ws-mode-chip, .ws2-kicker, .tm-chip,
+  .bb-best-badge, .br-record-chip, .cc-stars-chip, .st-record-chip
+) {
+  border: none !important;
+  outline: none !important;
+  background: linear-gradient(180deg, #ffe04d 0%, #f59705 100%) !important;
+  color: #3b1900 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow:
+    0 4px 0 #964b00,
+    0 8px 16px rgba(16, 8, 4, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+:is(.br-edition-badge, .cc-edition-badge, .pj-edition-badge, .st-edition-badge, .pj-3d-badge, .st-3d-badge, .cc-hero-badge, .br-hero-badge, .pj-hero-badge, .st-hero-badge) {
+  border: none !important;
+  box-shadow: 0 3.5px 0 rgba(14, 10, 24, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+}
+
+:is(
+  .br-home-progress, .cc-home-progress, .pj-home-progress
+) {
+  border: none !important;
+  background: linear-gradient(180deg, #fffdf7 0%, #ede2cc 100%) !important;
+  color: #382515 !important;
+  box-shadow:
+    0 5px 0 #9d886b,
+    0 10px 22px rgba(14, 10, 24, 0.26),
+    inset 0 2px 0 #ffffff !important;
+}
+
+:is(
+  .br-home-progress, .cc-home-progress, .pj-home-progress
+) :is(span, strong, div, p) {
+  color: #382515 !important;
+  text-shadow: none !important;
+}
+
+:is(
+  .br-home-progress, .cc-home-progress, .pj-home-progress
+) :is(.br-progress-track, .cc-progress-track, .pj-progress-track) {
+  border: none !important;
+  background: #d8cab0 !important;
+  box-shadow: inset 0 2px 4px rgba(56, 37, 21, 0.26) !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. GAMEPLAY HUD PILLS, GOALS BAR & BOTTOM DOCK — Sculpted Borderless 3D!
+   -------------------------------------------------------------------------- */
+:is(
+  .cc-moves-pill, .cc-level-pill, .cc-score-pill,
+  .br-stat, .bp-stat-box, .fc-level-pill, .fc-hud-center, .fm-score-box, .fm-next-box,
+  .m2-score-box, .pj-lvl-pill, .st-stat, .tm-level-pill, .tm-hud-pill, .tm-stat,
+  .ws-level-pill, .ws-currency-pill, .ws2-lvl-pill, .bb-score-box, .bb-score-center
+) {
+  border: none !important;
+  outline: none !important;
+  box-shadow:
+    0 4px 0 rgba(18, 12, 32, 0.45),
+    0 8px 16px rgba(0, 0, 0, 0.22),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.16) !important;
+}
+
+:is(.cc-goals-bar, .br-fever-bar, .fm-evo-bar) {
+  border: none !important;
+  outline: none !important;
+  box-shadow:
+    0 5px 0 rgba(24, 16, 44, 0.32),
+    0 10px 20px rgba(0, 0, 0, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+.br-fever-track,
+.fc-pipe-track {
+  border: none !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.42) !important;
+}
+
+.fm-evo-bar {
+  background: linear-gradient(180deg, rgba(255, 253, 248, 0.94) 0%, rgba(241, 230, 206, 0.94) 100%) !important;
+}
+
+/* Borderless Clash Toasts across all games */
+:is(.cc-toast, .fm-toast, .fc-toast, .br-toast, .bp-toast, .pj-toast, .ws-toast, .bb-toast, .tm-toast, .ws2-toast) {
+  border: none !important;
+  background: linear-gradient(180deg, #3c2614 0%, #24160a 100%) !important;
+  color: #fff8e7 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 5px 0 #140b04, 0 12px 24px rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+:is(.cc-goal-pill) {
+  border: none !important;
+  background: #ede4d2 !important;
+  color: #362212 !important;
+  box-shadow: inset 0 2px 4px rgba(56, 37, 21, 0.14), 0 1px 0 #ffffff !important;
+}
+
+.cc-root[data-dark='1'] .cc-goal-pill {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28) !important;
+}
+
+:is(
+  .br-dock-btn, .bp-dock-btn, .cc-dock-btn, .fc-dock-btn, .fm-dock-btn,
+  .m2-dock-btn, .pj-dock-btn, .tm-dock-btn, .ws-dock-btn, .ws2-dock-btn
+) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 18px !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.36) !important;
+  box-shadow:
+    0 5px 0 rgba(16, 10, 32, 0.44),
+    0 10px 18px rgba(0, 0, 0, 0.26),
+    inset 0 3px 1px rgba(255, 255, 255, 0.52),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18) !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+}
+
+:is(
+  .br-dock-btn, .bp-dock-btn, .cc-dock-btn, .fc-dock-btn, .fm-dock-btn,
+  .m2-dock-btn, .pj-dock-btn, .tm-dock-btn, .ws-dock-btn, .ws2-dock-btn
+):active {
+  transform: translateY(3px) !important;
+  box-shadow:
+    0 2px 0 rgba(16, 10, 32, 0.44),
+    inset 0 2px 0 rgba(255, 255, 255, 0.4) !important;
+}
+
+:is(
+  .cc-corner-badge, .fm-corner-badge, .br-badge, .pj-badge
+) {
+  border: none !important;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32), inset 0 1.5px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+/* Remove harsh thin frame borders on preview/hero badges */
+:is(
+  .cc-preview-canvas, .fm-logo-badge, .bp-logo-badge, .bp-logo,
+  .fc-logo-badge, .m2-logo-badge, .m2-logo, .ws2-logo-badge, .ws2-logo,
+  .pj-logo, .st-logo, .bb-hero-board, .tm-hero-tiles, .ws-hero-showcase
+) {
+  border: none !important;
+  outline: none !important;
+  box-shadow:
+    0 6px 0 #9d886b,
+    0 14px 28px rgba(14, 10, 24, 0.32),
+    inset 0 2.5px 0 #ffffff !important;
+}
+
+/* Warm sunlit carved pearl backdrops for Fruit Merge & Tile Match hero showcases */
+.fm-logo-badge,
+.tm-hero-tiles,
+.tm-root.tm-dark .tm-hero-tiles {
+  background: linear-gradient(180deg, #fffdf8 0%, #f1e5cd 100%) !important;
+}
+
+/* Word Swipe: borderless sunlit carved Clash parchment rack & wheel */
+.ws2-words,
+.ws2-wheel-wrap,
+.ws2-preview:not(:empty) {
+  border: none !important;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.94) 0%, rgba(238, 226, 200, 0.94) 100%) !important;
+  color: #362212 !important;
+  box-shadow:
+    0 8px 0 #947e5e,
+    0 18px 34px rgba(14, 10, 24, 0.3),
+    inset 0 3px 0 #ffffff !important;
+}
+
+.ws2-letter-slot:not(.is-found) {
+  border: none !important;
+  background: #dfd0b3 !important;
+  box-shadow: inset 0 3px 5px rgba(56, 37, 21, 0.2), 0 1px 0 #ffffff !important;
+}
+
+/* Supercell Royal-Gold Revive / Bonus Action Buttons */
+:is(.bb-btn-revive, .st-btn-revive, .tm-btn-revive) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, #ffe24e 0%, #ffa808 55%, #e57a00 100%) !important;
+  color: #3b1900 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+  box-shadow:
+    0 5px 0 #944800,
+    0 10px 20px rgba(148, 72, 0, 0.32),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.72) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. CLASH OF CLANS CARVED PARCHMENT MODALS, MENUS & SCORE CARDS!!
+   -------------------------------------------------------------------------- */
+:is(
+  .bb-modal-backdrop, .bb-overlay, .br-modal-backdrop, .bp-modal-backdrop, .cc-modal-backdrop,
+  .fc-modal-backdrop, .fm-modal-backdrop, .m2-modal-backdrop, .pj-modal-backdrop,
+  .st-modal-backdrop, .tm-modal-backdrop, .tm-overlay, .ws-modal-backdrop, .ws2-modal-backdrop
+) {
+  background: rgba(12, 10, 24, 0.68) !important;
+  backdrop-filter: blur(7px) !important;
+}
+
+:is(
+  .bb-modal, .bb-card, .br-modal, .bp-modal, .cc-modal, .fc-modal, .fm-modal,
+  .m2-modal, .pj-modal, .st-modal, .tm-modal, .tm-card, .ws-modal, .ws2-modal
+) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 28px !important;
+  background: linear-gradient(180deg, #fcf7ec 0%, #efe3cb 100%) !important;
+  color: #362212 !important;
+  box-shadow:
+    0 9px 0 #8f7758,
+    0 26px 56px rgba(8, 6, 20, 0.58),
+    inset 0 3px 0 #ffffff,
+    inset 0 -3px 0 rgba(143, 119, 88, 0.25) !important;
+  animation: clash-modal-pop 0.24s cubic-bezier(0.22, 1.38, 0.36, 1) both !important;
+}
+
+@keyframes clash-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Modal titles & copy inside warm parchment cards */
+:is(
+  .bb-modal-title, .bb-card-title, .br-modal-title, .bp-modal-title, .cc-modal-title,
+  .fc-modal-title, .fm-modal-title, .m2-modal-title, .pj-modal-title,
+  .st-modal-title, .tm-modal-title, .ws-modal-title, .ws2-modal-title
+) {
+  color: #362212 !important;
+  text-shadow: 0 1px 0 #ffffff !important;
+}
+
+:is(
+  .bb-modal, .bb-card, .br-modal, .bp-modal, .cc-modal, .fc-modal, .fm-modal,
+  .m2-modal, .pj-modal, .st-modal, .tm-modal, .tm-card, .ws-modal, .ws2-modal
+) :is(p, li, label, h3, h4, .cc-slider-label, .fm-slider-label, .fc-slider-label, .br-slider-label, .pj-slider-label, .cc-theme-meta strong, .cc-theme-meta span, .fm-theme-meta strong, .fm-theme-meta span, .bb-theme-name, .tm-theme-name, .ws-theme-name) {
+  color: #422c18 !important;
+  text-shadow: none !important;
+}
+
+/* Clash of Clans Glossy Red Square Close Button */
+:is(
+  .bb-modal-close, .br-close, .bp-close, .cc-close-btn, .fc-close-btn,
+  .fm-close-btn, .m2-close, .pj-close, .st-close, .tm-close-btn,
+  .ws-close-btn, .ws-modal-close, .ws2-close
+) {
+  border: none !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, #ff636e 0%, #d91c2b 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1.5px 0 #7a0912 !important;
+  box-shadow: 0 3.5px 0 #7d0b14, inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+/* Secondary / Cancel / Home buttons inside Modals — Supercell Sky Blue / Stone */
+:is(
+  .bb-btn-secondary, .br-btn-sec, .bp-btn-sec, .cc-btn-secondary, .fc-btn-secondary,
+  .fm-btn-secondary, .m2-btn-sec, .pj-btn-sec, .st-btn-sec, .tm-btn-secondary,
+  .ws-btn-secondary, .ws2-btn-sec
+) {
+  border: none !important;
+  outline: none !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, #52c6ff 0%, #1682e8 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  text-shadow: 0 2px 0 #0a498c !important;
+  box-shadow:
+    0 5px 0 #0a4e94,
+    0 8px 16px rgba(10, 78, 148, 0.25),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.52) !important;
+}
+
+:is(
+  .bb-btn-secondary, .br-btn-sec, .bp-btn-sec, .cc-btn-secondary, .fc-btn-secondary,
+  .fm-btn-secondary, .m2-btn-sec, .pj-btn-sec, .st-btn-sec, .tm-btn-secondary,
+  .ws-btn-secondary, .ws2-btn-sec
+):active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 2px 0 #0a4e94, inset 0 1.5px 0 rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Victory / Score Card Hero Banner Ribbons (Clash of Clans Battle Victory!) */
+:is(
+  .cc-win-hero, .br-go-hero, .bp-go-hero, .bp-modal-hero, .fc-win-hero, .fm-go-hero,
+  .m2-go-hero, .pj-win-hero, .pj-win-header, .st-go-hero, .st-score-showcase,
+  .tm-win-hero, .tm-res-hero, .bb-go-banner, .ws-win-hero, .ws2-win-hero
+) {
+  border: none !important;
+  border-bottom: none !important;
+  background: linear-gradient(180deg, #3fb4ff 0%, #156de0 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 5px 0 #0b4494, inset 0 3px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+:is(
+  .cc-win-hero, .br-go-hero, .bp-go-hero, .bp-modal-hero, .fc-win-hero, .fm-go-hero,
+  .m2-go-hero, .pj-win-hero, .pj-win-header, .st-go-hero, .st-score-showcase,
+  .tm-win-hero, .tm-res-hero, .bb-go-banner, .ws-win-hero, .ws2-win-hero
+) :is(h2, h3, p, span, strong, div) {
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 rgba(12, 34, 82, 0.48) !important;
+}
+
+:is(
+  .cc-win-hero, .br-go-hero, .bp-go-hero, .bp-modal-hero.is-win, .fc-win-hero, .fm-go-hero,
+  .m2-go-hero, .pj-win-hero, .pj-win-header, .st-go-hero, .tm-win-hero, .tm-res-hero.is-win, .ws-win-hero, .ws2-win-hero
+).is-best,
+:is(.cc-win-hero, .bp-modal-hero.is-win, .fc-win-hero, .pj-win-hero, .pj-win-header, .tm-win-hero, .tm-res-hero.is-win, .ws-win-hero, .ws2-win-hero) {
+  background: linear-gradient(180deg, #ffd83d 0%, #f58c00 100%) !important;
+  box-shadow: 0 5px 0 #9c5000, inset 0 3px 0 rgba(255, 255, 255, 0.62) !important;
+}
+
+/* Recessed Stone/Tan Stat Wells inside Score Cards! */
+:is(
+  .fm-over-card, .br-stat-tile, .bp-over-card, .cc-stat-card, .cc-stat-tile,
+  .m2-over-card, .pj-stat-card, .pj-stat-tile, .st-over-card, .st-stat-tile,
+  .tm-stat-card, .fc-stat-card, .fc-ws, .ws2-stat-card, .bb-score-grid .bb-score-box
+) {
+  border: none !important;
+  border-radius: 16px !important;
+  background: #e4d6bb !important;
+  color: #362212 !important;
+  box-shadow: inset 0 3px 6px rgba(68, 44, 16, 0.18), 0 1px 0 #ffffff !important;
+}
+
+:is(
+  .fm-over-card, .br-stat-tile, .bp-over-card, .cc-stat-card, .cc-stat-tile,
+  .m2-over-card, .pj-stat-card, .pj-stat-tile, .st-over-card, .st-stat-tile,
+  .tm-stat-card, .fc-stat-card, .fc-ws, .ws2-stat-card, .bb-score-grid .bb-score-box
+).is-gold,
+:is(
+  .fm-over-card, .br-stat-tile, .bb-score-grid .bb-score-box
+).is-best {
+  background: linear-gradient(180deg, #fff1b8 0%, #f7d372 100%) !important;
+  box-shadow: inset 0 2px 4px rgba(138, 72, 0, 0.16), 0 1px 0 #ffffff !important;
+}
+
+:is(
+  .fm-over-card, .br-stat-tile, .bp-over-card, .cc-stat-card, .cc-stat-tile,
+  .m2-over-card, .pj-stat-card, .pj-stat-tile, .st-over-card, .st-stat-tile,
+  .tm-stat-card, .fc-stat-card, .fc-ws, .ws2-stat-card, .bb-score-grid .bb-score-box
+) :is(span, strong, div) {
+  color: #362212 !important;
+  text-shadow: none !important;
+}
+
+/* Theme picker & Level grid buttons inside parchment modals */
+:is(
+  .cc-theme-opt, .fm-theme-opt, .br-theme-opt, .bp-theme-opt, .fc-theme-opt,
+  .m2-theme-opt, .pj-theme-opt, .st-theme-opt, .tm-theme-opt, .ws-theme-opt, .ws2-theme-opt,
+  .bb-theme-card, .tm-theme-card, .ws-theme-card, .ws-theme-preview-box, .bb-howto-item, .ws-howto-item
+) {
+  border: none !important;
+  border-radius: 16px !important;
+  background: #e7dbc3 !important;
+  color: #362212 !important;
+  box-shadow: 0 3px 0 #b8a382, inset 0 1.5px 0 rgba(255, 255, 255, 0.72) !important;
+}
+
+:is(
+  .cc-theme-opt, .fm-theme-opt, .br-theme-opt, .bp-theme-opt, .fc-theme-opt,
+  .m2-theme-opt, .pj-theme-opt, .st-theme-opt, .tm-theme-opt, .ws-theme-opt, .ws2-theme-opt,
+  .bb-theme-card, .tm-theme-card, .ws-theme-card
+):is(.active, .is-active, .is-selected) {
+  background: linear-gradient(180deg, #ffe252 0%, #f79d0a 100%) !important;
+  color: #381800 !important;
+  box-shadow: 0 4px 0 #995000, inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+:is(.cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell) {
+  border: none !important;
+  background: #e5d8bf !important;
+  color: #362212 !important;
+  box-shadow: 0 3px 0 #b49f7e, inset 0 1.5px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+:is(.cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell):is(.cleared, .is-active) {
+  background: linear-gradient(180deg, #86ef3c 0%, #44b50c 100%) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1.5px 0 #1f6404 !important;
+  box-shadow: 0 3px 0 #1f6404, inset 0 2px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+/* Remove thin neon outline around game board frames & canvases — replace with clean carved depth! */
+:is(.cc-canvas, .br-stage, .br-canvas, .bb-board-shell, .bb-canvas, .fc-board-frame, .m2-board, .bp-canvas, .fm-canvas) {
+  border: none !important;
+  outline: none !important;
+  box-shadow:
+    0 10px 0 rgba(16, 12, 34, 0.34),
+    0 22px 44px rgba(8, 6, 20, 0.38) !important;
+}
+
+.fc-board-frame {
+  padding: 6px !important;
+  background: linear-gradient(180deg, #1b224b 0%, #0d102a 100%) !important;
+}

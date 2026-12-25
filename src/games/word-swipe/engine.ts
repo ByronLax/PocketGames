@@ -209,8 +209,9 @@ export class WordSwipeEngine {
       this.lastFoundWord = word;
       const praise = ['SWEET!', 'BRILLIANT!', 'AWESOME!', 'GENIUS!'];
       this.showCallout(praise[Math.min(praise.length - 1, Math.max(0, word.length - 3))] ?? 'SWEET!');
+      this.audio.whoosh(true);
       this.audio.pop(word.length);
-      if (word.length >= 5) this.audio.blast();
+      if (word.length >= 4) this.audio.blast(word.length >= 6 ? 1.05 : 0.7);
       this.audio.fanfare();
       this.sdk.vibrate?.('medium');
       this.animateFlyingLetters(word, swipedIndices);

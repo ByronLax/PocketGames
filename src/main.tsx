@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './shell/shell.css';
+import './sdk/clashUi.css';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {

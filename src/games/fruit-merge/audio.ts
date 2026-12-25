@@ -1,3 +1,10 @@
+import {
+  clashWoodenClick,
+  clashWhoosh,
+  clashMortarBlast,
+  clashWoodblock,
+} from '../../sdk/clashSfx';
+
 export class FruitMergeAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -216,22 +223,13 @@ export class FruitMergeAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(620, now);
-      osc.frequency.exponentialRampToValueAtTime(420, now + 0.05);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.07);
+      clashWoodenClick(ctx, dest, now);
     });
   }
 
   drop(): void {
     this.withSfx((ctx, dest, now) => {
+      clashWhoosh(ctx, dest, now, null, false, 0.14);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -298,6 +296,11 @@ export class FruitMergeAudio {
           bell.stop(t + 0.36);
         });
       }
+      if (tier >= 4 || combo >= 2) {
+        clashMortarBlast(ctx, dest, now, null, Math.min(1.25, 0.55 + tier * 0.08 + combo * 0.12));
+      } else {
+        clashWoodblock(ctx, dest, now, base * 1.1, 0.15);
+      }
       if (tier >= 6) {
         const sub = ctx.createOscillator();
         const sg = ctx.createGain();
@@ -316,6 +319,7 @@ export class FruitMergeAudio {
 
   shake(): void {
     this.withSfx((ctx, dest, now) => {
+      clashWhoosh(ctx, dest, now, null, true, 0.22);
       [0, 0.06, 0.12].forEach((offset, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -334,6 +338,7 @@ export class FruitMergeAudio {
 
   popSmall(): void {
     this.withSfx((ctx, dest, now) => {
+      clashMortarBlast(ctx, dest, now, null, 0.72);
       [523.25, 659.25, 783.99].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();

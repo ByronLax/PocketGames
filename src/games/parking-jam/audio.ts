@@ -1,3 +1,9 @@
+import {
+  clashWoodenClick,
+  clashWhoosh,
+  clashVictoryFanfare,
+} from '../../sdk/clashSfx';
+
 export type ParkingAudioTheme = 'toy-city' | 'harbor' | 'night-drive';
 
 interface CityGrooveSpec {
@@ -308,13 +314,13 @@ export class ParkingJamAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      this.playVoice(ctx, dest, 620, 'sine', now, 0.003, 0.05, 0.16);
-      this.playVoice(ctx, dest, 930, 'triangle', now + 0.012, 0.003, 0.04, 0.08);
+      clashWoodenClick(ctx, dest, now);
     });
   }
 
   undo(): void {
     this.withSfx((ctx, dest, now) => {
+      clashWhoosh(ctx, dest, now, this.noiseBuf, false, 0.18);
       this.playVoice(ctx, dest, 540, 'triangle', now, 0.005, 0.07, 0.15);
       this.playVoice(ctx, dest, 410, 'triangle', now + 0.055, 0.005, 0.08, 0.14);
     });
@@ -441,7 +447,8 @@ export class ParkingJamAudio {
       rev.start(now);
       rev.stop(now + 0.58);
 
-      // 2. Celebratory ascending jazz/arcade victory fanfare!
+      // 2. Celebratory ascending jazz/Clash brass-timpani victory fanfare!
+      clashVictoryFanfare(ctx, dest, now + 0.12, this.noiseBuf);
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
       notes.forEach((f, i) => {
         const t = now + 0.14 + i * 0.075;

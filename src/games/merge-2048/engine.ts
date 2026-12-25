@@ -334,8 +334,9 @@ export class Merge2048Engine {
 
     if (pts > 0) {
       const topMerged = Math.max(0, ...anims.filter((a) => a.merged).map((a) => a.val));
+      this.audio.whoosh(true);
       this.audio.pop(Math.min(10, Math.floor(Math.log2(Math.max(2, gained)))));
-      if (topMerged >= 128) this.audio.blast();
+      if (topMerged >= 64) this.audio.blast(topMerged >= 256 ? 1.1 : 0.72);
       if (topMerged >= 512) this.audio.fanfare();
       this.sdk.vibrate?.(topMerged >= 128 ? 'heavy' : gained >= 32 ? 'medium' : 'light');
       const label =
@@ -351,7 +352,7 @@ export class Merge2048Engine {
         this.boardEl.classList.add('is-shake');
       }
     } else {
-      this.audio.click();
+      this.audio.whoosh(false);
     }
 
     this.renderBoard();

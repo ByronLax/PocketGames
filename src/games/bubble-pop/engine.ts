@@ -1,4 +1,5 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import type { GameSdk } from '../../sdk/gameSdk';
 import { publicAssetUrl } from '../../sdk/threeUtils';
 import {
@@ -143,6 +144,7 @@ export class BubblePopEngine {
   private flashes: PopFlash[] = [];
   private rings: PopRing[] = [];
   private popups: FloatText[] = [];
+  private clashVfx = new ClashVfxSystem();
   private wobble: number[][] = [];
   private cannonRecoil = 0;
   private shakeTime = 0;
@@ -787,6 +789,7 @@ export class BubblePopEngine {
       const center = this.cellCenter(bestR, bestC);
       this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 5.2, color: '#ffd400', life: 0, maxLife: 0.45 });
       this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 3.8, color: '#ff5500', life: 0, maxLife: 0.34 });
+      this.clashVfx.spawnBlast(center.x, center.y, this.bubbleR * 3.1, '#ff7300', 'fire');
       this.shakeTime = 0.28;
       this.shakeAmp = 8;
       for (let r = 0; r < ROWS; r++) {
@@ -835,6 +838,9 @@ export class BubblePopEngine {
         if (big) {
           this.shakeTime = 0.2;
           this.shakeAmp = 5.5;
+          this.clashVfx.spawnBlast(cx / matched.length, cy / matched.length, this.bubbleR * 2.2, '#ffae00', 'elixir');
+        } else {
+          this.clashVfx.spawnHit(cx / matched.length, cy / matched.length, '#ffd400', 1.25);
         }
         this.popups.push({
           x: cx / matched.length,
@@ -1031,9 +1037,11 @@ export class BubblePopEngine {
       if (s.x < this.bubbleR) {
         s.x = this.bubbleR;
         s.vx = Math.abs(s.vx);
+        this.audio.click();
       } else if (s.x > this.w - this.bubbleR) {
         s.x = this.w - this.bubbleR;
         s.vx = -Math.abs(s.vx);
+        this.audio.click();
       }
 
       let hit = s.y <= this.bubbleR + 12;
@@ -1082,6 +1090,7 @@ export class BubblePopEngine {
       this.rings[i].life += dt;
       if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
     }
+    this.clashVfx.update(dt);
 
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
@@ -1481,6 +1490,9 @@ export class BubblePopEngine {
       ctx.fillText(pop.text, 0, 0);
       ctx.restore();
     }
+
+    // Clash of Clans Billowing Fireball & Cloud Pop Blasts!
+    this.clashVfx.draw(ctx);
 
     // 9. 3D Rotating Arcade Bubble Cannon with metallic nozzle & recoil kick
     const kick = this.cannonRecoil * 9;

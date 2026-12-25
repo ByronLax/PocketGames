@@ -1,7 +1,34 @@
 import type { GameSdk } from '../../sdk/types';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { publicAssetUrl } from '../../sdk/threeUtils';
 import { FruitMergeAudio } from './audio';
 import './fruit-merge.css';
+
+// Preloaded Blender 5.3 Cycles borderless 3D fruit sprites (0..10)
+const fruitSprites: (HTMLImageElement | null)[] = Array.from({ length: 11 }, () => null);
+const fruitSpriteCbs = new Set<() => void>();
+let fruitSpritesStarted = false;
+
+function preloadFruitSprites(onLoad?: () => void): void {
+  if (onLoad) fruitSpriteCbs.add(onLoad);
+  if (fruitSpritesStarted || typeof Image === 'undefined') return;
+  fruitSpritesStarted = true;
+  for (let i = 0; i < 11; i++) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      fruitSprites[i] = img;
+      fruitSpriteCbs.forEach((cb) => cb());
+    };
+    img.src = publicAssetUrl(`models/fruit-merge/fruits/${i}.png`);
+  }
+}
+
+function getFruitSprite(tier: number): HTMLImageElement | null {
+  if (!fruitSpritesStarted) preloadFruitSprites();
+  const img = fruitSprites[tier];
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
 
 type ThemeId = 'sunny-picnic' | 'berry-cream' | 'midnight-neon';
 type DifficultyId = 'chill' | 'classic' | 'frenzy';
@@ -161,6 +188,7 @@ export class FruitMergeEngine {
   private particles: Particle[] = [];
   private rings: MergeRing[] = [];
   private texts: FloatingText[] = [];
+  private clashVfx = new ClashVfxSystem();
   private nextId = 1;
   private score = 0;
   private currentTier = 0;
@@ -199,6 +227,13 @@ export class FruitMergeEngine {
     this.container.appendChild(this.rootEl);
 
     this.rootEl.addEventListener('pointerdown', this.handleFirstUnlock, { passive: true });
+    preloadFruitSprites(() => {
+      if (!this.destroyed) {
+        this.drawNextPreview();
+        if (this.view === 'home') this.drawHomeHero();
+        else this.drawEvoBar();
+      }
+    });
 
     this.unsubAd = this.sdk.onAdLifecycle?.({
       onPause: () => {
@@ -348,6 +383,7 @@ export class FruitMergeEngine {
     this.particles = [];
     this.rings = [];
     this.texts = [];
+    this.clashVfx.clear();
     this.score = 0;
     this.currentTier = this.pickSpawnTier();
     this.nextTier = this.pickSpawnTier();
@@ -459,13 +495,17 @@ export class FruitMergeEngine {
     });
 
     this.rootEl.appendChild(home);
-    const heroCanvas = home.querySelector<HTMLCanvasElement>('[data-ref="home-hero"]');
+    this.drawHomeHero();
+  }
+
+  private drawHomeHero(): void {
+    const heroCanvas = this.rootEl.querySelector<HTMLCanvasElement>('[data-ref="home-hero"]');
     if (heroCanvas) {
       const hctx = heroCanvas.getContext('2d');
       if (hctx) {
         hctx.setTransform(2, 0, 0, 2, 0, 0);
         hctx.clearRect(0, 0, 210, 104);
-        // Showcase 5 iconic sculpted 3D shaped fruits (Grape, Pear, Strawberry, Apple & Pineapple!)
+        // Showcase 5 iconic Blender 3D shaped fruits (Grape, Pear, Strawberry, Apple & Pineapple!)
         this.drawFruit(hctx, 32, 60, 22, FRUITS[2], -0.14, 1);
         this.drawFruit(hctx, 178, 59, 23, FRUITS[5], 0.14, 1);
         this.drawFruit(hctx, 68, 62, 26, FRUITS[1], -0.08, 1);
@@ -577,7 +617,11 @@ export class FruitMergeEngine {
     }
 
     this.drawNextPreview();
-    const evoCanvas = play.querySelector<HTMLCanvasElement>('[data-ref="evo-bar"]');
+    this.drawEvoBar();
+  }
+
+  private drawEvoBar(): void {
+    const evoCanvas = this.rootEl.querySelector<HTMLCanvasElement>('[data-ref="evo-bar"]');
     if (evoCanvas) {
       const ectx = evoCanvas.getContext('2d');
       if (ectx) {
@@ -987,6 +1031,9 @@ export class FruitMergeEngine {
   private spawnBurst(x: number, y: number, color: string, count: number, ringR = 0): void {
     if (ringR > 0) {
       this.rings.push({ x, y, maxR: ringR, color, life: 0, maxLife: 0.38 });
+      this.clashVfx.spawnBlast(x, y, Math.max(32, ringR * 0.55), color, 'fire');
+    } else {
+      this.clashVfx.spawnHit(x, y, color, 1.15);
     }
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
@@ -1059,6 +1106,7 @@ export class FruitMergeEngine {
       this.rings[i].life += dt;
       if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
     }
+    this.clashVfx.update(dt);
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const t = this.texts[i];
       t.life += dt;
@@ -1290,21 +1338,21 @@ export class FruitMergeEngine {
     ctx.ellipse(this.jarLeft + jarW / 2, this.jarBottom + 5, jarW * 0.48, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rich deep translucent glass interior so bright tropical fruits POP dramatically
+    // Bright warm sunlit frosted crystal orchard jar (matches Parking Jam & Clash of Clans daylight!)
     const jarGrad = ctx.createLinearGradient(0, this.jarTop, 0, this.jarBottom);
-    jarGrad.addColorStop(0, isDark ? 'rgba(20, 12, 56, 0.74)' : 'rgba(24, 20, 62, 0.68)');
-    jarGrad.addColorStop(1, isDark ? 'rgba(10, 6, 34, 0.84)' : 'rgba(16, 16, 48, 0.82)');
+    jarGrad.addColorStop(0, isDark ? 'rgba(20, 12, 56, 0.72)' : 'rgba(255, 251, 240, 0.54)');
+    jarGrad.addColorStop(1, isDark ? 'rgba(10, 6, 34, 0.84)' : 'rgba(235, 246, 255, 0.68)');
     ctx.beginPath();
     ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [6, 6, 26, 26]);
     ctx.fillStyle = jarGrad;
     ctx.fill();
 
-    // Glowing golden outer bezel lip + crystal rim
-    ctx.lineWidth = 6.5;
+    // Sculpted warm Clash-timber & sunlit gold jar lip
+    ctx.lineWidth = 7;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#ffd43b';
-    ctx.shadowColor = 'rgba(255, 212, 59, 0.5)';
-    ctx.shadowBlur = 12;
+    ctx.strokeStyle = isDark ? '#ffd43b' : '#d98a24';
+    ctx.shadowColor = 'rgba(42, 24, 6, 0.32)';
+    ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.moveTo(this.jarLeft - 7, this.jarTop);
     ctx.lineTo(this.jarLeft, this.jarTop + 6);
@@ -1421,6 +1469,9 @@ export class FruitMergeEngine {
       }
       ctx.restore();
     }
+
+    // Clash of Clans Billowing Sunburst & Smoke Puffs on Merges!
+    this.clashVfx.draw(ctx);
 
     // Floating score popups & comic starburst merge banners
     for (const t of this.texts) {
@@ -1619,6 +1670,25 @@ export class FruitMergeEngine {
     ctx.translate(x, y);
     ctx.scale(scale * (1 + squash), scale * (1 - squash * 0.78));
     ctx.rotate(angle);
+
+    // Primary Path: Genuine Blender 5.3 Cycles borderless 3D sculpted fruit + live expressive Pixar eyes!
+    const sprite = getFruitSprite(spec.tier);
+    if (sprite) {
+      const sz = r * (spec.tier === 7 || spec.tier === 10 ? 2.62 : 2.48);
+      const yShift = spec.tier === 7 || spec.tier === 10 ? -r * 0.14 : -r * 0.06;
+      ctx.save();
+      ctx.shadowColor = 'rgba(32, 18, 6, 0.28)';
+      ctx.shadowBlur = Math.max(3, r * 0.2);
+      ctx.shadowOffsetY = r * 0.1;
+      ctx.drawImage(sprite, -sz * 0.5, -sz * 0.5 + yShift, sz, sz);
+      ctx.restore();
+
+      const faceY = spec.tier === 0 ? 0.28 : spec.tier === 5 ? 0.22 : spec.tier === 7 || spec.tier === 10 ? 0.1 : 0.05;
+      const faceScale = spec.tier === 0 ? 0.72 : 0.96;
+      this.drawFruitFace(ctx, r * faceScale, faceY, nervous, blinking);
+      ctx.restore();
+      return;
+    }
 
     // SPECIAL TIER 0: 3D SCULPTED TWIN CHERRIES WITH ARCHED V-STEM + LEAF! (100% distinct from Apple!)
     if (spec.tier === 0) {

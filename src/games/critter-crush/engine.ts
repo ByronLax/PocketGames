@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { publicAssetUrl } from '../../sdk/threeUtils';
 import { CritterCrushAudio } from './audio';
 import { generateCrushLevel, TOTAL_CRUSH_LEVELS } from './levels';
@@ -174,6 +175,7 @@ export class CritterCrushEngine {
   private beams: BeamEffect[] = [];
   private shockwaves: ShockwaveEffect[] = [];
   private rockets: RocketWave[] = [];
+  private clashVfx = new ClashVfxSystem();
   private banner: ComboBanner | null = null;
   private flashAlpha = 0;
   private flashColor = '#ffffff';
@@ -403,6 +405,7 @@ export class CritterCrushEngine {
     this.beams = [];
     this.shockwaves = [];
     this.rockets = [];
+    this.clashVfx.clear();
     this.banner = null;
     this.flashAlpha = 0;
     this.boardShakeAmt = 0;
@@ -1085,6 +1088,7 @@ export class CritterCrushEngine {
         this.flashColor = '#fef08a';
         this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 4.2, color: '#ffd400', life: 0, maxLife: 0.5 });
         this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.6, color: '#ff2ba6', life: 0, maxLife: 0.36 });
+        this.clashVfx.spawnBlast(ox, oy, this.cellPx * 1.9, '#ffd400', 'elixir');
         this.spawnBurst(ox, oy, '#ffd400', 24, true);
         let bi = 0;
         for (let r = 0; r < GRID; r++) {
@@ -1121,6 +1125,7 @@ export class CritterCrushEngine {
         if (a.power === 'bomb' || b.power === 'bomb') {
           this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 2.0), color: '#ff6d00', life: 0, maxLife: 0.48 });
           this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 1.1), color: '#ffd400', life: 0, maxLife: 0.34 });
+          this.clashVfx.spawnBlast(cx, cy, this.cellPx * (rad + 0.9), '#ff7b00', 'fire');
           this.spawnBurst(cx, cy, '#ffd400', 30, true);
           for (let dr = -rad; dr <= rad; dr++) {
             for (let dc = -rad; dc <= rad; dc++) {
@@ -1336,6 +1341,7 @@ export class CritterCrushEngine {
         this.flashColor = '#fde047';
         this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.8, color: '#ff6d00', life: 0, maxLife: 0.44 });
         this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 1.8, color: '#ffd400', life: 0, maxLife: 0.3 });
+        this.clashVfx.spawnBlast(ox, oy, this.cellPx * 1.55, '#ff7b00', 'fire');
         this.spawnBurst(ox, oy, '#ffd400', 26, true);
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
@@ -1389,6 +1395,11 @@ export class CritterCrushEngine {
         maxLife: 0.26,
       });
       this.spawnBurst(cx, cy, spec.color, 11, this.combo >= 2 || clearedCount >= 4);
+      if (this.combo >= 2 || clearedCount >= 4) {
+        this.clashVfx.spawnBlast(cx, cy, this.cellPx * 0.85, spec.color, this.combo >= 3 ? 'elixir' : 'fire');
+      } else {
+        this.clashVfx.spawnHit(cx, cy, spec.color, 1.05);
+      }
 
       // Update goals
       for (const g of this.goals) {
@@ -1582,6 +1593,7 @@ export class CritterCrushEngine {
     const oy = (r + 0.5) * this.cellPx;
     this.boardShakeAmt = Math.max(this.boardShakeAmt, 5.5);
     this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 1.4, color: '#fde047', life: 0, maxLife: 0.34 });
+    this.clashVfx.spawnBlast(ox, oy, this.cellPx * 1.15, '#ff9500', 'fire');
     this.spawnBurst(ox, oy, '#fde047', 12, true);
     this.audio.powerBlast();
     this.clearCellsAndCascade(new Set([`${r},${c}`]), null);
@@ -1820,6 +1832,7 @@ export class CritterCrushEngine {
       this.texts[i].y -= 36 * dt;
       if (this.texts[i].life >= this.texts[i].maxLife) this.texts.splice(i, 1);
     }
+    this.clashVfx.update(dt);
   }
 
   private draw(): void {
@@ -2127,6 +2140,9 @@ export class CritterCrushEngine {
       drawBolt(4 * alpha, '#ffffff');
       ctx.restore();
     }
+
+    // Clash of Clans Billowing Fireball & Smoke Cloud Destruction Layer!
+    this.clashVfx.draw(ctx);
 
     // Spinning Star Confetti, Glacier Ice Shards & Juice Droplets
     for (const p of this.particles) {
