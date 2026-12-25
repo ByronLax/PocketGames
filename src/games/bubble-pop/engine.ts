@@ -10,12 +10,25 @@ const COLS = 9;
 const ROWS = 11;
 const STORAGE_KEY = 'pocketgames.bubble-pop.v1';
 
-const COLORS = [
-  { fill: '#ff4d6d', shade: '#be123c', hi: '#ffc2d1' },
-  { fill: '#38bdf8', shade: '#0369a1', hi: '#e0f2fe' },
-  { fill: '#4ade80', shade: '#15803d', hi: '#dcfce7' },
-  { fill: '#facc15', shade: '#b45309', hi: '#fef9c3' },
-  { fill: '#c084fc', shade: '#6b21a8', hi: '#f3e8ff' },
+interface BubbleColorSpec {
+  hi: string;
+  fill: string;
+  mid: string;
+  shade: string;
+  rimBounce: string;
+}
+
+const COLORS: BubbleColorSpec[] = [
+  // Ruby Berry
+  { hi: '#fff1f2', fill: '#fb7185', mid: '#f43f5e', shade: '#881337', rimBounce: '#fda4af' },
+  // Sapphire Aqua
+  { hi: '#f0f9ff', fill: '#38bdf8', mid: '#0284c7', shade: '#0c4a6e', rimBounce: '#7dd3fc' },
+  // Emerald Jelly
+  { hi: '#f0fdf4', fill: '#4ade80', mid: '#16a34a', shade: '#14532d', rimBounce: '#86efac' },
+  // Sunny Honey
+  { hi: '#fefce8', fill: '#facc15', mid: '#eab308', shade: '#78350f', rimBounce: '#fef08a' },
+  // Amethyst Grape
+  { hi: '#faf5ff', fill: '#c084fc', mid: '#9333ea', shade: '#3b0764', rimBounce: '#e9d5ff' },
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
@@ -31,6 +44,7 @@ interface Shot {
   vy: number;
   color: number;
   fireball: boolean;
+  trail: { x: number; y: number }[];
 }
 
 interface DropBubble {
@@ -49,6 +63,15 @@ interface PopSpark {
   color: string;
   r: number;
   life: number;
+}
+
+interface PopRing {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 interface FloatText {
@@ -92,6 +115,7 @@ export class BubblePopEngine {
   private shot: Shot | null = null;
   private drops: DropBubble[] = [];
   private sparks: PopSpark[] = [];
+  private rings: PopRing[] = [];
   private popups: FloatText[] = [];
   private wobble: number[][] = [];
   private cannonRecoil = 0;
@@ -239,6 +263,7 @@ export class BubblePopEngine {
     this.shot = null;
     this.drops = [];
     this.sparks = [];
+    this.rings = [];
     this.popups = [];
     this.cannonRecoil = 0;
     this.wobble = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0));
@@ -291,17 +316,37 @@ export class BubblePopEngine {
         </div>
         <div class="bp-hero">
           <div class="bp-logo">
-            <svg width="72" height="72" viewBox="0 0 80 80">
-              <circle cx="26" cy="30" r="16" fill="#ff4d6d"/>
-              <circle cx="54" cy="30" r="16" fill="#38bdf8"/>
-              <circle cx="40" cy="54" r="16" fill="#facc15"/>
-              <circle cx="21" cy="24" r="4" fill="#fff" opacity="0.7"/>
-              <circle cx="49" cy="24" r="4" fill="#fff" opacity="0.7"/>
-              <circle cx="35" cy="48" r="4" fill="#fff" opacity="0.7"/>
+            <svg width="80" height="80" viewBox="0 0 84 84">
+              <defs>
+                <radialGradient id="bp-r" cx="32%" cy="28%" r="68%">
+                  <stop offset="0%" stop-color="#fff1f2"/>
+                  <stop offset="40%" stop-color="#fb7185"/>
+                  <stop offset="82%" stop-color="#be123c"/>
+                  <stop offset="100%" stop-color="#fda4af"/>
+                </radialGradient>
+                <radialGradient id="bp-b" cx="32%" cy="28%" r="68%">
+                  <stop offset="0%" stop-color="#f0f9ff"/>
+                  <stop offset="40%" stop-color="#38bdf8"/>
+                  <stop offset="82%" stop-color="#0369a1"/>
+                  <stop offset="100%" stop-color="#7dd3fc"/>
+                </radialGradient>
+                <radialGradient id="bp-y" cx="32%" cy="28%" r="68%">
+                  <stop offset="0%" stop-color="#fefce8"/>
+                  <stop offset="40%" stop-color="#facc15"/>
+                  <stop offset="82%" stop-color="#b45309"/>
+                  <stop offset="100%" stop-color="#fef08a"/>
+                </radialGradient>
+              </defs>
+              <circle cx="26" cy="30" r="17" fill="url(#bp-r)"/>
+              <ellipse cx="21" cy="23" rx="5.5" ry="3" transform="rotate(-28 21 23)" fill="#fff" opacity="0.85"/>
+              <circle cx="58" cy="30" r="17" fill="url(#bp-b)"/>
+              <ellipse cx="53" cy="23" rx="5.5" ry="3" transform="rotate(-28 53 23)" fill="#fff" opacity="0.85"/>
+              <circle cx="42" cy="56" r="18" fill="url(#bp-y)"/>
+              <ellipse cx="36" cy="48" rx="6" ry="3.2" transform="rotate(-28 36 48)" fill="#fff" opacity="0.88"/>
             </svg>
           </div>
           <h1 class="bp-title">Bubble Pop</h1>
-          <p class="bp-sub">Aim bank shots off the walls, pop matching clusters, and drop huge avalanches!</p>
+          <p class="bp-sub">Aim bank shots off the walls, pop glossy 3D bubble clusters, and drop huge avalanches!</p>
           <div class="bp-pill">Level ${this.save.level} • Best ${this.save.bestScore.toLocaleString()}</div>
         </div>
         <div class="bp-actions">
@@ -337,7 +382,10 @@ export class BubblePopEngine {
             <div class="bp-stat-box"><span class="bp-stat-lbl">Bubbles</span><span class="bp-stat-val" data-ref="shots">${this.shotsLeft}</span></div>
             <div class="bp-stat-box"><span class="bp-stat-lbl">Score</span><span class="bp-stat-val" data-ref="score">0</span></div>
           </div>
-          <button class="bp-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <div style="display:flex;gap:6px;">
+            <button class="bp-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="bp-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          </div>
         </div>
         <div class="bp-stage"><canvas class="bp-canvas" data-ref="canvas"></canvas></div>
         <div class="bp-dock">
@@ -359,6 +407,10 @@ export class BubblePopEngine {
         if (act === 'home') {
           this.audio.click();
           this.goHome();
+        } else if (act === 'themes') {
+          this.audio.click();
+          this.modal = 'themes';
+          this.renderModal();
         } else if (act === 'settings') {
           this.audio.click();
           this.modal = 'settings';
@@ -450,7 +502,7 @@ export class BubblePopEngine {
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="bp-modal-head"><h2 class="bp-modal-title">How to Play</h2><button class="bp-close" data-close="1">✕</button></div>
-        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag to aim and release to shoot bubbles. Bounce off walls for trick shots! Match 3+ of the same color to pop them and drop disconnected bubbles below. Use <strong>Fireball</strong> to blast through any cluster!</p>
+        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag to aim and release to shoot glossy 3D bubbles. Bounce off walls for trick shots! Match 3+ of the same color to pop them and drop disconnected bubbles below. Use <strong>Fireball</strong> to blast through any cluster!</p>
         <button class="bp-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
@@ -514,14 +566,14 @@ export class BubblePopEngine {
     const d = this.bubbleR * 2;
     const startX = (this.w - COLS * d - this.bubbleR) / 2 + this.bubbleR;
     const offset = r % 2 === 1 ? this.bubbleR : 0;
-    return { x: startX + c * d + offset, y: this.bubbleR + 10 + r * (this.bubbleR * 1.76) };
+    return { x: startX + c * d + offset, y: this.bubbleR + 12 + r * (this.bubbleR * 1.76) };
   }
 
   private updateAimFromEvent(e: PointerEvent): void {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     const dx = e.clientX - rect.left - this.w / 2;
-    const dy = e.clientY - rect.top - (this.h - 32);
+    const dy = e.clientY - rect.top - (this.h - 34);
     this.aimAngle = Math.max(-Math.PI + 0.18, Math.min(-0.18, Math.atan2(dy, dx)));
   }
 
@@ -572,14 +624,15 @@ export class BubblePopEngine {
 
   private fireShot(): void {
     if (this.shot || this.shotsLeft <= 0 || this.modal !== 'none') return;
-    const spd = 720;
+    const spd = 740;
     this.shot = {
       x: this.w / 2,
-      y: this.h - 32,
+      y: this.h - 34,
       vx: Math.cos(this.aimAngle) * spd,
       vy: Math.sin(this.aimAngle) * spd,
       color: this.currentColor,
       fireball: this.fireballArmed,
+      trail: [],
     };
     this.fireballArmed = false;
     this.cannonRecoil = 1;
@@ -609,16 +662,16 @@ export class BubblePopEngine {
     }
 
     if (s.fireball) {
-      // Blast 3-cell radius!
       let blasted = 0;
       const center = this.cellCenter(bestR, bestC);
+      this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 4.6, color: '#fb923c', life: 0, maxLife: 0.42 });
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (this.grid[r][c] < 0) continue;
           const p = this.cellCenter(r, c);
           if (Math.hypot(p.x - center.x, p.y - center.y) <= this.bubbleR * 4.4) {
             this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 140, vy: -80, color: this.grid[r][c] });
-            this.spawnPopSparks(p.x, p.y, '#fb923c', 5);
+            this.spawnPopSparks(p.x, p.y, '#fb923c', 6);
             this.grid[r][c] = -1;
             blasted++;
           }
@@ -631,12 +684,10 @@ export class BubblePopEngine {
       this.sdk.vibrate?.('heavy');
     } else {
       this.grid[bestR][bestC] = s.color;
-      // Trigger neighbor impact ripple wobble!
       if (this.wobble[bestR]) this.wobble[bestR][bestC] = 1;
       for (const [nr, nc] of this.neighbors(bestR, bestC)) {
         if (this.wobble[nr]) this.wobble[nr][nc] = Math.max(this.wobble[nr][nc] ?? 0, 0.85);
       }
-      // Flood-fill matching color
       const matched = this.findCluster(bestR, bestC, s.color);
       if (matched.length >= 3) {
         let cx = 0;
@@ -645,8 +696,10 @@ export class BubblePopEngine {
           const p = this.cellCenter(r, c);
           cx += p.x;
           cy += p.y;
-          this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 100, vy: -60, color: this.grid[r][c] });
-          this.spawnPopSparks(p.x, p.y, COLORS[this.grid[r][c] % COLORS.length].fill, 5);
+          const spec = COLORS[this.grid[r][c] % COLORS.length];
+          this.rings.push({ x: p.x, y: p.y, maxR: this.bubbleR * 1.65, color: spec.rimBounce, life: 0, maxLife: 0.3 });
+          this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 110, vy: -70, color: this.grid[r][c] });
+          this.spawnPopSparks(p.x, p.y, spec.fill, 6);
           this.grid[r][c] = -1;
         }
         const pts = matched.length * 30;
@@ -718,7 +771,6 @@ export class BubblePopEngine {
     if (this.scoreEl) this.scoreEl.textContent = this.score.toLocaleString();
     this.sdk.reportScore(this.score);
 
-    // Check Win / Fail
     const remaining = this.grid.some((row) => row.some((c) => c >= 0));
     if (!remaining) {
       this.save.level += 1;
@@ -788,15 +840,15 @@ export class BubblePopEngine {
   private spawnPopSparks(x: number, y: number, color: string, count: number): void {
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const spd = 70 + Math.random() * 110;
+      const spd = 75 + Math.random() * 125;
       this.sparks.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
         color,
-        r: 2.5 + Math.random() * 2.5,
-        life: 0.45,
+        r: 2.8 + Math.random() * 2.6,
+        life: 0.48,
       });
     }
   }
@@ -820,6 +872,9 @@ export class BubblePopEngine {
 
     if (this.shot) {
       const s = this.shot;
+      s.trail.push({ x: s.x, y: s.y });
+      if (s.trail.length > 7) s.trail.shift();
+
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       if (s.x < this.bubbleR) {
@@ -830,7 +885,7 @@ export class BubblePopEngine {
         s.vx = -Math.abs(s.vx);
       }
 
-      let hit = s.y <= this.bubbleR + 10;
+      let hit = s.y <= this.bubbleR + 12;
       if (!hit) {
         outer: for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
@@ -862,8 +917,13 @@ export class BubblePopEngine {
       sp.life -= dt;
       sp.x += sp.vx * dt;
       sp.y += sp.vy * dt;
-      sp.vy += 120 * dt;
+      sp.vy += 140 * dt;
       if (sp.life <= 0) this.sparks.splice(i, 1);
+    }
+
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      this.rings[i].life += dt;
+      if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
     }
 
     for (let i = this.popups.length - 1; i >= 0; i--) {
@@ -875,32 +935,117 @@ export class BubblePopEngine {
   }
 
   private drawOrb(x: number, y: number, r: number, colorIdx: number, fireball = false): void {
-    if (!this.ctx) return;
+    if (!this.ctx || r <= 1) return;
     const ctx = this.ctx;
+
     if (fireball) {
-      const g = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, 2, x, y, r);
-      g.addColorStop(0, '#fffbeb');
-      g.addColorStop(0.45, '#f97316');
-      g.addColorStop(1, '#dc2626');
-      ctx.fillStyle = g;
+      // 3D Blazing Molten Fireball with flickering corona!
+      ctx.save();
+      const coronaR = r * (1.28 + 0.08 * Math.sin(this.animTime * 16));
+      const corona = ctx.createRadialGradient(x, y, r * 0.4, x, y, coronaR);
+      corona.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      corona.addColorStop(0.55, 'rgba(249, 115, 22, 0.65)');
+      corona.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(x, y, coronaR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const core = ctx.createRadialGradient(x - r * 0.25, y - r * 0.28, r * 0.08, x, y, r);
+      core.addColorStop(0, '#ffffff');
+      core.addColorStop(0.32, '#fef08a');
+      core.addColorStop(0.68, '#f97316');
+      core.addColorStop(1, '#991b1b');
+      ctx.fillStyle = core;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
       return;
     }
+
     const spec = COLORS[colorIdx % COLORS.length];
-    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
-    g.addColorStop(0, spec.hi);
-    g.addColorStop(0.35, spec.fill);
-    g.addColorStop(1, spec.shade);
-    ctx.fillStyle = g;
+    ctx.save();
+
+    // 1. Soft 3D Contact Drop Shadow / Ambient Occlusion
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.arc(x + r * 0.06, y + r * 0.14, r * 0.98, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Main 3D Spherical Body with Fresnel Rim Edge
+    const sphereGrad = ctx.createRadialGradient(
+      x - r * 0.34,
+      y - r * 0.38,
+      r * 0.06,
+      x,
+      y,
+      r,
+    );
+    sphereGrad.addColorStop(0, spec.hi);
+    sphereGrad.addColorStop(0.26, spec.fill);
+    sphereGrad.addColorStop(0.66, spec.mid);
+    sphereGrad.addColorStop(0.88, spec.shade);
+    sphereGrad.addColorStop(1, spec.rimBounce);
+    ctx.fillStyle = sphereGrad;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.52)';
+
+    // 3. Subsurface Translucent Bounce-Light Crescent (bottom-right internal refraction!)
+    const bounceGrad = ctx.createRadialGradient(
+      x + r * 0.32,
+      y + r * 0.36,
+      r * 0.05,
+      x + r * 0.24,
+      y + r * 0.28,
+      r * 0.72,
+    );
+    bounceGrad.addColorStop(0, spec.rimBounce);
+    bounceGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.14)');
+    bounceGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.globalAlpha = 0.65;
+    ctx.fillStyle = bounceGrad;
     ctx.beginPath();
-    ctx.ellipse(x - r * 0.28, y - r * 0.34, r * 0.26, r * 0.14, -0.5, 0, Math.PI * 2);
+    ctx.arc(x, y, r * 0.96, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 4. Crisp Glass Rim Contour
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = Math.max(1, r * 0.07);
+    ctx.beginPath();
+    ctx.arc(x, y, r - ctx.lineWidth * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 5. Primary Curved Glossy Window Highlight (top-left)
+    ctx.save();
+    ctx.translate(x - r * 0.33, y - r * 0.36);
+    ctx.rotate(-0.58);
+    const glintGrad = ctx.createLinearGradient(0, -r * 0.18, 0, r * 0.18);
+    glintGrad.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+    glintGrad.addColorStop(1, 'rgba(255, 255, 255, 0.25)');
+    ctx.fillStyle = glintGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.33, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Pinpoint Secondary Glass Sparkle Dot
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.56, y - r * 0.08, Math.max(1.2, r * 0.085), 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. Delicate Bottom-Right Rim Reflection Arc
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = Math.max(1.1, r * 0.08);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.78, 0.3, 1.15);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   private draw(): void {
@@ -908,21 +1053,26 @@ export class BubblePopEngine {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
 
-    // Full-length wall-bounce bank-shot aim guide + landing target ghost ring!
+    const sx = this.w / 2;
+    const sy = this.h - 34;
+
+    // 1. Subtle glossy top ceiling bar inside stage
+    const barGrad = ctx.createLinearGradient(0, 0, 0, 10);
+    barGrad.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+    barGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(0, 0, this.w, 10);
+
+    // 2. Full-length wall-bounce bank-shot aim guide + landing target ghost orb!
     if (!this.shot && this.modal === 'none') {
       ctx.save();
       const spec = COLORS[this.currentColor % COLORS.length];
-      ctx.setLineDash([6, 7]);
-      ctx.lineDashOffset = -this.animTime * 36;
-      ctx.strokeStyle = this.fireballArmed ? 'rgba(251, 146, 60, 0.9)' : 'rgba(255, 255, 255, 0.82)';
-      ctx.lineWidth = 2.6;
-      let ax = this.w / 2;
-      let ay = this.h - 32;
+      let ax = sx;
+      let ay = sy;
       let vx = Math.cos(this.aimAngle);
       let vy = Math.sin(this.aimAngle);
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      for (let step = 0; step < 120; step++) {
+      const pts: { x: number; y: number }[] = [{ x: ax, y: ay }];
+      for (let step = 0; step < 125; step++) {
         ax += vx * 8;
         ay += vy * 8;
         if (ax < this.bubbleR) {
@@ -932,8 +1082,8 @@ export class BubblePopEngine {
           ax = this.w - this.bubbleR;
           vx = -vx;
         }
-        ctx.lineTo(ax, ay);
-        let collided = ay <= this.bubbleR + 10;
+        pts.push({ x: ax, y: ay });
+        let collided = ay <= this.bubbleR + 12;
         if (!collided) {
           outerAim: for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
@@ -948,21 +1098,50 @@ export class BubblePopEngine {
         }
         if (collided) break;
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
 
-      // Target landing ghost ring
+      // Draw high-contrast 3D glowing pearl-bead trajectory dots (crisp on both bright Sky Pop & dark themes!)
+      for (let i = 2; i < pts.length; i += 2) {
+        const pt = pts[i];
+        const frac = 1 - i / (pts.length + 12);
+        const alpha = Math.max(0.32, frac * 0.92);
+        ctx.globalAlpha = alpha;
+        // Dark contrast halo for legibility against bright sky/clouds
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y + 0.5, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        // Saturated color ring
+        ctx.fillStyle = this.fireballArmed ? '#f97316' : spec.fill;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        // Glossy white pearl core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt.x - 0.6, pt.y - 0.6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Target landing ghost ring with high-contrast outer shadow
       const pulse = 0.7 + 0.3 * Math.sin(this.animTime * 7);
-      ctx.strokeStyle = this.fireballArmed ? '#f97316' : spec.fill;
-      ctx.lineWidth = 2.5;
-      ctx.globalAlpha = 0.78;
+      const targetR = this.bubbleR * (0.86 + 0.12 * pulse);
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
-      ctx.arc(ax, ay, this.bubbleR * (0.85 + 0.12 * pulse), 0, Math.PI * 2);
+      ctx.arc(ax, ay, targetR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = this.fireballArmed ? '#fb923c' : spec.fill;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(ax, ay, targetR, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Grid bubbles with neighbor impact wobble
+    // 3. Grid 3D Bubbles with neighbor impact wobble
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.grid[r][c] < 0) continue;
@@ -970,97 +1149,133 @@ export class BubblePopEngine {
         const wob = this.wobble[r]?.[c] ?? 0;
         const wobOff = wob > 0 ? Math.sin(wob * Math.PI * 3) * wob * 3.5 : 0;
         const radScale = wob > 0 ? 1 + Math.sin(wob * Math.PI * 2) * 0.08 * wob : 1;
-        this.drawOrb(p.x, p.y - wobOff, (this.bubbleR - 1) * radScale, this.grid[r][c]);
+        this.drawOrb(p.x, p.y - wobOff, (this.bubbleR - 0.6) * radScale, this.grid[r][c]);
       }
     }
 
-    // Falling popped bubbles
+    // 4. Falling popped 3D bubbles
     for (const d of this.drops) {
-      this.drawOrb(d.x, d.y, this.bubbleR - 1, d.color);
+      this.drawOrb(d.x, d.y, this.bubbleR - 0.8, d.color);
     }
 
-    // Active flying shot
+    // 5. Active flying shot with glowing ribbon trail
     if (this.shot) {
-      this.drawOrb(this.shot.x, this.shot.y, this.bubbleR - 1, this.shot.color, this.shot.fireball);
+      const sSpec = COLORS[this.shot.color % COLORS.length];
+      for (let i = 0; i < this.shot.trail.length; i++) {
+        const pt = this.shot.trail[i];
+        const frac = (i + 1) / (this.shot.trail.length + 1);
+        ctx.save();
+        ctx.globalAlpha = frac * 0.36;
+        ctx.fillStyle = this.shot.fireball ? '#fb923c' : sSpec.rimBounce;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, this.bubbleR * 0.55 * frac, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      this.drawOrb(this.shot.x, this.shot.y, this.bubbleR - 0.6, this.shot.color, this.shot.fireball);
     }
 
-    // Pop sparkles
+    // 6. Expanding Soap-Bubble Pop Shockwave Rings
+    for (const rg of this.rings) {
+      const t = rg.life / rg.maxLife;
+      const rad = this.bubbleR * 0.5 + (rg.maxR - this.bubbleR * 0.5) * (1 - Math.pow(1 - t, 3));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = Math.max(1.5, 4 * (1 - t));
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Glossy Mini Bubble Droplet Sparks
     for (const sp of this.sparks) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, sp.life / 0.45);
+      ctx.globalAlpha = Math.max(0, sp.life / 0.48);
       ctx.fillStyle = sp.color;
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.beginPath();
+      ctx.arc(sp.x - sp.r * 0.3, sp.y - sp.r * 0.3, sp.r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
-    // Floating score popups
+    // 8. Floating score popups
     for (const pop of this.popups) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, pop.life * 1.4);
-      ctx.font = '800 16px Fredoka, Nunito, sans-serif';
+      ctx.font = '800 17px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
       ctx.strokeText(pop.text, pop.x, pop.y);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();
     }
 
-    // Rotating sleek bubble cannon with recoil kick
-    const sx = this.w / 2;
-    const sy = this.h - 32;
+    // 9. 3D Rotating Arcade Bubble Cannon with metallic nozzle & recoil kick
     const kick = this.cannonRecoil * 9;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(this.aimAngle + Math.PI / 2);
     ctx.translate(0, kick);
     ctx.scale(1 + this.cannonRecoil * 0.1, 1 - this.cannonRecoil * 0.12);
-    const barrelGrad = ctx.createLinearGradient(-14, 0, 14, 0);
-    barrelGrad.addColorStop(0, '#334155');
-    barrelGrad.addColorStop(0.5, '#cbd5e1');
-    barrelGrad.addColorStop(1, '#1e293b');
+    const barrelGrad = ctx.createLinearGradient(-15, 0, 15, 0);
+    barrelGrad.addColorStop(0, '#1e293b');
+    barrelGrad.addColorStop(0.38, '#94a3b8');
+    barrelGrad.addColorStop(0.55, '#f8fafc');
+    barrelGrad.addColorStop(1, '#0f172a');
     ctx.fillStyle = barrelGrad;
     ctx.beginPath();
-    ctx.roundRect(-12, -this.bubbleR - 14, 24, this.bubbleR + 14, 8);
+    ctx.roundRect(-13, -this.bubbleR - 16, 26, this.bubbleR + 16, 8);
     ctx.fill();
+
+    // Flared gold/cyan nozzle lip
     ctx.fillStyle = this.fireballArmed ? '#f97316' : '#38bdf8';
-    ctx.fillRect(-13, -this.bubbleR - 12, 26, 4);
+    ctx.beginPath();
+    ctx.roundRect(-15, -this.bubbleR - 17, 30, 5.5, 3);
+    ctx.fill();
     ctx.restore();
 
-    // Cannon pedestal ring
+    // 3D Cannon Pedestal Dome
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.strokeStyle = this.fireballArmed ? 'rgba(249, 115, 22, 0.9)' : 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 3;
+    const domeGrad = ctx.createRadialGradient(sx - 6, sy - 6, 3, sx, sy, this.bubbleR + 9);
+    domeGrad.addColorStop(0, 'rgba(71, 85, 105, 0.85)');
+    domeGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
+    ctx.fillStyle = domeGrad;
+    ctx.strokeStyle = this.fireballArmed ? 'rgba(249, 115, 22, 0.95)' : 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.arc(sx, sy, this.bubbleR + 6, 0, Math.PI * 2);
+    ctx.arc(sx, sy, this.bubbleR + 7.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    this.drawOrb(sx, sy, this.bubbleR + 1, this.currentColor, this.fireballArmed);
+    this.drawOrb(sx, sy, this.bubbleR + 1.2, this.currentColor, this.fireballArmed);
 
-    // Explicit "NEXT" ring holder
-    const nx = sx + this.bubbleR * 2.9;
-    const ny = this.h - 24;
+    // 3D "NEXT" Ring Pedestal
+    const nx = sx + this.bubbleR * 2.95;
+    const ny = this.h - 25;
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(nx, ny, this.bubbleR * 0.92, 0, Math.PI * 2);
+    ctx.arc(nx, ny, this.bubbleR * 0.96, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.font = '800 9px Nunito, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('NEXT', nx, ny - this.bubbleR * 1.15);
+    ctx.fillText('NEXT', nx, ny - this.bubbleR * 1.18);
     ctx.restore();
-    this.drawOrb(nx, ny, this.bubbleR * 0.72, this.nextColor);
+    this.drawOrb(nx, ny, this.bubbleR * 0.76, this.nextColor);
   }
 
   destroy(): void {

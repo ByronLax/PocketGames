@@ -16,12 +16,47 @@ const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }
   { id: 'ocean-glow', name: 'Ocean Glow', palette: 'ocean', swatches: ['#0c4a6e', '#2dd4bf', '#38bdf8'] },
 ];
 
+interface BrickPalette {
+  top: string;
+  faceTop: string;
+  faceBot: string;
+  side: string;
+  base: string;
+  glow: string;
+}
+
+const BRICK_PALETTES: BrickPalette[] = [
+  // Cyan Crystal
+  { top: '#cffafe', faceTop: '#22d3ee', faceBot: '#0284c7', side: '#0369a1', base: '#083344', glow: '#38bdf8' },
+  // Emerald Gem
+  { top: '#d1fae5', faceTop: '#34d399', faceBot: '#059669', side: '#047857', base: '#022c22', glow: '#4ade80' },
+  // Golden Amber
+  { top: '#fef3c7', faceTop: '#fbbf24', faceBot: '#d97706', side: '#b45309', base: '#451a03', glow: '#facc15' },
+  // Blaze Coral
+  { top: '#ffedd5', faceTop: '#fb923c', faceBot: '#ea580c', side: '#c2410c', base: '#431407', glow: '#fb923c' },
+  // Ruby Rose
+  { top: '#ffe4e6', faceTop: '#fb7185', faceBot: '#e11d48', side: '#be123c', base: '#4c0519', glow: '#f43f5e' },
+  // Amethyst Prism
+  { top: '#f3e8ff', faceTop: '#c084fc', faceBot: '#7c3aed', side: '#6d28d9', base: '#2e1065', glow: '#a855f7' },
+];
+
+function getBrickPalette(hp: number): BrickPalette {
+  if (hp <= 1) return BRICK_PALETTES[0];
+  if (hp === 2) return BRICK_PALETTES[1];
+  if (hp <= 4) return BRICK_PALETTES[2];
+  if (hp <= 7) return BRICK_PALETTES[3];
+  if (hp <= 12) return BRICK_PALETTES[4];
+  if (hp <= 19) return BRICK_PALETTES[5];
+  return BRICK_PALETTES[(Math.floor(hp / 5) + 2) % BRICK_PALETTES.length];
+}
+
 interface Brick {
   r: number;
   c: number;
   hp: number;
   maxHp: number;
   hitFlash?: number;
+  spawnPop?: number;
 }
 
 interface BonusOrb {
@@ -45,13 +80,26 @@ interface FloatText {
   life: number;
 }
 
-interface Spark {
+interface Shard {
   x: number;
   y: number;
   vx: number;
   vy: number;
+  rot: number;
+  vRot: number;
+  size: number;
   color: string;
   life: number;
+  maxLife: number;
+}
+
+interface HitRing {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 interface SaveData {
@@ -85,10 +133,13 @@ export class BrickBreakerEngine {
   private firing = false;
   private toSpawn = 0;
   private spawnTimer = 0;
+  private turretKick = 0;
+  private waveSlide = 0;
   private bricks: Brick[] = [];
   private orbs: BonusOrb[] = [];
   private balls: Ball[] = [];
-  private sparks: Spark[] = [];
+  private shards: Shard[] = [];
+  private rings: HitRing[] = [];
   private popups: FloatText[] = [];
   private hitPitch = 0;
   private freeClear = 1;
@@ -212,23 +263,27 @@ export class BrickBreakerEngine {
     this.pendingExtraBalls = 0;
     this.firing = false;
     this.toSpawn = 0;
+    this.turretKick = 0;
+    this.waveSlide = 0;
     this.bricks = [];
     this.orbs = [];
     this.balls = [];
-    this.sparks = [];
+    this.shards = [];
+    this.rings = [];
     this.popups = [];
     this.freeClear = 1;
     this.aimAngle = -Math.PI / 2;
-    this.spawnWaveRow();
+    this.spawnWaveRow(false);
     this.render();
     this.launchX = this.w / 2;
     this.startLoop();
   }
 
-  private spawnWaveRow(): void {
+  private spawnWaveRow(animateSlide = true): void {
     for (const b of this.bricks) b.r += 1;
     for (const o of this.orbs) o.r += 1;
     this.orbs = this.orbs.filter((o) => o.r < this.maxRows);
+    if (animateSlide) this.waveSlide = 1;
 
     const hp = this.wave + Math.floor(this.wave * 0.6);
     const orbCol = Math.floor(Math.random() * COLS);
@@ -237,7 +292,7 @@ export class BrickBreakerEngine {
         this.orbs.push({ r: 0, c });
       } else if (Math.random() < 0.56) {
         const bHp = Math.random() < 0.2 ? hp * 2 : hp;
-        this.bricks.push({ r: 0, c, hp: bHp, maxHp: bHp });
+        this.bricks.push({ r: 0, c, hp: bHp, maxHp: bHp, spawnPop: 1 });
       }
     }
 
@@ -282,7 +337,7 @@ export class BrickBreakerEngine {
     this.wave += 1;
     if (this.waveEl) this.waveEl.textContent = String(this.wave);
     if (this.ballsEl) this.ballsEl.textContent = `×${this.ballCount}`;
-    this.spawnWaveRow();
+    this.spawnWaveRow(true);
   }
 
   private syncRecallBtn(): void {
@@ -290,6 +345,26 @@ export class BrickBreakerEngine {
     if (btn) {
       btn.disabled = !this.firing;
       btn.style.opacity = this.firing ? '1' : '0.45';
+    }
+  }
+
+  private spawnBrickShatter(cx: number, cy: number, pal: BrickPalette, count: number): void {
+    this.rings.push({ x: cx, y: cy, maxR: this.cellW * 0.85, color: pal.glow, life: 0, maxLife: 0.34 });
+    for (let k = 0; k < count; k++) {
+      const a = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.45;
+      const spd = 85 + Math.random() * 185;
+      this.shards.push({
+        x: cx + (Math.random() - 0.5) * 12,
+        y: cy + (Math.random() - 0.5) * 8,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 45,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 14,
+        size: 4 + Math.random() * 4.5,
+        color: k % 3 === 0 ? pal.top : k % 2 === 0 ? pal.faceTop : pal.glow,
+        life: 0,
+        maxLife: 0.48 + Math.random() * 0.16,
+      });
     }
   }
 
@@ -302,6 +377,16 @@ export class BrickBreakerEngine {
       this.freeClear -= 1;
     }
     const maxR = Math.max(...this.bricks.map((b) => b.r));
+    for (const br of this.bricks) {
+      if (br.r === maxR) {
+        this.spawnBrickShatter(
+          (br.c + 0.5) * this.cellW,
+          (br.r + 0.5) * this.cellH + 12,
+          getBrickPalette(br.hp),
+          12,
+        );
+      }
+    }
     this.bricks = this.bricks.filter((b) => b.r < maxR);
     this.audio.fanfare();
     this.sdk.vibrate?.('heavy');
@@ -331,15 +416,41 @@ export class BrickBreakerEngine {
         </div>
         <div class="br-hero">
           <div class="br-logo">
-            <svg width="70" height="70" viewBox="0 0 80 80">
-              <rect x="10" y="14" width="26" height="16" rx="5" fill="#f43f5e"/>
-              <rect x="44" y="14" width="26" height="16" rx="5" fill="#facc15"/>
-              <rect x="26" y="36" width="28" height="16" rx="5" fill="#38bdf8"/>
-              <circle cx="40" cy="66" r="7" fill="#ffffff"/>
+            <svg width="78" height="78" viewBox="0 0 84 84">
+              <defs>
+                <linearGradient id="br-ruby" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fda4af"/>
+                  <stop offset="100%" stop-color="#e11d48"/>
+                </linearGradient>
+                <linearGradient id="br-gold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fef08a"/>
+                  <stop offset="100%" stop-color="#d97706"/>
+                </linearGradient>
+                <linearGradient id="br-cyan" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#a5f3fc"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+                <radialGradient id="br-orb" cx="35%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="55%" stop-color="#7dd3fc"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </radialGradient>
+              </defs>
+              <rect x="8" y="15" width="30" height="20" rx="6" fill="#4c0519"/>
+              <rect x="8" y="12" width="30" height="19" rx="6" fill="url(#br-ruby)"/>
+              <rect x="12" y="14" width="22" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
+              <rect x="46" y="15" width="30" height="20" rx="6" fill="#451a03"/>
+              <rect x="46" y="12" width="30" height="19" rx="6" fill="url(#br-gold)"/>
+              <rect x="50" y="14" width="22" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
+              <rect x="25" y="39" width="34" height="20" rx="6" fill="#083344"/>
+              <rect x="25" y="36" width="34" height="19" rx="6" fill="url(#br-cyan)"/>
+              <rect x="29" y="38" width="26" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
+              <path d="M42 70 L32 82 L52 82 Z" fill="#38bdf8" opacity="0.35"/>
+              <circle cx="42" cy="69" r="8.5" fill="url(#br-orb)"/>
             </svg>
           </div>
           <h1 class="br-title">Brick Breaker</h1>
-          <p class="br-sub">Aim a stream of glowing balls, collect +1 orbs, and shatter neon waves!</p>
+          <p class="br-sub">Fire streams of plasma chrome orbs to shatter 3D crystal bricks!</p>
           <div style="font-weight:800;">Best Wave: ${this.save.bestWave}</div>
         </div>
         <div class="br-actions">
@@ -374,7 +485,10 @@ export class BrickBreakerEngine {
             <div class="br-stat"><span class="br-stat-lbl">Wave</span><span class="br-stat-val" data-ref="wave">${this.wave}</span></div>
             <div class="br-stat"><span class="br-stat-lbl">Balls</span><span class="br-stat-val" data-ref="balls">×${this.ballCount}</span></div>
           </div>
-          <button class="br-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <div style="display:flex;gap:6px;">
+            <button class="br-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="br-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          </div>
         </div>
         <div class="br-stage"><canvas class="br-canvas" data-ref="canvas"></canvas></div>
         <div class="br-dock">
@@ -397,6 +511,9 @@ export class BrickBreakerEngine {
           this.stopLoop();
           this.view = 'home';
           this.render();
+        } else if (act === 'themes') {
+          this.modal = 'themes';
+          this.renderModal();
         } else if (act === 'settings') {
           this.modal = 'settings';
           this.renderModal();
@@ -495,7 +612,7 @@ export class BrickBreakerEngine {
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="br-modal-head"><h2 class="br-modal-title">How to Play</h2><button class="br-close" data-close="1">✕</button></div>
-        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag to aim and release to fire a stream of balls! Bounce balls behind bricks for massive combos, collect green <strong>+1</strong> orbs to grow your stream, and don't let bricks reach the bottom!</p>
+        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag to aim the plasma turret and release to fire a stream of chrome energy balls! Bounce balls behind crystal bricks for huge combos and collect glowing <strong>+1</strong> orbs!</p>
         <button class="br-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'gameover') {
@@ -538,16 +655,16 @@ export class BrickBreakerEngine {
     this.canvas.height = Math.floor(this.h * dpr);
     this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.cellW = this.w / COLS;
-    this.cellH = Math.max(26, Math.min(Math.round(this.cellW * 0.68), (this.h - 60) / (MAX_ROWS + 1)));
-    this.maxRows = Math.max(MAX_ROWS, Math.min(13, Math.floor((this.h - 62) / this.cellH)));
-    this.launchX = Math.max(18, Math.min(this.w - 18, this.launchX));
+    this.cellH = Math.max(28, Math.min(Math.round(this.cellW * 0.72), (this.h - 62) / (MAX_ROWS + 1)));
+    this.maxRows = Math.max(MAX_ROWS, Math.min(13, Math.floor((this.h - 66) / this.cellH)));
+    this.launchX = Math.max(22, Math.min(this.w - 22, this.launchX));
   }
 
   private updateAim(e: PointerEvent): void {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     const dx = e.clientX - rect.left - this.launchX;
-    const dy = e.clientY - rect.top - (this.h - 18);
+    const dy = e.clientY - rect.top - (this.h - 22);
     this.aimAngle = Math.max(-Math.PI + 0.16, Math.min(-0.16, Math.atan2(dy, dx)));
   }
 
@@ -576,9 +693,15 @@ export class BrickBreakerEngine {
 
   private update(dt: number): void {
     this.animTime += dt;
+    if (this.turretKick > 0) this.turretKick = Math.max(0, this.turretKick - dt * 10);
+    if (this.waveSlide > 0) this.waveSlide = Math.max(0, this.waveSlide - dt * 4.8);
+
     for (const br of this.bricks) {
       if (br.hitFlash && br.hitFlash > 0) {
         br.hitFlash = Math.max(0, br.hitFlash - dt * 7.5);
+      }
+      if (br.spawnPop && br.spawnPop > 0) {
+        br.spawnPop = Math.max(0, br.spawnPop - dt * 5);
       }
     }
     const gp = this.sdk.getGamepadState?.();
@@ -590,12 +713,13 @@ export class BrickBreakerEngine {
       if (this.toSpawn > 0) {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          this.spawnTimer = 0.065;
+          this.spawnTimer = 0.062;
           this.toSpawn -= 1;
-          const spd = 620;
+          this.turretKick = 1;
+          const spd = 635;
           this.balls.push({
-            x: this.launchX,
-            y: this.h - 18,
+            x: this.launchX + Math.cos(this.aimAngle) * 14,
+            y: this.h - 22 + Math.sin(this.aimAngle) * 14,
             vx: Math.cos(this.aimAngle) * spd,
             vy: Math.sin(this.aimAngle) * spd,
             trail: [],
@@ -603,7 +727,7 @@ export class BrickBreakerEngine {
         }
       }
 
-      const r = 6;
+      const r = 6.5;
       const substeps = 2;
       const sdt = dt / substeps;
       for (let s = 0; s < substeps; s++) {
@@ -611,24 +735,34 @@ export class BrickBreakerEngine {
           const b = this.balls[i];
           if (s === 0) {
             b.trail.push({ x: b.x, y: b.y });
-            if (b.trail.length > 6) b.trail.shift();
+            if (b.trail.length > 9) b.trail.shift();
           }
           b.x += b.vx * sdt;
           b.y += b.vy * sdt;
 
-          if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); }
-          if (b.x > this.w - r) { b.x = this.w - r; b.vx = -Math.abs(b.vx); }
-          if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy); }
+          if (b.x < r) {
+            b.x = r;
+            b.vx = Math.abs(b.vx);
+          }
+          if (b.x > this.w - r) {
+            b.x = this.w - r;
+            b.vx = -Math.abs(b.vx);
+          }
+          if (b.y < r) {
+            b.y = r;
+            b.vy = Math.abs(b.vy);
+          }
 
           // Collect +1 orbs
           for (let oi = this.orbs.length - 1; oi >= 0; oi--) {
             const o = this.orbs[oi];
             const ox = (o.c + 0.5) * this.cellW;
-            const oy = (o.r + 0.5) * this.cellH + 10;
-            if (Math.hypot(b.x - ox, b.y - oy) < 16) {
+            const oy = (o.r + 0.5) * this.cellH + 12;
+            if (Math.hypot(b.x - ox, b.y - oy) < 17) {
               this.orbs.splice(oi, 1);
               this.pendingExtraBalls += 1;
-              this.popups.push({ x: ox, y: oy, text: '+1', color: '#4ade80', life: 0.75 });
+              this.rings.push({ x: ox, y: oy, maxR: 26, color: '#4ade80', life: 0, maxLife: 0.32 });
+              this.popups.push({ x: ox, y: oy, text: '+1 BALL', color: '#4ade80', life: 0.85 });
               this.audio.tone(740, 1100, 0.08, 'sine', 0.18);
             }
           }
@@ -636,9 +770,9 @@ export class BrickBreakerEngine {
           // Brick collisions
           for (let bi = this.bricks.length - 1; bi >= 0; bi--) {
             const br = this.bricks[bi];
-            const bx = br.c * this.cellW + 3;
+            const bx = br.c * this.cellW + 3.5;
             const by = br.r * this.cellH + 12;
-            const bw = this.cellW - 6;
+            const bw = this.cellW - 7;
             const bh = this.cellH - 6;
             const cx = Math.max(bx, Math.min(bx + bw, b.x));
             const cy = Math.max(by, Math.min(by + bh, b.y));
@@ -647,30 +781,26 @@ export class BrickBreakerEngine {
             if (dx * dx + dy * dy <= r * r) {
               if (Math.abs(dx) > Math.abs(dy)) b.vx = -b.vx;
               else b.vy = -b.vy;
+              const pal = getBrickPalette(br.hp);
               br.hp -= 1;
               br.hitFlash = 1;
               this.hitPitch = (this.hitPitch + 1) % 10;
               this.audio.noteStep(this.hitPitch, 'sine');
-              const hue = (Math.max(1, br.hp) * 22 + 190) % 360;
-              this.sparks.push({
+              // Hit spark chip
+              this.shards.push({
                 x: cx,
                 y: cy,
-                vx: (Math.random() - 0.5) * 110,
-                vy: (Math.random() - 0.5) * 110,
+                vx: (Math.random() - 0.5) * 120,
+                vy: -40 - Math.random() * 70,
+                rot: Math.random() * 6,
+                vRot: 10,
+                size: 3.2,
                 color: '#ffffff',
-                life: 0.18,
+                life: 0,
+                maxLife: 0.24,
               });
               if (br.hp <= 0) {
-                for (let k = 0; k < 12; k++) {
-                  this.sparks.push({
-                    x: bx + bw / 2,
-                    y: by + bh / 2,
-                    vx: (Math.random() - 0.5) * 240,
-                    vy: (Math.random() - 0.5) * 240,
-                    color: k % 3 === 0 ? '#ffffff' : `hsl(${hue}, 90%, 64%)`,
-                    life: 0.42,
-                  });
-                }
+                this.spawnBrickShatter(bx + bw / 2, by + bh / 2, pal, 14);
                 this.bricks.splice(bi, 1);
                 this.sdk.vibrate?.('light');
               }
@@ -678,9 +808,9 @@ export class BrickBreakerEngine {
             }
           }
 
-          if (b.y > this.h - 10) {
+          if (b.y > this.h - 12) {
             if (this.nextLaunchX === null) {
-              this.nextLaunchX = Math.max(18, Math.min(this.w - 18, b.x));
+              this.nextLaunchX = Math.max(22, Math.min(this.w - 22, b.x));
             }
             this.balls.splice(i, 1);
           }
@@ -692,12 +822,19 @@ export class BrickBreakerEngine {
       }
     }
 
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const sp = this.sparks[i];
-      sp.life -= dt;
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      if (sp.life <= 0) this.sparks.splice(i, 1);
+    for (let i = this.shards.length - 1; i >= 0; i--) {
+      const sh = this.shards[i];
+      sh.life += dt;
+      sh.vy += 420 * dt;
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.rot += sh.vRot * dt;
+      if (sh.life >= sh.maxLife) this.shards.splice(i, 1);
+    }
+
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      this.rings[i].life += dt;
+      if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
     }
 
     for (let i = this.popups.length - 1; i >= 0; i--) {
@@ -708,101 +845,219 @@ export class BrickBreakerEngine {
     }
   }
 
+  private draw3DCrystalBrick(ctx: CanvasRenderingContext2D, br: Brick, slideOffsetPx: number): void {
+    const pal = getBrickPalette(br.hp);
+    const flash = br.hitFlash ?? 0;
+    const pop = br.spawnPop ?? 0;
+    const jolt = flash > 0 ? Math.sin(flash * Math.PI * 3) * 2.4 : 0;
+    const scale = (1 + Math.sin(flash * Math.PI) * 0.08) * (1 - pop * 0.32);
+
+    const rawX = br.c * this.cellW + 3.5 + jolt;
+    const rawY = br.r * this.cellH + 11 - (br.r > 0 ? slideOffsetPx : slideOffsetPx * 0.6);
+    const bw = this.cellW - 7;
+    const bh = this.cellH - 6.5;
+
+    ctx.save();
+    ctx.translate(rawX + bw / 2, rawY + bh / 2);
+    ctx.scale(scale, scale);
+    const x = -bw / 2;
+    const y = -bh / 2;
+    const rad = 7;
+
+    // 1. Soft Ambient Drop Shadow
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.44)';
+    ctx.beginPath();
+    ctx.roundRect(x + 1, y + 5.5, bw, bh, rad);
+    ctx.fill();
+
+    // 2. Thick 3D Extruded Lower Base
+    ctx.fillStyle = pal.base;
+    ctx.beginPath();
+    ctx.roundRect(x, y + 3.8, bw, bh, rad);
+    ctx.fill();
+
+    // 3. Outer Beveled Gem Body
+    const outerGrad = ctx.createLinearGradient(x, y, x, y + bh);
+    outerGrad.addColorStop(0, pal.top);
+    outerGrad.addColorStop(0.2, pal.faceTop);
+    outerGrad.addColorStop(0.85, pal.faceBot);
+    outerGrad.addColorStop(1, pal.side);
+    ctx.fillStyle = outerGrad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, bw, bh, rad);
+    ctx.fill();
+
+    // 4. Faceted Top & Bottom Prism Bevel Planes
+    const bev = 4.2;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + 1);
+    ctx.lineTo(x + bw - 3, y + 1);
+    ctx.lineTo(x + bw - bev - 1, y + bev);
+    ctx.lineTo(x + bev + 1, y + bev);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + bh - 1);
+    ctx.lineTo(x + bw - 3, y + bh - 1);
+    ctx.lineTo(x + bw - bev - 1, y + bh - bev);
+    ctx.lineTo(x + bev + 1, y + bh - bev);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5. Recessed Inner Crystal Plate
+    const innerGrad = ctx.createLinearGradient(x, y + bev, x + bw, y + bh - bev);
+    innerGrad.addColorStop(0, pal.faceTop);
+    innerGrad.addColorStop(1, pal.faceBot);
+    ctx.fillStyle = innerGrad;
+    ctx.beginPath();
+    ctx.roundRect(x + bev, y + bev, bw - bev * 2, bh - bev * 2, 4);
+    ctx.fill();
+
+    // Diagonal glass sheen slash across crystal face
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x + bev, y + bev, bw - bev * 2, bh - bev * 2, 4);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + bh);
+    ctx.lineTo(x + bw * 0.46, y);
+    ctx.lineTo(x + bw * 0.66, y);
+    ctx.lineTo(x + bw * 0.22, y + bh);
+    ctx.closePath();
+    ctx.fill();
+
+    // Progressive crystalline fracture cracks when damaged (< 50% HP)
+    if (br.maxHp >= 3 && br.hp <= br.maxHp * 0.5) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x + bev + 2, y + bev + 3);
+      ctx.lineTo(x + bw * 0.36, y + bh * 0.48);
+      ctx.lineTo(x + bw * 0.28, y + bh - bev - 2);
+      ctx.moveTo(x + bw - bev - 2, y + bh - bev - 3);
+      ctx.lineTo(x + bw * 0.68, y + bh * 0.54);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Low-HP pulsing neon rim
+    if (br.hp <= 2) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.animTime * 9);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + pulse * 0.45})`;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.roundRect(x + 0.8, y + 0.8, bw - 1.6, bh - 1.6, rad - 0.5);
+      ctx.stroke();
+    }
+
+    // White impact flash overlay
+    if (flash > 0) {
+      ctx.globalAlpha = flash * 0.72;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(x, y, bw, bh, rad);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // High-contrast HP counter pill & crisp typography
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.beginPath();
+    ctx.roundRect(-12, -7.5, 24, 15, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 13px Fredoka, Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(br.hp), 0, 0.5);
+
+    ctx.restore();
+  }
+
+  private draw3DPlasmaBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+    ctx.save();
+    // Outer soft plasma halo
+    const aura = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 1.9);
+    aura.addColorStop(0, 'rgba(125, 211, 252, 0.65)');
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3D Chrome/Energy Spherical Body
+    const sphere = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+    sphere.addColorStop(0, '#ffffff');
+    sphere.addColorStop(0.45, '#bae6fd');
+    sphere.addColorStop(0.82, '#0ea5e9');
+    sphere.addColorStop(1, '#0369a1');
+    ctx.fillStyle = sphere;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Specular pearl glint
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.3, y - r * 0.32, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private draw(): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
 
-    // 3D Beveled Bricks with white hit-flash & micro-shake
+    const slideEase = this.waveSlide * this.waveSlide * this.cellH;
+
+    // 1. 3D Faceted Crystal Bricks
     for (const br of this.bricks) {
-      const flash = br.hitFlash ?? 0;
-      const jolt = flash > 0 ? Math.sin(flash * Math.PI * 3) * 2.2 : 0;
-      const x = br.c * this.cellW + 3 + jolt;
-      const y = br.r * this.cellH + 12;
-      const bw = this.cellW - 6;
-      const bh = this.cellH - 5;
-      const hue = (br.hp * 22 + 190) % 360;
-
-      // Bottom 3D bevel shadow
-      ctx.fillStyle = `hsl(${hue}, 82%, 34%)`;
-      ctx.beginPath();
-      ctx.roundRect(x, y + 3, bw, bh, 8);
-      ctx.fill();
-
-      // Main brick face
-      const grad = ctx.createLinearGradient(x, y, x, y + bh);
-      grad.addColorStop(0, `hsl(${hue}, 90%, 64%)`);
-      grad.addColorStop(1, `hsl(${hue}, 82%, 48%)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(x, y, bw, bh - 2, 8);
-      ctx.fill();
-
-      if (flash > 0) {
-        ctx.save();
-        ctx.globalAlpha = flash * 0.65;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.roundRect(x, y, bw, bh - 2, 8);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Glossy top sheen
-      ctx.fillStyle = 'rgba(255,255,255,0.34)';
-      ctx.beginPath();
-      ctx.roundRect(x + 4, y + 3, bw - 8, 4, 2);
-      ctx.fill();
-
-      // Low-HP bright shine rim
-      if (br.hp <= 2) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.roundRect(x + 1, y + 1, bw - 2, bh - 4, 7);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 13px Fredoka, Nunito, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(br.hp), x + bw / 2, y + bh / 2);
+      this.draw3DCrystalBrick(ctx, br, slideEase);
     }
 
-    // Pulsing +1 Green Extra-Ball Orbs
+    // 2. 3D Pulsing +1 Extra-Ball Energy Orbs
     const orbPulse = 0.5 + 0.5 * Math.sin(this.animTime * 6.5);
     for (const o of this.orbs) {
       const ox = (o.c + 0.5) * this.cellW;
-      const oy = (o.r + 0.5) * this.cellH + 10;
+      const oy = (o.r + 0.5) * this.cellH + 12 - (o.r > 0 ? slideEase : slideEase * 0.6);
       ctx.save();
-      ctx.strokeStyle = `rgba(74, 222, 128, ${0.35 + orbPulse * 0.45})`;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(74, 222, 128, ${0.4 + orbPulse * 0.5})`;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(ox, oy, 12 + orbPulse * 2.5, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 13 + orbPulse * 2.8, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#22c55e';
+      const orbGrad = ctx.createRadialGradient(ox - 3.5, oy - 3.5, 1.5, ox, oy, 11);
+      orbGrad.addColorStop(0, '#dcfce7');
+      orbGrad.addColorStop(0.45, '#22c55e');
+      orbGrad.addColorStop(1, '#15803d');
+      ctx.fillStyle = orbGrad;
       ctx.beginPath();
-      ctx.arc(ox, oy, 10, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 11, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 10px Nunito, sans-serif';
+      ctx.font = '900 10.5px Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('+1', ox, oy + 0.5);
       ctx.restore();
     }
 
-    // Danger line near bottom
+    // 3. Danger line near bottom
     ctx.save();
     ctx.setLineDash([6, 6]);
-    ctx.strokeStyle = 'rgba(244, 63, 94, 0.42)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+    ctx.lineWidth = 1.6;
     const dangerY = this.maxRows * this.cellH + 10;
     ctx.beginPath();
     ctx.moveTo(6, dangerY);
@@ -810,85 +1065,185 @@ export class BrickBreakerEngine {
     ctx.stroke();
     ctx.restore();
 
-    // Aim dotted guide with wall reflection!
+    // 4. Laser-Sight Aim Guide with Wall Reflection & Impact Reticle!
+    const turretY = this.h - 22;
+    const isLightCandy = this.save.theme === 'candy-blocks';
     if (!this.firing && this.modal === 'none') {
       ctx.save();
-      ctx.setLineDash([5, 7]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
-      ctx.lineWidth = 2.2;
       let ax = this.launchX;
-      let ay = this.h - 18;
+      let ay = turretY;
       let vx = Math.cos(this.aimAngle);
       let vy = Math.sin(this.aimAngle);
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      for (let step = 0; step < 30; step++) {
-        ax += vx * 12;
-        ay += vy * 12;
-        if (ax < 6) { ax = 6; vx = -vx; }
-        else if (ax > this.w - 6) { ax = this.w - 6; vx = -vx; }
-        ctx.lineTo(ax, ay);
-        if (ay < 16) break;
+      const aimPath = new Path2D();
+      aimPath.moveTo(ax, ay);
+      for (let step = 0; step < 95; step++) {
+        ax += vx * 8;
+        ay += vy * 8;
+        if (ax < 7) {
+          ax = 7;
+          vx = -vx;
+        } else if (ax > this.w - 7) {
+          ax = this.w - 7;
+          vx = -vx;
+        }
+        aimPath.lineTo(ax, ay);
+        let hitBrick = ay < 12;
+        if (!hitBrick) {
+          for (const br of this.bricks) {
+            const bx = br.c * this.cellW + 3;
+            const by = br.r * this.cellH + 11;
+            if (ax >= bx - 5 && ax <= bx + this.cellW - 1 && ay >= by - 5 && ay <= by + this.cellH - 1) {
+              hitBrick = true;
+              break;
+            }
+          }
+        }
+        if (hitBrick) break;
       }
+      ctx.setLineDash([6, 7]);
+      ctx.lineDashOffset = -this.animTime * 42;
+      if (isLightCandy) {
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.lineWidth = 4.2;
+        ctx.stroke(aimPath);
+      }
+      ctx.strokeStyle = isLightCandy ? '#0284c7' : 'rgba(125, 211, 252, 0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke(aimPath);
+      ctx.setLineDash([]);
+
+      // Glowing target reticle at laser impact point
+      ctx.strokeStyle = isLightCandy ? '#0284c7' : '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 7 + Math.sin(this.animTime * 8) * 1.8, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Glowing launcher pad
+    // 5. 3D Rotating Sci-Fi Turret Cannon & Pedestal
     ctx.save();
-    const padGrad = ctx.createLinearGradient(this.launchX - 24, 0, this.launchX + 24, 0);
-    padGrad.addColorStop(0, '#0284c7');
-    padGrad.addColorStop(0.5, '#38bdf8');
-    padGrad.addColorStop(1, '#0284c7');
-    ctx.fillStyle = padGrad;
+    const baseGrad = ctx.createLinearGradient(this.launchX - 28, 0, this.launchX + 28, 0);
+    baseGrad.addColorStop(0, '#0f172a');
+    baseGrad.addColorStop(0.5, '#334155');
+    baseGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = baseGrad;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.roundRect(this.launchX - 24, this.h - 14, 48, 10, 5);
+    ctx.roundRect(this.launchX - 26, this.h - 13, 52, 10, 5);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 10;
+    ctx.stroke();
+
+    // Rotating turret barrel with recoil
+    ctx.save();
+    ctx.translate(this.launchX, turretY);
+    ctx.rotate(this.aimAngle + Math.PI / 2);
+    ctx.translate(0, this.turretKick * 5);
+    const barrelGrad = ctx.createLinearGradient(-9, 0, 9, 0);
+    barrelGrad.addColorStop(0, '#1e293b');
+    barrelGrad.addColorStop(0.5, '#e2e8f0');
+    barrelGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = barrelGrad;
     ctx.beginPath();
-    ctx.arc(this.launchX, this.h - 18, 7, 0, Math.PI * 2);
+    ctx.roundRect(-8.5, -20, 17, 20, 5);
     ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-9.5, -18, 19, 3.5);
     ctx.restore();
 
-    // Active balls with glowing motion trails
+    this.draw3DPlasmaBall(ctx, this.launchX, turretY, 7.5);
+    if (this.toSpawn > 0 || !this.firing) {
+      const rem = this.firing ? this.toSpawn : this.ballCount;
+      const label = `×${rem}`;
+      ctx.font = '800 11px Fredoka, Nunito, sans-serif';
+      const pillW = Math.max(26, ctx.measureText(label).width + 11);
+      const pillX = this.launchX + 30 + pillW > this.w - 6 ? this.launchX - 18 - pillW : this.launchX + 18;
+      const pillY = turretY - 14;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 16, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, pillX + pillW / 2, pillY + 8.5);
+    }
+    ctx.restore();
+
+    // 6. Active Balls with Smooth Tapered Glowing Comet Ribbons!
     for (const b of this.balls) {
-      for (let ti = 0; ti < b.trail.length; ti++) {
-        const pt = b.trail[ti];
-        const frac = (ti + 1) / (b.trail.length + 1);
+      if (b.trail.length >= 2) {
         ctx.save();
-        ctx.globalAlpha = frac * 0.42;
-        ctx.fillStyle = '#38bdf8';
+        ctx.lineCap = 'round';
+        for (let ti = 1; ti < b.trail.length; ti++) {
+          const p0 = b.trail[ti - 1];
+          const p1 = b.trail[ti];
+          const frac = ti / b.trail.length;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${frac * 0.55})`;
+          ctx.lineWidth = 1.5 + frac * 7.5;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        const last = b.trail[b.trail.length - 1];
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+        ctx.lineWidth = 9;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 2.5 + frac * 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(last.x, last.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
         ctx.restore();
       }
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
-      ctx.fill();
+      this.draw3DPlasmaBall(ctx, b.x, b.y, 6.5);
     }
 
-    // Sparks
-    for (const sp of this.sparks) {
+    // 7. Expanding Crystal Shatter Rings
+    for (const rg of this.rings) {
+      const t = rg.life / rg.maxLife;
+      const rad = 6 + (rg.maxR - 6) * (1 - Math.pow(1 - t, 3));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, sp.life / 0.35);
-      ctx.fillStyle = sp.color;
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = Math.max(1.5, 4.5 * (1 - t));
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2);
+      ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 8. 3D Spinning Crystal Shards
+    for (const sh of this.shards) {
+      const alpha = Math.max(0, 1 - sh.life / sh.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.fillStyle = sh.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.size);
+      ctx.lineTo(sh.size * 0.78, 0.2 * sh.size);
+      ctx.lineTo(-sh.size * 0.65, sh.size * 0.8);
+      ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
 
-    // Floating +1 popups
+    // 9. Floating +1 Popups
     for (const pop of this.popups) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, pop.life * 1.6);
-      ctx.font = '800 15px Fredoka, Nunito, sans-serif';
+      ctx.font = '800 14px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.strokeText(pop.text, pop.x, pop.y);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();

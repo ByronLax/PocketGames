@@ -208,11 +208,91 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'bubble-pop') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs><linearGradient id="bp-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#9be2ff" /><stop offset="100%" stopColor="#e9d8ff" /></linearGradient></defs>
+        <defs>
+          <linearGradient id="bp-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#1e1b4b" />
+            <stop offset="52%" stopColor="#312e81" />
+            <stop offset="100%" stopColor="#4c1d95" />
+          </linearGradient>
+          <radialGradient id="bp-orb-r" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stopColor="#ffe4ea" />
+            <stop offset="32%" stopColor="#ff5d8f" />
+            <stop offset="76%" stopColor="#e11d48" />
+            <stop offset="100%" stopColor="#881337" />
+          </radialGradient>
+          <radialGradient id="bp-orb-b" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stopColor="#e0f7ff" />
+            <stop offset="32%" stopColor="#38bdf8" />
+            <stop offset="76%" stopColor="#0284c7" />
+            <stop offset="100%" stopColor="#0c4a6e" />
+          </radialGradient>
+          <radialGradient id="bp-orb-y" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stopColor="#fefce8" />
+            <stop offset="32%" stopColor="#facc15" />
+            <stop offset="76%" stopColor="#d97706" />
+            <stop offset="100%" stopColor="#78350f" />
+          </radialGradient>
+          <radialGradient id="bp-orb-g" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stopColor="#dcfce7" />
+            <stop offset="32%" stopColor="#4ade80" />
+            <stop offset="76%" stopColor="#16a34a" />
+            <stop offset="100%" stopColor="#14532d" />
+          </radialGradient>
+          <radialGradient id="bp-orb-p" cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stopColor="#fae8ff" />
+            <stop offset="32%" stopColor="#d946ef" />
+            <stop offset="76%" stopColor="#9333ea" />
+            <stop offset="100%" stopColor="#4c1d95" />
+          </radialGradient>
+        </defs>
         <rect width="240" height="128" rx="0" fill="url(#bp-bg)" />
-        <circle cx="74" cy="36" r="18" fill="#ff4d6d" /><circle cx="112" cy="36" r="18" fill="#38bdf8" /><circle cx="150" cy="36" r="18" fill="#facc15" /><circle cx="131" cy="68" r="18" fill="#4ade80" /><circle cx="93" cy="68" r="18" fill="#c084fc" />
-        <line x1="120" y1="114" x2="152" y2="82" stroke="#ffffff" strokeWidth="3" strokeDasharray="5 5" />
-        <circle cx="120" cy="110" r="14" fill="#ff4d6d" stroke="#fff" strokeWidth="2.5" />
+        <circle cx="52" cy="24" r="34" fill="rgba(56,189,248,0.12)" />
+        <circle cx="192" cy="94" r="42" fill="rgba(236,72,153,0.14)" />
+        {/* Drop shadows */}
+        <circle cx="74" cy="37" r="18" fill="rgba(15,23,42,0.36)" />
+        <circle cx="112" cy="37" r="18" fill="rgba(15,23,42,0.36)" />
+        <circle cx="150" cy="37" r="18" fill="rgba(15,23,42,0.36)" />
+        <circle cx="93" cy="69" r="18" fill="rgba(15,23,42,0.36)" />
+        <circle cx="131" cy="69" r="18" fill="rgba(15,23,42,0.36)" />
+        {/* 3D Glass Spheres */}
+        <g>
+          <circle cx="74" cy="34" r="18" fill="url(#bp-orb-r)" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+          <ellipse cx="68" cy="27" rx="6.2" ry="3.4" transform="rotate(-32 68 27)" fill="rgba(255,255,255,0.86)" />
+          <circle cx="63" cy="33" r="1.8" fill="rgba(255,255,255,0.72)" />
+          <path d="M68 47 A13 13 0 0 0 85 40" fill="none" stroke="rgba(255,205,220,0.55)" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        <g>
+          <circle cx="112" cy="34" r="18" fill="url(#bp-orb-b)" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+          <ellipse cx="106" cy="27" rx="6.2" ry="3.4" transform="rotate(-32 106 27)" fill="rgba(255,255,255,0.86)" />
+          <circle cx="101" cy="33" r="1.8" fill="rgba(255,255,255,0.72)" />
+          <path d="M106 47 A13 13 0 0 0 123 40" fill="none" stroke="rgba(186,230,253,0.6)" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        <g>
+          <circle cx="150" cy="34" r="18" fill="url(#bp-orb-y)" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+          <ellipse cx="144" cy="27" rx="6.2" ry="3.4" transform="rotate(-32 144 27)" fill="rgba(255,255,255,0.88)" />
+          <circle cx="139" cy="33" r="1.8" fill="rgba(255,255,255,0.74)" />
+          <path d="M144 47 A13 13 0 0 0 161 40" fill="none" stroke="rgba(254,240,138,0.6)" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        <g>
+          <circle cx="93" cy="66" r="18" fill="url(#bp-orb-p)" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+          <ellipse cx="87" cy="59" rx="6.2" ry="3.4" transform="rotate(-32 87 59)" fill="rgba(255,255,255,0.86)" />
+          <circle cx="82" cy="65" r="1.8" fill="rgba(255,255,255,0.72)" />
+          <path d="M87 79 A13 13 0 0 0 104 72" fill="none" stroke="rgba(245,208,254,0.58)" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        <g>
+          <circle cx="131" cy="66" r="18" fill="url(#bp-orb-g)" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+          <ellipse cx="125" cy="59" rx="6.2" ry="3.4" transform="rotate(-32 125 59)" fill="rgba(255,255,255,0.86)" />
+          <circle cx="120" cy="65" r="1.8" fill="rgba(255,255,255,0.72)" />
+          <path d="M125 79 A13 13 0 0 0 142 72" fill="none" stroke="rgba(187,247,208,0.58)" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        {/* Pearl trajectory + 3D shooter */}
+        <circle cx="136" cy="98" r="2.8" fill="#fff" opacity="0.9" />
+        <circle cx="147" cy="89" r="2.5" fill="#fff" opacity="0.78" />
+        <circle cx="158" cy="80" r="2.2" fill="#fff" opacity="0.64" />
+        <circle cx="168" cy="66" r="15" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.8" strokeDasharray="4 3" />
+        <ellipse cx="120" cy="122" rx="26" ry="8" fill="#334155" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" />
+        <circle cx="120" cy="110" r="14" fill="url(#bp-orb-r)" stroke="#fff" strokeWidth="2" />
+        <ellipse cx="115" cy="105" rx="4.6" ry="2.4" transform="rotate(-32 115 105)" fill="rgba(255,255,255,0.88)" />
       </svg>
     );
   }
@@ -232,13 +312,45 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'brick-breaker') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <rect width="240" height="128" rx="0" fill="#101428" />
-        <rect x="34" y="18" width="48" height="22" rx="6" fill="#f43f5e" />
-        <rect x="96" y="18" width="48" height="22" rx="6" fill="#facc15" />
-        <rect x="158" y="18" width="48" height="22" rx="6" fill="#38bdf8" />
-        <rect x="64" y="48" width="48" height="22" rx="6" fill="#a855f7" />
-        <rect x="126" y="48" width="48" height="22" rx="6" fill="#22c55e" />
-        <circle cx="120" cy="104" r="7" fill="#fff" /><circle cx="136" cy="88" r="6" fill="#fff" opacity="0.8" />
+        <defs>
+          <linearGradient id="brk-bg" x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0%" stopColor="#090d1e" />
+            <stop offset="55%" stopColor="#161f42" />
+            <stop offset="100%" stopColor="#0b1024" />
+          </linearGradient>
+          <radialGradient id="brk-ball" cx="35%" cy="32%" r="65%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="45%" stopColor="#bae6fd" />
+            <stop offset="100%" stopColor="#0284c7" />
+          </radialGradient>
+        </defs>
+        <rect width="240" height="128" rx="0" fill="url(#brk-bg)" />
+        {/* 3D Faceted Crystal Bricks */}
+        {[
+          { x: 28, y: 16, top: '#fda4af', mid: '#f43f5e', bot: '#9f1239', hp: '12' },
+          { x: 94, y: 16, top: '#fde047', mid: '#eab308', bot: '#854d0e', hp: '18' },
+          { x: 160, y: 16, top: '#7dd3fc', mid: '#0ea5e9', bot: '#075985', hp: '9' },
+          { x: 61, y: 46, top: '#d8b4fe', mid: '#a855f7', bot: '#581c87', hp: '15' },
+          { x: 127, y: 46, top: '#86efac', mid: '#22c55e', bot: '#14532d', hp: '7' },
+        ].map((b, i) => (
+          <g key={i}>
+            <rect x={b.x} y={b.y + 4} width="52" height="22" rx="6" fill={b.bot} />
+            <rect x={b.x} y={b.y} width="52" height="21" rx="6" fill={b.mid} stroke={b.top} strokeWidth="1.2" />
+            <rect x={b.x + 4} y={b.y + 2.5} width="44" height="5" rx="2.5" fill="rgba(255,255,255,0.38)" />
+            <rect x={b.x + 15} y={b.y + 5} width="22" height="11" rx="5.5" fill="rgba(15,23,42,0.42)" />
+            <text x={b.x + 26} y={b.y + 13.5} textAnchor="middle" fill="#fff" fontSize="8.5" fontWeight="900">{b.hp}</text>
+          </g>
+        ))}
+        {/* Tapered Plasma Comet Trail & 3D Energy Balls */}
+        <path d="M120 116 L154 74" stroke="rgba(56,189,248,0.32)" strokeWidth="10" strokeLinecap="round" />
+        <path d="M128 106 L154 74" stroke="rgba(186,230,253,0.75)" strokeWidth="4.5" strokeLinecap="round" />
+        <circle cx="154" cy="74" r="9.5" fill="rgba(56,189,248,0.28)" />
+        <circle cx="154" cy="74" r="6.2" fill="url(#brk-ball)" />
+        <circle cx="137" cy="95" r="5" fill="url(#brk-ball)" opacity="0.9" />
+        {/* 3D Sci-Fi Turret Cannon */}
+        <rect x="114" y="106" width="12" height="14" rx="4" transform="rotate(34 120 118)" fill="#64748b" stroke="#bae6fd" strokeWidth="1.2" />
+        <ellipse cx="120" cy="121" rx="18" ry="7" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
+        <circle cx="120" cy="119" r="5.5" fill="#38bdf8" />
       </svg>
     );
   }
@@ -257,11 +369,76 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'parking-jam') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <rect width="240" height="128" rx="0" fill="#334155" />
-        <rect x="44" y="50" width="76" height="32" rx="10" fill="#f43f5e" />
-        <rect x="134" y="18" width="32" height="72" rx="10" fill="#38bdf8" />
-        <rect x="176" y="44" width="32" height="66" rx="10" fill="#facc15" />
-        <rect x="230" y="48" width="10" height="36" fill="#22c55e" />
+        {/* 3D Sidewalk Curb & Asphalt Lot */}
+        <rect width="240" height="128" rx="0" fill="#64748b" />
+        <rect x="12" y="10" width="214" height="108" rx="12" fill="#334155" stroke="#94a3b8" strokeWidth="3" />
+        {/* Parking Bay Lines */}
+        <g stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeDasharray="5 4">
+          <line x1="82" y1="14" x2="82" y2="114" />
+          <line x1="132" y1="14" x2="132" y2="114" />
+          <line x1="182" y1="14" x2="182" y2="114" />
+        </g>
+        {/* EXIT road & boom gate */}
+        <rect x="220" y="44" width="20" height="40" fill="#334155" />
+        <path d="M225 58 L232 64 L225 70" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="223" y="40" width="5" height="10" rx="2" fill="#ef4444" stroke="#fff" strokeWidth="1" />
+
+        {/* 3D Red Hero Sports Coupe (Horizontal) */}
+        <g transform="translate(26, 47)">
+          <rect x="2" y="6" width="76" height="30" rx="9" fill="rgba(15,23,42,0.45)" />
+          <rect x="11" y="-2" width="12" height="5" rx="2" fill="#0f172a" />
+          <rect x="53" y="-2" width="12" height="5" rx="2" fill="#0f172a" />
+          <rect x="11" y="29" width="12" height="5" rx="2" fill="#0f172a" />
+          <rect x="53" y="29" width="12" height="5" rx="2" fill="#0f172a" />
+          <rect x="0" y="4" width="76" height="28" rx="9" fill="#9f1239" />
+          <rect x="0" y="0" width="76" height="27" rx="9" fill="#f43f5e" stroke="#fda4af" strokeWidth="1" />
+          <rect x="6" y="10" width="64" height="3" fill="rgba(255,255,255,0.85)" />
+          <rect x="6" y="15" width="64" height="3" fill="rgba(255,255,255,0.85)" />
+          <rect x="4" y="4" width="5" height="19" rx="2" fill="#881337" />
+          <rect x="18" y="4" width="40" height="19" rx="6" fill="#0f172a" />
+          <polygon points="48,5 56,7 56,20 48,22" fill="#38bdf8" opacity="0.45" />
+          <rect x="23" y="5.5" width="24" height="16" rx="4" fill="#fb7185" />
+          <text x="35" y="16.5" textAnchor="middle" fill="#fef08a" fontSize="9.5" fontWeight="900">★</text>
+          <rect x="73" y="4" width="3.5" height="5" rx="1.5" fill="#fef08a" />
+          <rect x="73" y="18" width="3.5" height="5" rx="1.5" fill="#fef08a" />
+        </g>
+
+        {/* 3D Blue City Tour Bus (Vertical, 3-cell) */}
+        <g transform="translate(114, 16)">
+          <rect x="3" y="5" width="34" height="86" rx="8" fill="rgba(15,23,42,0.45)" />
+          <rect x="-2" y="12" width="5" height="11" rx="2" fill="#0f172a" />
+          <rect x="31" y="12" width="5" height="11" rx="2" fill="#0f172a" />
+          <rect x="-2" y="63" width="5" height="11" rx="2" fill="#0f172a" />
+          <rect x="31" y="63" width="5" height="11" rx="2" fill="#0f172a" />
+          <rect x="0" y="4" width="34" height="84" rx="7" fill="#0369a1" />
+          <rect x="0" y="0" width="34" height="82" rx="7" fill="#38bdf8" stroke="#bae6fd" strokeWidth="1" />
+          <rect x="4" y="4" width="26" height="11" rx="4" fill="#0f172a" />
+          <rect x="6" y="5" width="22" height="3" rx="1.5" fill="#facc15" opacity="0.9" />
+          {/* Segmented bus windows & rooftop AC units */}
+          {[19, 33, 47, 61].map((wy) => (
+            <g key={wy}>
+              <rect x="2.5" y={wy} width="4" height="10" rx="1.5" fill="#0f172a" />
+              <rect x="27.5" y={wy} width="4" height="10" rx="1.5" fill="#0f172a" />
+            </g>
+          ))}
+          <rect x="7" y="17" width="20" height="58" rx="4" fill="#7dd3fc" opacity="0.55" />
+          <rect x="10" y="23" width="14" height="16" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
+          <rect x="10" y="47" width="14" height="16" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
+        </g>
+
+        {/* 3D Yellow NYC Taxi (Vertical, 2-cell) */}
+        <g transform="translate(164, 42)">
+          <rect x="3" y="5" width="32" height="62" rx="8" fill="rgba(15,23,42,0.45)" />
+          <rect x="-2" y="9" width="5" height="10" rx="2" fill="#0f172a" />
+          <rect x="29" y="9" width="5" height="10" rx="2" fill="#0f172a" />
+          <rect x="-2" y="43" width="5" height="10" rx="2" fill="#0f172a" />
+          <rect x="29" y="43" width="5" height="10" rx="2" fill="#0f172a" />
+          <rect x="0" y="4" width="32" height="60" rx="8" fill="#b45309" />
+          <rect x="0" y="0" width="32" height="58" rx="8" fill="#facc15" stroke="#fef08a" strokeWidth="1" />
+          <rect x="5" y="13" width="22" height="34" rx="5" fill="#0f172a" />
+          <rect x="7" y="21" width="18" height="20" rx="3.5" fill="#fde047" />
+          <rect x="10" y="28" width="12" height="6" rx="2" fill="#1e293b" stroke="#fff" strokeWidth="0.8" />
+        </g>
       </svg>
     );
   }

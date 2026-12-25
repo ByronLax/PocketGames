@@ -215,8 +215,29 @@
 
 .pj-home-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
+}
+
+.pj-level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-height: 270px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.pj-lvl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--pj-card);
+  border: 1.5px solid var(--pj-border);
+  font-family: var(--pg-font-display, 'Fredoka', sans-serif);
+  font-size: 1.15rem;
 }
 
 .pj-sec-btn {
