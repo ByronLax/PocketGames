@@ -6,6 +6,7 @@
 export class TileMatchAudio {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxEcho: DelayNode | null = null;
   private bgmGain: GainNode | null = null;
   private bgmFilter: BiquadFilterNode | null = null;
   private activeNodes = new Set<AudioNode>();
@@ -83,16 +84,28 @@ export class TileMatchAudio {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.isGlobalMuted() ? 0 : this.getSfxVolume() * 0.85;
+      this.sfxGain.gain.value = this.isGlobalMuted() ? 0 : this.getSfxVolume() * 0.88;
       this.sfxGain.connect(this.ctx.destination);
+
+      this.sfxEcho = this.ctx.createDelay(0.4);
+      this.sfxEcho.delayTime.value = 0.16;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.22;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.18;
+      this.sfxGain.connect(this.sfxEcho);
+      this.sfxEcho.connect(fb);
+      fb.connect(this.sfxEcho);
+      this.sfxEcho.connect(wet);
+      wet.connect(this.ctx.destination);
 
       this.bgmFilter = this.ctx.createBiquadFilter();
       this.bgmFilter.type = 'lowpass';
-      this.bgmFilter.frequency.value = 1000;
-      this.bgmFilter.Q.value = 0.6;
+      this.bgmFilter.frequency.value = 1650;
+      this.bgmFilter.Q.value = 0.65;
 
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = this.isGlobalMuted() ? 0 : this.getBgmVolume() * 0.36;
+      this.bgmGain.gain.value = this.isGlobalMuted() ? 0 : this.getBgmVolume() * 0.42;
       this.bgmFilter.connect(this.bgmGain);
       this.bgmGain.connect(this.ctx.destination);
     }
@@ -119,21 +132,24 @@ export class TileMatchAudio {
       const idx = this.bgmStep % TileMatchAudio.MELODY.length;
       this.bgmStep++;
 
+      const chord = TileMatchAudio.CHORDS[Math.floor(idx / 8) % TileMatchAudio.CHORDS.length];
+      const pitchShift =
+        this.themeId === 'bakery-pastel' ? 1.122 : this.themeId === 'sky-meadow' ? 1.059 : this.themeId === 'midnight-zen' ? 0.891 : 1.0;
+
       if (idx % 8 === 0) {
-        const chord = TileMatchAudio.CHORDS[Math.floor(idx / 8) % TileMatchAudio.CHORDS.length];
-        const pitchShift =
-          this.themeId === 'sweet-bakery' ? 1.122 : this.themeId === 'sky-meadow' ? 1.189 : this.themeId === 'midnight-zen' ? 0.891 : 1.0;
         chord.forEach((f, i) => {
-          this.playBgmTone(ctx, f * pitchShift, 3.6, i * 0.04, i === 0 ? 0.14 : 0.08, 0.5);
+          this.playBgmTone(ctx, f * pitchShift, 2.4, i * 0.03, i === 0 ? 0.14 : 0.08, 0.18);
         });
+      }
+      if (idx % 4 === 0 || idx % 4 === 2) {
+        this.playBgmTone(ctx, chord[idx % 4 === 0 ? 0 : 1] * 0.5 * pitchShift, 0.28, 0, 0.12, 0.015);
       }
       const mel = TileMatchAudio.MELODY[idx];
       if (mel !== null) {
-        const pitchShift =
-          this.themeId === 'sweet-bakery' ? 1.122 : this.themeId === 'sky-meadow' ? 1.189 : this.themeId === 'midnight-zen' ? 0.891 : 1.0;
-        this.playBgmTone(ctx, mel * pitchShift, 1.1, 0, 0.13, 0.025);
+        this.playBgmTone(ctx, mel * pitchShift, 0.65, 0, 0.14, 0.014);
+        this.playBgmTone(ctx, mel * pitchShift * 2, 0.2, 0, 0.045, 0.008);
       }
-    }, 450);
+    }, 295);
   }
 
   private playBgmTone(
@@ -238,9 +254,11 @@ export class TileMatchAudio {
 
   playMatch(combo = 1): void {
     const root = 523.25 * Math.pow(1.06, Math.min(combo - 1, 6));
-    this.playTone(root, root * 1.02, 0.16, 0, 'triangle', 0.24);
-    this.playTone(root * 1.25, root * 1.26, 0.18, 0.055, 'triangle', 0.22);
-    this.playTone(root * 1.5, root * 1.52, 0.24, 0.11, 'sine', 0.24);
+    this.playTone(150, 56, 0.11, 0, 'sine', 0.24);
+    this.playTone(root, root * 1.02, 0.18, 0, 'triangle', 0.26);
+    this.playTone(root * 1.25, root * 1.26, 0.2, 0.048, 'triangle', 0.24);
+    this.playTone(root * 1.5, root * 1.52, 0.26, 0.096, 'sine', 0.26);
+    this.playTone(root * 2, root * 2.02, 0.24, 0.14, 'sine', 0.16);
   }
 
   playWin(): void {

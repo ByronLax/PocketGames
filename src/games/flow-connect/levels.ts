@@ -21,16 +21,16 @@ export interface FlowLevel {
 export const TOTAL_FLOW_LEVELS = 120;
 
 export const PIPE_COLORS = [
-  '#ff4d6d', // Ruby Coral
-  '#38bdf8', // Sky Sapphire
-  '#4ade80', // Emerald Mint
-  '#facc15', // Honey Gold
-  '#c084fc', // Amethyst Violet
-  '#fb923c', // Tangerine Blaze
-  '#f472b6', // Bubblegum Rose
-  '#2dd4bf', // Tropical Teal
-  '#a3e635', // Electric Lime
-  '#818cf8', // Royal Indigo
+  '#ff2454', // Blazing Ruby
+  '#00d8ff', // Electric Cyan
+  '#00f068', // Neon Emerald
+  '#ffd900', // Liquid Gold
+  '#bd3bff', // Cyber Violet
+  '#ff7300', // Plasma Orange
+  '#ff2ba6', // Hot Magenta
+  '#00f5d4', // Hyper Aqua
+  '#b4ff00', // Laser Lime
+  '#6366ff', // Royal Cobalt
 ];
 
 function mulberry32(seed: number): () => number {

@@ -611,17 +611,203 @@
 }
 
 .tm-root::before {
-  background-image:
-    radial-gradient(circle at 18% 15%, rgba(255, 255, 255, 0.5) 0 42px, transparent 72px),
-    radial-gradient(circle at 82% 20%, rgba(255, 255, 255, 0.42) 0 36px, transparent 64px),
-    radial-gradient(circle at 50% 8%, rgba(254, 249, 195, 0.36) 0 90px, transparent 150px);
+  background-image: var(--tm-bg-img);
+  background-size: cover;
+  background-position: center;
+  filter: saturate(1.18) contrast(1.05);
 }
 
 .tm-root::after {
-  background-repeat: no-repeat;
-  background-position: bottom center;
-  background-size: 100% auto;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 108 Q105 56 215 98 T400 84 L400 180 L0 180 Z' fill='rgba(34,197,94,0.18)'/%3E%3Cpath d='M0 136 Q135 96 265 134 T400 122 L400 180 L0 180 Z' fill='rgba(16,185,129,0.22)'/%3E%3C/svg%3E");
+  background: radial-gradient(circle at 50% 42%, rgba(12, 8, 42, 0.06) 0%, rgba(8, 5, 32, 0.42) 100%);
+}
+
+/* Vibrant Royal Zen Shrine UI Overhaul */
+.tm-root.tm-dark .tm-chip {
+  background: rgba(18, 16, 62, 0.84);
+  border: 2px solid #ffd43b;
+  color: #fff5b8;
+}
+
+.tm-root.tm-dark .tm-title {
+  font-size: clamp(2.4rem, 9vw, 3.2rem);
+  background: linear-gradient(180deg, #ffffff 10%, #fff28a 46%, #00e676 78%, #00c6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 #0a3b2e) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.56));
+}
+
+.tm-root.tm-dark .tm-sub {
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 2px 8px rgba(8, 5, 32, 0.9);
+}
+
+.tm-root.tm-dark .tm-hero-tiles {
+  background: rgba(18, 14, 62, 0.84);
+  border: 3.5px solid #ffd43b;
+  box-shadow: 0 8px 0 #7a3e00, 0 20px 40px rgba(0, 0, 0, 0.48);
+}
+
+.tm-hero-tile {
+  border: 2px solid #ff7300;
+  box-shadow: 0 6px 0 #993800, 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+
+.tm-hero-tile:nth-child(2) {
+  border-color: #ff2ba6;
+  box-shadow: 0 6px 0 #8a004e, 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+
+.tm-hero-tile:nth-child(3) {
+  border-color: #00d8ff;
+  box-shadow: 0 6px 0 #00588a, 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+
+.tm-play-cta {
+  background: linear-gradient(180deg, #ff54b8 0%, #f5167b 52%, #c90066 100%);
+  border: 2.5px solid #fff3b0;
+  box-shadow: 0 7px 0 #7a003e, 0 16px 32px rgba(255, 22, 123, 0.5), inset 0 3px 0 rgba(255, 255, 255, 0.52);
+  text-shadow: 0 2px 4px rgba(74, 0, 38, 0.65);
+}
+
+.tm-root.tm-dark .tm-pill-btn,
+.tm-root.tm-dark .tm-lobby-tile {
+  background: rgba(18, 14, 62, 0.86);
+  border: 2px solid rgba(255, 212, 59, 0.56);
+  color: #ffffff;
+  box-shadow: 0 5px 0 rgba(8, 5, 32, 0.72);
+}
+
+.tm-root.tm-dark .tm-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.62);
+  color: #ffffff;
+  background: linear-gradient(180deg, #00c6ff 0%, #0072e5 100%);
+  box-shadow: 0 4px 0 #00418a, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.tm-root.tm-dark .tm-level-pill {
+  background: linear-gradient(180deg, rgba(28, 18, 86, 0.9), rgba(14, 9, 52, 0.94));
+  border: 2.5px solid #ffd43b;
+  color: #fff6cc;
+  box-shadow: 0 4px 0 rgba(10, 6, 36, 0.72);
+}
+
+.tm-dock {
+  background: rgba(14, 10, 48, 0.72);
+  border-top: 2px solid rgba(255, 212, 59, 0.45);
+}
+
+.tm-root.tm-dark .tm-dock-btn {
+  border: 2px solid rgba(255, 255, 255, 0.62);
+  color: #ffffff;
+  font-weight: 900;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.tm-root.tm-dark .tm-dock-btn.tm-dock-undo {
+  background: linear-gradient(180deg, #00d8ff 0%, #0077e6 100%);
+  box-shadow: 0 5px 0 #004494, inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.tm-root.tm-dark .tm-dock-btn.tm-dock-hint {
+  background: linear-gradient(180deg, #ffd400 0%, #ff7300 100%);
+  box-shadow: 0 5px 0 #993800, inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.tm-root.tm-dark .tm-dock-btn.tm-dock-shuffle {
+  background: linear-gradient(180deg, #c084fc 0%, #7c3aed 100%);
+  box-shadow: 0 5px 0 #4c1d95, inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}
+
+.tm-root.tm-dark .tm-dock-btn.tm-dock-restart {
+  background: linear-gradient(180deg, #ff4788 0%, #c90452 100%);
+  box-shadow: 0 5px 0 #70002d, inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}
+
+.tm-root.tm-dark .tm-card {
+  background: linear-gradient(180deg, #221564 0%, #110a3b 100%);
+  border: 3px solid #ffd43b;
+}
+
+.tm-card.tm-card-banner {
+  padding: 0;
+  overflow: hidden;
+}
+
+.tm-res-hero {
+  padding: 20px 18px 16px;
+  text-align: center;
+  border-bottom: 3px solid #ffd43b;
+}
+
+.tm-res-hero.is-win {
+  background: linear-gradient(135deg, #00e676 0%, #00b8ff 52%, #a33bff 100%);
+}
+
+.tm-res-hero.is-fail {
+  background: linear-gradient(135deg, #ff2454 0%, #ff7b00 100%);
+}
+
+.tm-res-stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tm-res-star {
+  font-size: 2.1rem;
+  color: #ffd400;
+  text-shadow: 0 4px 0 #994800, 0 0 18px rgba(255, 212, 0, 0.9);
+  animation: tm-star-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) var(--d, 0ms) backwards;
+}
+
+@keyframes tm-star-pop {
+  from { opacity: 0; transform: scale(0.2) rotate(-26deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.tm-res-kicker {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #fff6cc;
+}
+
+.tm-res-title {
+  margin: 0;
+  font-family: var(--pg-font-display, 'Fredoka', ui-rounded, sans-serif);
+  font-size: 1.65rem;
+  color: #ffffff;
+  text-shadow: 0 3px 0 rgba(30, 8, 64, 0.55);
+}
+
+.tm-res-sub {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #fff6d6;
+}
+
+.tm-res-body {
+  padding: 16px 18px 18px;
+}
+
+.tm-btn-primary {
+  background: linear-gradient(180deg, #ff54b8 0%, #f5167b 52%, #c90066 100%);
+  border: 2px solid #fff3b0;
+  box-shadow: 0 5px 0 #7a003e, inset 0 2px 0 rgba(255, 255, 255, 0.48) !important;
+}
+
+.tm-btn-revive {
+  background: linear-gradient(180deg, #ffd400 0%, #ff7300 100%);
+  border: 2px solid #fff9c4;
+  color: #2e0e00;
+  box-shadow: 0 5px 0 #8a3800, inset 0 2px 0 rgba(255, 255, 255, 0.6);
 }
 
 

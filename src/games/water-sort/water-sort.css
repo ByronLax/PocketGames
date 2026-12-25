@@ -1531,17 +1531,181 @@
 }
 
 .ws-root::before {
-  background-image:
-    radial-gradient(circle at 16% 14%, rgba(255, 255, 255, 0.36) 0 44px, transparent 74px),
-    radial-gradient(circle at 84% 18%, rgba(255, 255, 255, 0.3) 0 38px, transparent 68px),
-    radial-gradient(circle at 50% 8%, rgba(255, 255, 255, 0.22) 0 90px, transparent 155px);
+  background-image: var(--ws-bg-img);
+  background-size: cover;
+  background-position: center;
+  filter: saturate(1.18) contrast(1.05);
 }
 
 .ws-root::after {
-  background-repeat: no-repeat;
-  background-position: bottom center;
-  background-size: 100% auto;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 116 Q110 72 225 110 T400 96 L400 180 L0 180 Z' fill='rgba(255,255,255,0.12)'/%3E%3Cpath d='M0 142 Q145 106 280 140 T400 130 L400 180 L0 180 Z' fill='rgba(56,189,248,0.14)'/%3E%3C/svg%3E");
+  background: radial-gradient(circle at 50% 42%, rgba(10, 8, 42, 0.08) 0%, rgba(8, 5, 32, 0.44) 100%);
+}
+
+/* Enchanted Alchemy Lagoon Vibrant UI Overhaul */
+.ws-mode-chip {
+  background: rgba(18, 14, 62, 0.84);
+  border: 2px solid #00f5d4;
+  color: #a6fff4;
+}
+
+.ws-logo-title {
+  font-size: clamp(2.4rem, 9vw, 3.2rem);
+  background: linear-gradient(180deg, #ffffff 10%, #a6fff4 46%, #00d8ff 76%, #ff47b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 #260854) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.56));
+}
+
+.ws-logo-sub {
+  color: #f0f9ff;
+  font-weight: 800;
+  text-shadow: 0 2px 8px rgba(8, 5, 32, 0.92);
+}
+
+.ws-hero-showcase {
+  background: rgba(16, 14, 60, 0.82);
+  border: 3.5px solid #ffd43b;
+  box-shadow: 0 8px 0 #7a3e00, 0 22px 44px rgba(0, 0, 0, 0.52), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+}
+
+.ws-play-cta {
+  background: linear-gradient(180deg, #ff54b8 0%, #f5167b 52%, #c90066 100%);
+  border: 2.5px solid #fff3b0;
+  box-shadow: 0 7px 0 #7a003e, 0 16px 34px rgba(255, 22, 123, 0.52), inset 0 3px 0 rgba(255, 255, 255, 0.52);
+}
+
+.ws-play-cta:active {
+  box-shadow: 0 3px 0 #7a003e;
+}
+
+.ws-hub-btn,
+.ws-currency-pill,
+.ws-lobby-tile {
+  background: rgba(18, 14, 62, 0.86);
+  border: 2px solid rgba(255, 212, 59, 0.52);
+  color: #ffffff;
+  box-shadow: 0 5px 0 rgba(8, 5, 32, 0.72);
+}
+
+.ws-icon-circle {
+  border: 2px solid rgba(255, 255, 255, 0.62);
+  background: linear-gradient(180deg, #00c6ff 0%, #0072e5 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 0 #00418a, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.ws-level-pill {
+  background: linear-gradient(180deg, rgba(28, 18, 86, 0.92), rgba(14, 9, 52, 0.95));
+  border: 2.5px solid #ffd43b;
+  color: #fff6cc;
+  box-shadow: 0 5px 0 rgba(8, 5, 32, 0.75);
+}
+
+.ws-moves-sub {
+  color: #fff3b0;
+  font-weight: 800;
+  text-shadow: 0 2px 6px rgba(8, 5, 32, 0.9);
+}
+
+.ws-dock-btn {
+  border: 2px solid rgba(255, 255, 255, 0.64);
+  color: #ffffff;
+  box-shadow: 0 5px 0 rgba(8, 5, 32, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}
+
+.ws-dock-btn .ws-dock-label {
+  color: #ffffff;
+  font-weight: 900;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.ws-dock-btn.ws-dock-undo {
+  background: linear-gradient(180deg, #00d8ff 0%, #0077e6 100%);
+  box-shadow: 0 5px 0 #004494, inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.ws-dock-btn.ws-dock-hint {
+  background: linear-gradient(180deg, #ffd400 0%, #ff7300 100%);
+  box-shadow: 0 5px 0 #993800, inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.ws-dock-btn.ws-dock-tube {
+  background: linear-gradient(180deg, #00e676 0%, #00a854 100%);
+  box-shadow: 0 5px 0 #005c2e, inset 0 2px 0 rgba(255, 255, 255, 0.52);
+}
+
+.ws-dock-btn.ws-dock-restart {
+  background: linear-gradient(180deg, #ff4788 0%, #c90452 100%);
+  box-shadow: 0 5px 0 #70002d, inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}
+
+.ws-dock-btn.ws-dock-themes {
+  background: linear-gradient(180deg, #c084fc 0%, #7c3aed 100%);
+  box-shadow: 0 5px 0 #4c1d95, inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}
+
+.ws-modal,
+.ws-result-card {
+  background: linear-gradient(180deg, #221564 0%, #110a3b 100%);
+  border: 3px solid #ffd43b;
+}
+
+.ws-result-card.ws-result-banner {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ws-res-hero {
+  padding: 20px 18px 16px;
+  text-align: center;
+  background: linear-gradient(135deg, #00c6ff 0%, #a33bff 52%, #ff2ba6 100%);
+  border-bottom: 3px solid #ffd43b;
+}
+
+.ws-result-stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0;
+}
+
+.ws-res-star {
+  font-size: 2.15rem;
+  color: rgba(255, 255, 255, 0.25);
+  animation: ws-star-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) var(--d, 0ms) backwards;
+}
+
+.ws-res-star.is-lit {
+  color: #ffd400;
+  text-shadow: 0 4px 0 #994800, 0 0 18px rgba(255, 212, 0, 0.9);
+}
+
+@keyframes ws-star-pop {
+  from { opacity: 0; transform: scale(0.2) rotate(-25deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.ws-res-hero h2 {
+  margin: 0;
+  color: #ffffff;
+  text-shadow: 0 3px 0 rgba(30, 8, 64, 0.55);
+}
+
+.ws-res-hero .ws-result-sub {
+  margin: 4px 0 0;
+  color: #fff6cc;
+  font-weight: 800;
+}
+
+.ws-res-body {
+  padding: 16px 18px 18px;
+}
+
+.ws-btn-primary {
+  background: linear-gradient(180deg, #ff54b8 0%, #f5167b 52%, #c90066 100%);
+  border: 2px solid #fff3b0;
+  box-shadow: 0 5px 0 #7a003e, inset 0 2px 0 rgba(255, 255, 255, 0.48);
 }
 
 

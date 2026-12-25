@@ -9,8 +9,11 @@ import type { BbBlockStyleId } from './themes';
 export class BlockBlastAudio {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxEcho: DelayNode | null = null;
+  private sfxEchoFb: GainNode | null = null;
   private bgmGain: GainNode | null = null;
   private bgmFilter: BiquadFilterNode | null = null;
+  private noiseBuf: AudioBuffer | null = null;
   private activeNodes = new Set<AudioNode>();
   private bgmTimerId: number | null = null;
   private bgmStep = 0;
@@ -117,21 +120,41 @@ export class BlockBlastAudio {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.isGlobalMuted()
         ? 0
-        : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.85;
+        : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.9;
       this.sfxGain.connect(this.ctx.destination);
+
+      // Studio sparkle echo send for rich arcade chimes & blasts
+      this.sfxEcho = this.ctx.createDelay(0.45);
+      this.sfxEcho.delayTime.value = 0.16;
+      this.sfxEchoFb = this.ctx.createGain();
+      this.sfxEchoFb.gain.value = 0.22;
+      const echoWet = this.ctx.createGain();
+      echoWet.gain.value = 0.18;
+      this.sfxGain.connect(this.sfxEcho);
+      this.sfxEcho.connect(this.sfxEchoFb);
+      this.sfxEchoFb.connect(this.sfxEcho);
+      this.sfxEcho.connect(echoWet);
+      echoWet.connect(this.ctx.destination);
 
       this.bgmFilter = this.ctx.createBiquadFilter();
       this.bgmFilter.type = 'lowpass';
-      this.bgmFilter.frequency.value = 1150;
-      this.bgmFilter.Q.value = 0.65;
+      this.bgmFilter.frequency.value = 1650;
+      this.bgmFilter.Q.value = 0.7;
 
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.value = this.isGlobalMuted()
         ? 0
-        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.4;
+        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.45;
 
       this.bgmFilter.connect(this.bgmGain);
       this.bgmGain.connect(this.ctx.destination);
+
+      // Shared white-noise burst buffer for crisp hi-hat grooves & blast bursts
+      const nLen = Math.floor(this.ctx.sampleRate * 0.25);
+      const nb = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
+      const ch = nb.getChannelData(0);
+      for (let i = 0; i < nLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (nLen * 0.3));
+      this.noiseBuf = nb;
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
@@ -141,7 +164,7 @@ export class BlockBlastAudio {
 
   private ensureBgmLoop(): void {
     if (this.disposed || this.bgmTimerId !== null) return;
-    const stepMs = 365; // ~82 BPM warm cozy chillhop feel
+    const stepMs = 265; // ~113 BPM vibrant royal-arcade marimba & synth groove
     this.bgmTimerId = window.setInterval(() => {
       if (this.disposed || !this.canPlayBgm()) return;
       const ctx = this.ctx;
@@ -150,32 +173,104 @@ export class BlockBlastAudio {
       const idx = this.bgmStep % BlockBlastAudio.BGM_MELODY.length;
       this.bgmStep++;
 
-      // Warm strummed Rhodes pad chord every 8 steps
+      const chord =
+        BlockBlastAudio.BGM_CHORDS[
+          Math.floor(idx / 8) % BlockBlastAudio.BGM_CHORDS.length
+        ];
+
+      // Lush chord pad on bar downbeat
       if (idx % 8 === 0) {
-        const chord =
-          BlockBlastAudio.BGM_CHORDS[
-            Math.floor(idx / 8) % BlockBlastAudio.BGM_CHORDS.length
-          ];
         chord.forEach((freq, nIdx) => {
           this.playBgmNote(
             ctx,
             freq * this.themePitch,
-            2.9,
+            2.1,
             nIdx === 0 ? 'sine' : 'triangle',
-            nIdx === 0 ? 0.18 : 0.09,
-            nIdx * 0.035,
-            0.35
+            nIdx === 0 ? 0.16 : 0.085,
+            nIdx * 0.025,
+            0.14
           );
         });
       }
 
-      // Soft warm felt-piano melody pluck
+      // Bouncy bass pulse + soft kick thump on beats 0 & 4
+      if (idx % 4 === 0) {
+        this.playBgmNote(ctx, chord[0] * 0.5 * this.themePitch, 0.24, 'triangle', 0.17, 0, 0.01);
+        this.playBgmKick(ctx, 0.14);
+      } else if (idx % 4 === 2) {
+        // Off-beat bouncy octave bass + crisp hi-hat shaker
+        this.playBgmNote(ctx, chord[1] * 0.5 * this.themePitch, 0.18, 'sine', 0.11, 0, 0.01);
+        this.playBgmHat(ctx, 0.045);
+      } else if (idx % 2 === 1) {
+        this.playBgmHat(ctx, 0.024);
+      }
+
+      // Sparkling marimba/bell melody pluck
       const mel = BlockBlastAudio.BGM_MELODY[idx];
       if (mel !== null) {
-        this.playBgmNote(ctx, mel * this.themePitch, 0.95, 'sine', 0.15, 0, 0.025);
-        this.playBgmNote(ctx, mel * this.themePitch * 2, 0.22, 'triangle', 0.035, 0, 0.012);
+        this.playBgmNote(ctx, mel * this.themePitch, 0.55, 'triangle', 0.14, 0, 0.012);
+        this.playBgmNote(ctx, mel * this.themePitch * 2, 0.18, 'sine', 0.048, 0, 0.008);
+      } else if (idx % 4 === 3) {
+        // Sparkling arpeggio grace note
+        const arp = chord[(idx % 3) + 1] * 2;
+        this.playBgmNote(ctx, arp * this.themePitch, 0.2, 'sine', 0.055, 0, 0.01);
       }
     }, stepMs);
+  }
+
+  private playBgmKick(ctx: AudioContext, vol: number): void {
+    if (!this.bgmGain || this.disposed) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    osc.connect(g);
+    g.connect(this.bgmGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  private playBgmHat(ctx: AudioContext, vol: number): void {
+    if (!this.bgmGain || !this.noiseBuf || this.disposed) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 6200;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.bgmGain);
+    src.start(now);
+    src.stop(now + 0.05);
+  }
+
+  private playBlastNoise(vol = 0.26, dur = 0.18): void {
+    if (!this.canPlaySfx()) return;
+    const ctx = this.getContext();
+    if (!ctx || !this.sfxGain || !this.noiseBuf) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1800, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now);
+    src.stop(now + dur + 0.02);
   }
 
   private playBgmNote(
@@ -334,61 +429,66 @@ export class BlockBlastAudio {
   playClear(streak = 1, style: BbBlockStyleId = 'glossy'): void {
     const boost = Math.min(streak - 1, 6);
     const root = 440 * Math.pow(1.06, boost);
+    this.playBlastNoise(0.22, 0.16);
+    this.playTone(140, 52, 0.12, 0, 'sine', 0.28); // sub punch!
 
     if (style === 'candy') {
       [1, 1.25, 1.5, 1.8].forEach((mult, idx) => {
-        this.playTone(root * mult * 0.85, root * mult * 1.25, 0.095, idx * 0.045, 'sine', 0.22);
+        this.playTone(root * mult * 0.85, root * mult * 1.25, 0.11, idx * 0.042, 'sine', 0.24);
       });
     } else if (style === 'neon') {
       [1, 1.25, 1.5].forEach((mult, idx) => {
-        this.playTone(root * mult, root * mult * 1.12, 0.16, idx * 0.045, 'square', 0.11);
-        this.playTone(root * mult * 2, root * mult * 2, 0.12, idx * 0.045, 'sine', 0.1);
+        this.playTone(root * mult, root * mult * 1.12, 0.17, idx * 0.042, 'square', 0.12);
+        this.playTone(root * mult * 2, root * mult * 2, 0.14, idx * 0.042, 'sine', 0.12);
       });
     } else if (style === 'wood') {
       [1, 1.25, 1.5].forEach((mult, idx) => {
-        this.playTone(root * mult * 0.9, root * mult * 0.88, 0.14, idx * 0.04, 'triangle', 0.28);
-        this.playTone(root * mult * 1.8, root * mult * 1.75, 0.06, idx * 0.04, 'sine', 0.12);
+        this.playTone(root * mult * 0.9, root * mult * 0.88, 0.15, idx * 0.04, 'triangle', 0.3);
+        this.playTone(root * mult * 1.8, root * mult * 1.75, 0.07, idx * 0.04, 'sine', 0.14);
       });
     } else if (style === 'kawaii') {
       const hi = root * 1.5;
       [1, 1.2, 1.5, 2].forEach((mult, idx) => {
-        this.playTone(hi * mult, hi * mult, 0.24, idx * 0.045, 'sine', 0.18);
+        this.playTone(hi * mult, hi * mult, 0.26, idx * 0.042, 'sine', 0.2);
       });
     } else {
-      this.playTone(root, root * 1.02, 0.18, 0, 'triangle', 0.24);
-      this.playTone(root * 1.25, root * 1.26, 0.2, 0.045, 'triangle', 0.22);
-      this.playTone(root * 1.5, root * 1.52, 0.26, 0.09, 'sine', 0.24);
+      this.playTone(root, root * 1.02, 0.2, 0, 'triangle', 0.26);
+      this.playTone(root * 1.25, root * 1.26, 0.22, 0.042, 'triangle', 0.24);
+      this.playTone(root * 1.5, root * 1.52, 0.28, 0.084, 'sine', 0.26);
+      this.playTone(root * 2, root * 2.02, 0.22, 0.12, 'sine', 0.14);
     }
   }
 
   playCombo(intensity = 2, style: BbBlockStyleId = 'glossy'): void {
     const boost = Math.min(intensity, 7);
-    const root = 493.88 * Math.pow(1.055, boost);
-    const notes = [root, root * 1.25, root * 1.5, root * 2];
+    const root = 523.25 * Math.pow(1.055, boost);
+    const notes = [root, root * 1.25, root * 1.5, root * 2, root * 2.5];
+    this.playBlastNoise(0.32, 0.24);
+    this.playTone(165, 45, 0.18, 0, 'sine', 0.34);
 
     if (style === 'candy') {
       notes.forEach((f, idx) => {
-        this.playTone(f * 0.85, f * 1.25, 0.14, idx * 0.05, 'sine', 0.24);
+        this.playTone(f * 0.85, f * 1.25, 0.15, idx * 0.045, 'sine', 0.24);
       });
     } else if (style === 'neon') {
       notes.forEach((f, idx) => {
-        this.playTone(f, f * 1.08, 0.18, idx * 0.05, 'square', 0.12);
-        this.playTone(f * 2, f * 2.04, 0.14, idx * 0.05 + 0.015, 'sawtooth', 0.06);
+        this.playTone(f, f * 1.08, 0.19, idx * 0.045, 'square', 0.12);
+        this.playTone(f * 2, f * 2.04, 0.15, idx * 0.045 + 0.015, 'sawtooth', 0.07);
       });
     } else if (style === 'wood') {
       notes.forEach((f, idx) => {
-        this.playTone(f * 0.9, f * 0.88, 0.18, idx * 0.05, 'triangle', 0.3);
-        this.playTone(f * 1.8, f * 1.75, 0.08, idx * 0.05, 'sine', 0.12);
+        this.playTone(f * 0.9, f * 0.88, 0.19, idx * 0.045, 'triangle', 0.3);
+        this.playTone(f * 1.8, f * 1.75, 0.09, idx * 0.045, 'sine', 0.14);
       });
     } else if (style === 'kawaii') {
       notes.forEach((f, idx) => {
-        this.playTone(f * 1.5, f * 1.52, 0.26, idx * 0.05, 'sine', 0.2);
-        this.playTone(f * 3, f * 3, 0.14, idx * 0.05 + 0.015, 'sine', 0.07);
+        this.playTone(f * 1.5, f * 1.52, 0.26, idx * 0.045, 'sine', 0.21);
+        this.playTone(f * 3, f * 3, 0.14, idx * 0.045 + 0.015, 'sine', 0.08);
       });
     } else {
       notes.forEach((f, idx) => {
-        this.playTone(f, f * 1.01, 0.24, idx * 0.055, 'triangle', 0.24);
-        this.playTone(f * 2, f * 2, 0.16, idx * 0.055 + 0.015, 'sine', 0.09);
+        this.playTone(f, f * 1.01, 0.26, idx * 0.048, 'triangle', 0.25);
+        this.playTone(f * 2, f * 2, 0.18, idx * 0.048 + 0.012, 'sine', 0.11);
       });
     }
   }
@@ -443,7 +543,7 @@ export class BlockBlastAudio {
     }
     this.activeNodes.clear();
 
-    for (const bus of [this.sfxGain, this.bgmFilter, this.bgmGain]) {
+    for (const bus of [this.sfxGain, this.sfxEcho, this.sfxEchoFb, this.bgmFilter, this.bgmGain]) {
       if (bus) {
         try {
           bus.disconnect();
@@ -453,8 +553,11 @@ export class BlockBlastAudio {
       }
     }
     this.sfxGain = null;
+    this.sfxEcho = null;
+    this.sfxEchoFb = null;
     this.bgmFilter = null;
     this.bgmGain = null;
+    this.noiseBuf = null;
 
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

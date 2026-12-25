@@ -112,6 +112,7 @@ export interface BgThemeDef {
   particleType: 'bokeh' | 'bubbles' | 'petals' | 'fireflies' | 'dust' | 'sparkles';
   particleColor: string;
   cssGradient: string;
+  bgImage?: string;
   isLight?: boolean;
   scene?: 'rainbow' | 'candy' | 'mermaid' | 'garden' | 'strawberry';
 }

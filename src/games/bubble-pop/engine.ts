@@ -1,5 +1,6 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import {
   BUBBLE_COLS,
   BUBBLE_ROWS,
@@ -26,24 +27,24 @@ interface BubbleColorSpec {
 }
 
 const COLORS: BubbleColorSpec[] = [
-  // Ruby Berry
-  { hi: '#fff1f2', fill: '#fb7185', mid: '#f43f5e', shade: '#881337', rimBounce: '#fda4af' },
-  // Sapphire Aqua
-  { hi: '#f0f9ff', fill: '#38bdf8', mid: '#0284c7', shade: '#0c4a6e', rimBounce: '#7dd3fc' },
-  // Emerald Jelly
-  { hi: '#f0fdf4', fill: '#4ade80', mid: '#16a34a', shade: '#14532d', rimBounce: '#86efac' },
-  // Sunny Honey
-  { hi: '#fefce8', fill: '#facc15', mid: '#eab308', shade: '#78350f', rimBounce: '#fef08a' },
-  // Amethyst Grape
-  { hi: '#faf5ff', fill: '#c084fc', mid: '#9333ea', shade: '#3b0764', rimBounce: '#e9d5ff' },
-  // Tangerine Candy
-  { hi: '#fff7ed', fill: '#fb923c', mid: '#ea580c', shade: '#7c2d12', rimBounce: '#fed7aa' },
+  // Blazing Ruby Berry
+  { hi: '#fff0f3', fill: '#ff2454', mid: '#e6003a', shade: '#7a0024', rimBounce: '#ff99b0' },
+  // Electric Sapphire Aqua
+  { hi: '#ecfbff', fill: '#00c6ff', mid: '#0084ff', shade: '#003b8c', rimBounce: '#8ceeff' },
+  // Neon Emerald Jelly
+  { hi: '#ebfff2', fill: '#00ed64', mid: '#00b844', shade: '#005922', rimBounce: '#9effbe' },
+  // Liquid Gold Honey
+  { hi: '#fffee6', fill: '#ffd900', mid: '#ff9d00', shade: '#8a4000', rimBounce: '#fff58a' },
+  // Royal Amethyst Grape
+  { hi: '#fbf0ff', fill: '#bd3bff', mid: '#8800e8', shade: '#3c0075', rimBounce: '#e8b3ff' },
+  // Blazing Tangerine Candy
+  { hi: '#fff4e6', fill: '#ff7300', mid: '#e83e00', shade: '#7a1900', rimBounce: '#ffc48a' },
 ];
 
-const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
-  { id: 'sky-pop', name: 'Sky Pop', palette: 'pastel', swatches: ['#9be2ff', '#ec4899', '#8b5cf6'] },
-  { id: 'ocean-bubble', name: 'Ocean Bubble', palette: 'ocean', swatches: ['#38bdf8', '#0284c7', '#2dd4bf'] },
-  { id: 'star-night', name: 'Starry Night', palette: 'neon', swatches: ['#312e81', '#f43f5e', '#f59e0b'] },
+const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swatches: string[] }[] = [
+  { id: 'sky-pop', name: 'Fairy Lagoon', palette: 'pastel', bgImage: 'models/bubble-pop/bg.jpg', swatches: ['#00e5ff', '#ff2ba6', '#ffd400'] },
+  { id: 'ocean-bubble', name: 'Coral Reef', palette: 'ocean', bgImage: 'models/critter-crush/bg_ocean.jpg', swatches: ['#00c6ff', '#00f5d4', '#ffd400'] },
+  { id: 'star-night', name: 'Cosmic Galaxy', palette: 'neon', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#a33bff', '#ff2ba6', '#00e5ff'] },
 ];
 
 interface Shot {
@@ -72,6 +73,17 @@ interface PopSpark {
   color: string;
   r: number;
   life: number;
+  star?: boolean;
+  rot?: number;
+}
+
+interface PopFlash {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 interface PopRing {
@@ -89,6 +101,7 @@ interface FloatText {
   text: string;
   color: string;
   life: number;
+  banner?: boolean;
 }
 
 interface SaveData {
@@ -127,10 +140,13 @@ export class BubblePopEngine {
   private shot: Shot | null = null;
   private drops: DropBubble[] = [];
   private sparks: PopSpark[] = [];
+  private flashes: PopFlash[] = [];
   private rings: PopRing[] = [];
   private popups: FloatText[] = [];
   private wobble: number[][] = [];
   private cannonRecoil = 0;
+  private shakeTime = 0;
+  private shakeAmp = 0;
   private animTime = 0;
   private freeFireball = 1;
   private fireballArmed = false;
@@ -281,9 +297,12 @@ export class BubblePopEngine {
     this.shot = null;
     this.drops = [];
     this.sparks = [];
+    this.flashes = [];
     this.rings = [];
     this.popups = [];
     this.cannonRecoil = 0;
+    this.shakeTime = 0;
+    this.shakeAmp = 0;
     this.wobble = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0));
     this.freeFireball = 1;
     this.fireballArmed = false;
@@ -337,6 +356,8 @@ export class BubblePopEngine {
     this.resizeObs = null;
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
+    const activeTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
+    this.rootEl.style.setProperty('--bp-bg-img', `url('${publicAssetUrl(activeTheme.bgImage)}')`);
 
     if (this.view === 'home') {
       const home = document.createElement('div');
@@ -344,50 +365,51 @@ export class BubblePopEngine {
       home.innerHTML = `
         <div class="bp-top">
           <button class="bp-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
-          <button class="bp-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <button class="bp-icon-btn bp-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="bp-hero">
+          <div class="bp-kicker">✨ ENCHANTED BUBBLE ARCADE</div>
           <div class="bp-logo">
-            <svg width="80" height="80" viewBox="0 0 84 84">
+            <svg width="88" height="88" viewBox="0 0 88 88">
               <defs>
-                <radialGradient id="bp-r" cx="32%" cy="28%" r="68%">
-                  <stop offset="0%" stop-color="#fff1f2"/>
-                  <stop offset="40%" stop-color="#fb7185"/>
-                  <stop offset="82%" stop-color="#be123c"/>
-                  <stop offset="100%" stop-color="#fda4af"/>
+                <radialGradient id="bp-r" cx="30%" cy="26%" r="70%">
+                  <stop offset="0%" stop-color="#fff0f3"/>
+                  <stop offset="35%" stop-color="#ff2454"/>
+                  <stop offset="80%" stop-color="#9e002d"/>
+                  <stop offset="100%" stop-color="#ff8fa8"/>
                 </radialGradient>
-                <radialGradient id="bp-b" cx="32%" cy="28%" r="68%">
-                  <stop offset="0%" stop-color="#f0f9ff"/>
-                  <stop offset="40%" stop-color="#38bdf8"/>
-                  <stop offset="82%" stop-color="#0369a1"/>
-                  <stop offset="100%" stop-color="#7dd3fc"/>
+                <radialGradient id="bp-b" cx="30%" cy="26%" r="70%">
+                  <stop offset="0%" stop-color="#ecfbff"/>
+                  <stop offset="35%" stop-color="#00c6ff"/>
+                  <stop offset="80%" stop-color="#004eb8"/>
+                  <stop offset="100%" stop-color="#8ceeff"/>
                 </radialGradient>
-                <radialGradient id="bp-y" cx="32%" cy="28%" r="68%">
-                  <stop offset="0%" stop-color="#fefce8"/>
-                  <stop offset="40%" stop-color="#facc15"/>
-                  <stop offset="82%" stop-color="#b45309"/>
-                  <stop offset="100%" stop-color="#fef08a"/>
+                <radialGradient id="bp-y" cx="30%" cy="26%" r="70%">
+                  <stop offset="0%" stop-color="#fffee6"/>
+                  <stop offset="35%" stop-color="#ffd900"/>
+                  <stop offset="80%" stop-color="#b85400"/>
+                  <stop offset="100%" stop-color="#fff58a"/>
                 </radialGradient>
               </defs>
-              <circle cx="26" cy="30" r="17" fill="url(#bp-r)"/>
-              <ellipse cx="21" cy="23" rx="5.5" ry="3" transform="rotate(-28 21 23)" fill="#fff" opacity="0.85"/>
-              <circle cx="58" cy="30" r="17" fill="url(#bp-b)"/>
-              <ellipse cx="53" cy="23" rx="5.5" ry="3" transform="rotate(-28 53 23)" fill="#fff" opacity="0.85"/>
-              <circle cx="42" cy="56" r="18" fill="url(#bp-y)"/>
-              <ellipse cx="36" cy="48" rx="6" ry="3.2" transform="rotate(-28 36 48)" fill="#fff" opacity="0.88"/>
+              <circle cx="27" cy="31" r="18" fill="url(#bp-r)" stroke="#4a0018" stroke-width="2.2"/>
+              <ellipse cx="21" cy="23" rx="6" ry="3.2" transform="rotate(-28 21 23)" fill="#fff" opacity="0.92"/>
+              <circle cx="61" cy="31" r="18" fill="url(#bp-b)" stroke="#00255c" stroke-width="2.2"/>
+              <ellipse cx="55" cy="23" rx="6" ry="3.2" transform="rotate(-28 55 23)" fill="#fff" opacity="0.92"/>
+              <circle cx="44" cy="58" r="19" fill="url(#bp-y)" stroke="#5c2800" stroke-width="2.2"/>
+              <ellipse cx="38" cy="49" rx="6.5" ry="3.4" transform="rotate(-28 38 49)" fill="#fff" opacity="0.95"/>
             </svg>
           </div>
-          <h1 class="bp-title">Bubble Pop</h1>
-          <p class="bp-sub">Aim bank shots off the walls, pop glossy 3D bubble clusters, and drop huge avalanches!</p>
-          <div class="bp-pill">Level ${this.save.level} / ${TOTAL_BUBBLE_LEVELS} • Best ${this.save.bestScore.toLocaleString()}</div>
+          <h1 class="bp-title">BUBBLE POP</h1>
+          <p class="bp-sub">Bank jewel bubbles off the walls, pop glowing clusters, and trigger dazzling avalanches!</p>
+          <div class="bp-pill">🏆 Level ${this.save.level} / ${TOTAL_BUBBLE_LEVELS} • Best ${this.save.bestScore.toLocaleString()}</div>
         </div>
         <div class="bp-actions">
           <button class="bp-play-cta" data-act="play">${SVG_PLAY}<span>PLAY LEVEL ${this.save.level}</span></button>
           <div class="bp-home-grid">
-            <button class="bp-sec-btn" data-act="levels">Levels</button>
-            <button class="bp-sec-btn" data-act="themes">Themes</button>
-            <button class="bp-sec-btn" data-act="settings">Sound</button>
-            <button class="bp-sec-btn" data-act="how">How to Play</button>
+            <button class="bp-sec-btn bp-tile-levels" data-act="levels">🗺️ Levels</button>
+            <button class="bp-sec-btn bp-tile-themes" data-act="themes">🎨 Themes</button>
+            <button class="bp-sec-btn bp-tile-sound" data-act="settings">🎵 Sound</button>
+            <button class="bp-sec-btn bp-tile-how" data-act="how">❓ How to Play</button>
           </div>
         </div>
       `;
@@ -413,22 +435,22 @@ export class BubblePopEngine {
       play.className = 'bp-play';
       play.innerHTML = `
         <div class="bp-top">
-          <button class="bp-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
+          <button class="bp-icon-btn bp-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="bp-hud-mid">
-            <button class="bp-stat-box" data-act="levels" title="${this.levelName}"><span class="bp-stat-lbl">Level ▾</span><span class="bp-stat-val">${this.save.level}</span></button>
-            <div class="bp-stat-box"><span class="bp-stat-lbl">Bubbles</span><span class="bp-stat-val" data-ref="shots">${this.shotsLeft}</span></div>
-            <div class="bp-stat-box"><span class="bp-stat-lbl">Score</span><span class="bp-stat-val" data-ref="score">0</span></div>
+            <button class="bp-stat-box bp-stat-lv" data-act="levels" title="${this.levelName}"><span class="bp-stat-lbl">LEVEL ▾</span><span class="bp-stat-val">${this.save.level}</span></button>
+            <div class="bp-stat-box bp-stat-shots"><span class="bp-stat-lbl">BUBBLES</span><span class="bp-stat-val" data-ref="shots">${this.shotsLeft}</span></div>
+            <div class="bp-stat-box bp-stat-score"><span class="bp-stat-lbl">SCORE</span><span class="bp-stat-val" data-ref="score">0</span></div>
           </div>
           <div style="display:flex;gap:6px;">
-            <button class="bp-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
-            <button class="bp-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+            <button class="bp-icon-btn bp-btn-themes" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="bp-icon-btn bp-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
           </div>
         </div>
         <div class="bp-stage"><canvas class="bp-canvas" data-ref="canvas"></canvas></div>
         <div class="bp-dock">
-          <button class="bp-dock-btn" data-act="swap">Swap ⇄</button>
-          <button class="bp-dock-btn" data-act="fireball" data-ref="fb">Fireball<span class="bp-badge ${this.freeFireball > 0 ? 'is-free' : 'is-ad'}">${this.freeFireball > 0 ? 'FREE' : 'AD'}</span></button>
-          <button class="bp-dock-btn" data-act="restart">Restart</button>
+          <button class="bp-dock-btn bp-dock-swap" data-act="swap">⇄ Swap</button>
+          <button class="bp-dock-btn bp-dock-fire" data-act="fireball" data-ref="fb">🔥 Fireball<span class="bp-badge ${this.freeFireball > 0 ? 'is-free' : 'is-ad'}">${this.freeFireball > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="bp-dock-btn bp-dock-restart" data-act="restart">↻ Restart</button>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -542,7 +564,9 @@ export class BubblePopEngine {
         this.audio.click();
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
-        this.audio.setPalette(THEMES.find((t) => t.id === tid)?.palette ?? 'pastel');
+        const chosen = THEMES.find((t) => t.id === tid) ?? THEMES[0];
+        this.rootEl.style.setProperty('--bp-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+        this.audio.setPalette(chosen.palette);
         this.persist();
         this.renderModal();
       });
@@ -585,11 +609,22 @@ export class BubblePopEngine {
         <button class="bp-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
+      const stars = this.shotsLeft >= 10 ? 3 : this.shotsLeft >= 4 ? 2 : 1;
+      card.classList.add('bp-modal-banner');
       card.innerHTML = `
-        <div class="bp-modal-head"><h2 class="bp-modal-title">Level Clear!</h2></div>
-        <p style="margin:0;font-weight:800;">Score: ${this.score.toLocaleString()}</p>
-        <button class="bp-btn-primary" data-act="next">Next Level →</button>
-        <button class="bp-btn-sec" data-act="home">Home</button>
+        <div class="bp-modal-hero is-win">
+          <div class="bp-stars">${[0, 1, 2].map((i) => `<span class="bp-star ${i < stars ? 'is-lit' : ''}" style="--d:${i * 110}ms">★</span>`).join('')}</div>
+          <h2 class="bp-hero-title">LEVEL CLEAR!</h2>
+          <p class="bp-hero-sub">${this.levelName} Mastered</p>
+        </div>
+        <div class="bp-modal-inner">
+          <div class="bp-score-cards">
+            <div class="bp-sc"><span>SCORE</span><strong>${this.score.toLocaleString()}</strong></div>
+            <div class="bp-sc is-gold"><span>BEST</span><strong>${this.save.bestScore.toLocaleString()}</strong></div>
+          </div>
+          <button class="bp-btn-primary" data-act="next">Next Level →</button>
+          <button class="bp-btn-sec" data-act="home">Home</button>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -598,10 +633,17 @@ export class BubblePopEngine {
         } else if (act === 'home') this.goHome();
       });
     } else if (this.modal === 'fail') {
+      card.classList.add('bp-modal-banner');
       card.innerHTML = `
-        <div class="bp-modal-head"><h2 class="bp-modal-title">Out of Bubbles!</h2></div>
-        <button class="bp-btn-primary" data-act="extra">+8 Extra Bubbles (AD)</button>
-        <button class="bp-btn-sec" data-act="retry">Retry</button>
+        <div class="bp-modal-hero is-fail">
+          <div class="bp-hero-kicker">SO CLOSE!</div>
+          <h2 class="bp-hero-title">OUT OF BUBBLES!</h2>
+          <p class="bp-hero-sub">Score: ${this.score.toLocaleString()}</p>
+        </div>
+        <div class="bp-modal-inner">
+          <button class="bp-btn-primary" data-act="extra">🫧 +8 Extra Bubbles (AD)</button>
+          <button class="bp-btn-sec" data-act="retry">↻ Retry Level</button>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -743,14 +785,18 @@ export class BubblePopEngine {
     if (s.fireball) {
       let blasted = 0;
       const center = this.cellCenter(bestR, bestC);
-      this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 4.6, color: '#fb923c', life: 0, maxLife: 0.42 });
+      this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 5.2, color: '#ffd400', life: 0, maxLife: 0.45 });
+      this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 3.8, color: '#ff5500', life: 0, maxLife: 0.34 });
+      this.shakeTime = 0.28;
+      this.shakeAmp = 8;
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (this.grid[r][c] < 0) continue;
           const p = this.cellCenter(r, c);
           if (Math.hypot(p.x - center.x, p.y - center.y) <= this.bubbleR * 4.4) {
-            this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 140, vy: -80, color: this.grid[r][c] });
-            this.spawnPopSparks(p.x, p.y, '#fb923c', 6);
+            this.flashes.push({ x: p.x, y: p.y, r: this.bubbleR, color: '#ffd400', life: 0, maxLife: 0.26 });
+            this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 160, vy: -100, color: this.grid[r][c] });
+            this.spawnPopSparks(p.x, p.y, '#ff7300', 8);
             this.grid[r][c] = -1;
             blasted++;
           }
@@ -758,7 +804,8 @@ export class BubblePopEngine {
       }
       const pts = blasted * 45;
       this.score += pts;
-      if (pts > 0) this.popups.push({ x: center.x, y: center.y, text: `+${pts} 🔥`, color: '#fde047', life: 0.95 });
+      if (pts > 0) this.popups.push({ x: center.x, y: center.y, text: `FIREBALL +${pts}!`, color: '#ffd400', life: 1.15, banner: true });
+      this.audio.blast();
       this.audio.fanfare();
       this.sdk.vibrate?.('heavy');
     } else {
@@ -776,22 +823,30 @@ export class BubblePopEngine {
           cx += p.x;
           cy += p.y;
           const spec = COLORS[this.grid[r][c] % COLORS.length];
-          this.rings.push({ x: p.x, y: p.y, maxR: this.bubbleR * 1.65, color: spec.rimBounce, life: 0, maxLife: 0.3 });
-          this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 110, vy: -70, color: this.grid[r][c] });
-          this.spawnPopSparks(p.x, p.y, spec.fill, 6);
+          this.flashes.push({ x: p.x, y: p.y, r: this.bubbleR, color: spec.fill, life: 0, maxLife: 0.22 });
+          this.rings.push({ x: p.x, y: p.y, maxR: this.bubbleR * 2.1, color: spec.fill, life: 0, maxLife: 0.34 });
+          this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 130, vy: -85, color: this.grid[r][c] });
+          this.spawnPopSparks(p.x, p.y, spec.fill, 8);
           this.grid[r][c] = -1;
         }
         const pts = matched.length * 30;
         this.score += pts;
+        const big = matched.length >= 5;
+        if (big) {
+          this.shakeTime = 0.2;
+          this.shakeAmp = 5.5;
+        }
         this.popups.push({
           x: cx / matched.length,
           y: cy / matched.length,
-          text: `+${pts}${matched.length >= 5 ? '!' : ''}`,
-          color: '#ffffff',
-          life: 0.9,
+          text: big ? `SUPER POP +${pts}!` : `+${pts}`,
+          color: big ? '#ffd400' : '#ffffff',
+          life: big ? 1.1 : 0.9,
+          banner: big,
         });
-        this.audio.noteStep(Math.min(8, matched.length));
-        this.sdk.vibrate?.('medium');
+        this.audio.pop(Math.min(8, matched.length));
+        if (big) this.audio.blast();
+        this.sdk.vibrate?.(big ? 'heavy' : 'medium');
       }
     }
 
@@ -834,12 +889,18 @@ export class BubblePopEngine {
     }
     if (dropBonus > 0 && dropCount > 0) {
       this.score += dropBonus;
+      if (dropCount >= 3) {
+        this.shakeTime = Math.max(this.shakeTime, 0.22);
+        this.shakeAmp = Math.max(this.shakeAmp, 6);
+        this.audio.noteStep(Math.min(10, dropCount + 4));
+      }
       this.popups.push({
         x: dropX / dropCount,
         y: dropY / dropCount + 16,
-        text: `DROP +${dropBonus}!`,
-        color: '#4ade80',
-        life: 1.05,
+        text: dropCount >= 4 ? `AVALANCHE +${dropBonus}!` : `DROP +${dropBonus}!`,
+        color: '#00ff88',
+        life: 1.15,
+        banner: dropCount >= 4,
       });
     }
 
@@ -927,21 +988,24 @@ export class BubblePopEngine {
   private spawnPopSparks(x: number, y: number, color: string, count: number): void {
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const spd = 75 + Math.random() * 125;
+      const spd = 85 + Math.random() * 150;
       this.sparks.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        color,
-        r: 2.8 + Math.random() * 2.6,
-        life: 0.48,
+        color: i % 3 === 0 ? '#fff59d' : color,
+        r: 3.2 + Math.random() * 3.4,
+        life: 0.55,
+        star: i % 2 === 0,
+        rot: Math.random() * Math.PI * 2,
       });
     }
   }
 
   private update(dt: number): void {
     this.animTime += dt;
+    if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
     if (this.cannonRecoil > 0) {
       this.cannonRecoil = Math.max(0, this.cannonRecoil - dt * 6.5);
     }
@@ -1004,8 +1068,14 @@ export class BubblePopEngine {
       sp.life -= dt;
       sp.x += sp.vx * dt;
       sp.y += sp.vy * dt;
-      sp.vy += 140 * dt;
+      sp.vy += 170 * dt;
+      if (sp.rot !== undefined) sp.rot += dt * 7;
       if (sp.life <= 0) this.sparks.splice(i, 1);
+    }
+
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      this.flashes[i].life += dt;
+      if (this.flashes[i].life >= this.flashes[i].maxLife) this.flashes.splice(i, 1);
     }
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
@@ -1137,11 +1207,17 @@ export class BubblePopEngine {
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // 4. Crisp Glass Rim Contour
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-    ctx.lineWidth = Math.max(1, r * 0.07);
+    // 4. Crisp Comic Outline + Glass Rim Contour
+    ctx.strokeStyle = spec.shade;
+    ctx.lineWidth = Math.max(1.4, r * 0.1);
     ctx.beginPath();
-    ctx.arc(x, y, r - ctx.lineWidth * 0.5, 0, Math.PI * 2);
+    ctx.arc(x, y, r - ctx.lineWidth * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.lineWidth = Math.max(1, r * 0.06);
+    ctx.beginPath();
+    ctx.arc(x, y, r - Math.max(1.8, r * 0.14), 0, Math.PI * 2);
     ctx.stroke();
 
     // 5. Primary Curved Glossy Window Highlight (top-left)
@@ -1178,6 +1254,11 @@ export class BubblePopEngine {
     if (!this.ctx) return;
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
+    ctx.save();
+    if (this.shakeTime > 0) {
+      const m = this.shakeAmp * (this.shakeTime / 0.28);
+      ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
+    }
 
     const sx = this.w / 2;
     const sy = this.h - 34;
@@ -1301,6 +1382,21 @@ export class BubblePopEngine {
       this.drawOrb(this.shot.x, this.shot.y, this.bubbleR - 0.6, this.shot.color, this.shot.fireball);
     }
 
+    // 5b. Bloat-pop white flash bursts on popped bubbles
+    for (const fl of this.flashes) {
+      const t = fl.life / fl.maxLife;
+      const rad = fl.r * (0.9 + t * 0.55);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = fl.color;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // 6. Expanding Soap-Bubble Pop Shockwave Rings
     for (const rg of this.rings) {
       const t = rg.life / rg.maxLife;
@@ -1308,40 +1404,81 @@ export class BubblePopEngine {
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - t);
       ctx.strokeStyle = rg.color;
-      ctx.lineWidth = Math.max(1.5, 4 * (1 - t));
+      ctx.shadowColor = rg.color;
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = Math.max(1.8, 5.5 * (1 - t));
       ctx.beginPath();
       ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 7. Glossy Mini Bubble Droplet Sparks
+    // 7. Glossy Mini Bubble Droplets & Spinning Star Confetti
     for (const sp of this.sparks) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, sp.life / 0.48);
+      ctx.globalAlpha = Math.max(0, sp.life / 0.55);
+      ctx.translate(sp.x, sp.y);
       ctx.fillStyle = sp.color;
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.beginPath();
-      ctx.arc(sp.x - sp.r * 0.3, sp.y - sp.r * 0.3, sp.r * 0.32, 0, Math.PI * 2);
-      ctx.fill();
+      if (sp.star) {
+        ctx.rotate(sp.rot ?? 0);
+        const rr = sp.r * 1.45;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          ctx.lineTo(Math.cos(a + Math.PI / 4) * rr * 0.35, Math.sin(a + Math.PI / 4) * rr * 0.35);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(-sp.r * 0.3, -sp.r * 0.3, sp.r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // 8. Floating score popups
+    // 8. Floating score popups & comic starburst hype banners
     for (const pop of this.popups) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, pop.life * 1.4);
-      ctx.font = '800 17px Fredoka, Nunito, sans-serif';
+      ctx.translate(pop.x, pop.y);
+      if (pop.banner) {
+        ctx.save();
+        ctx.rotate(this.animTime * 1.5);
+        ctx.beginPath();
+        for (let k = 0; k < 20; k++) {
+          const a = (k * Math.PI) / 10;
+          const rr = k % 2 === 0 ? 64 : 38;
+          const bx = Math.cos(a) * rr;
+          const by = Math.sin(a) * rr * 0.5;
+          if (k === 0) ctx.moveTo(bx, by);
+          else ctx.lineTo(bx, by);
+        }
+        ctx.closePath();
+        const sg = ctx.createRadialGradient(0, 0, 5, 0, 0, 64);
+        sg.addColorStop(0, '#fff7aa');
+        sg.addColorStop(0.55, '#ff7b00');
+        sg.addColorStop(1, '#ff1e8a');
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.font = `800 ${pop.banner ? 19 : 17}px Fredoka, Nunito, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#1b073d';
+      ctx.strokeText(pop.text, 0, 0);
       ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.fillText(pop.text, 0, 0);
       ctx.restore();
     }
 
@@ -1402,6 +1539,7 @@ export class BubblePopEngine {
     ctx.fillText('NEXT', nx, ny - this.bubbleR * 1.18);
     ctx.restore();
     this.drawOrb(nx, ny, this.bubbleR * 0.76, this.nextColor);
+    ctx.restore();
   }
 
   destroy(): void {

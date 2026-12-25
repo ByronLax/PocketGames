@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { TileMatchAudio } from './audio';
 import { generateTileMatchLevel, TOTAL_TILE_MATCH_LEVELS } from './levels';
 import './tile-match.css';
@@ -9,6 +10,7 @@ interface TmTheme {
   id: TmThemeId;
   name: string;
   isDark: boolean;
+  bgImage: string;
   cssBg: string;
   topBg: string;
   bottomBg: string;
@@ -19,63 +21,67 @@ interface TmTheme {
 const TM_THEMES: readonly TmTheme[] = [
   {
     id: 'zen-garden',
-    name: 'Zen Garden',
-    isDark: false,
-    cssBg: 'linear-gradient(165deg, #dcfce7 0%, #fef9c3 52%, #fce7f3 100%)',
-    topBg: '#dcfce7',
-    bottomBg: '#fce7f3',
-    trayBg: 'rgba(255, 255, 255, 0.86)',
-    trayBorder: 'rgba(16, 185, 129, 0.42)',
+    name: 'Emerald Shrine',
+    isDark: true,
+    bgImage: 'models/critter-crush/bg_farm.jpg',
+    cssBg: 'linear-gradient(165deg, #0082d9 0%, #0e7a48 56%, #083b26 100%)',
+    topBg: '#0082d9',
+    bottomBg: '#083b26',
+    trayBg: 'rgba(18, 16, 62, 0.88)',
+    trayBorder: '#ffd43b',
   },
   {
     id: 'bakery-pastel',
-    name: 'Sweet Bakery',
-    isDark: false,
-    cssBg: 'linear-gradient(165deg, #fff1f2 0%, #ffedd5 52%, #fbcfe8 100%)',
-    topBg: '#fff1f2',
-    bottomBg: '#fbcfe8',
-    trayBg: 'rgba(255, 255, 255, 0.88)',
-    trayBorder: 'rgba(236, 72, 153, 0.4)',
+    name: 'Candy Sakura',
+    isDark: true,
+    bgImage: 'models/critter-crush/bg_candy.jpg',
+    cssBg: 'linear-gradient(165deg, #ff2ba6 0%, #7c1880 54%, #2b0947 100%)',
+    topBg: '#ff2ba6',
+    bottomBg: '#2b0947',
+    trayBg: 'rgba(44, 10, 62, 0.88)',
+    trayBorder: '#ff85d0',
   },
   {
     id: 'sky-meadow',
-    name: 'Sky Meadow',
-    isDark: false,
-    cssBg: 'linear-gradient(165deg, #bae6fd 0%, #e0f2fe 50%, #dcfce7 100%)',
-    topBg: '#bae6fd',
-    bottomBg: '#dcfce7',
-    trayBg: 'rgba(255, 255, 255, 0.88)',
-    trayBorder: 'rgba(14, 165, 233, 0.42)',
+    name: 'Coral Lagoon',
+    isDark: true,
+    bgImage: 'models/critter-crush/bg_ocean.jpg',
+    cssBg: 'linear-gradient(165deg, #0088cc 0%, #034e78 54%, #031d36 100%)',
+    topBg: '#0088cc',
+    bottomBg: '#031d36',
+    trayBg: 'rgba(6, 32, 62, 0.88)',
+    trayBorder: '#00f5d4',
   },
   {
     id: 'midnight-zen',
-    name: 'Midnight Zen',
+    name: 'Starlight Pagoda',
     isDark: true,
-    cssBg: 'linear-gradient(165deg, #172554 0%, #1e1b4b 55%, #090e1d 100%)',
-    topBg: '#172554',
-    bottomBg: '#090e1d',
-    trayBg: 'rgba(15, 23, 42, 0.82)',
-    trayBorder: 'rgba(56, 189, 248, 0.4)',
+    bgImage: 'models/critter-crush/bg_cosmic.jpg',
+    cssBg: 'linear-gradient(165deg, #3b0764 0%, #190940 55%, #09051f 100%)',
+    topBg: '#3b0764',
+    bottomBg: '#09051f',
+    trayBg: 'rgba(22, 12, 58, 0.90)',
+    trayBorder: '#ffd43b',
   },
 ];
 
 const TILE_TYPES: readonly { icon: string; tint: string; rim: string; base: string }[] = [
-  { icon: '🍓', tint: '#ffe4e6', rim: '#fb7185', base: '#be123c' },
-  { icon: '🍊', tint: '#ffedd5', rim: '#fb923c', base: '#c2410c' },
-  { icon: '🍋', tint: '#fef9c3', rim: '#facc15', base: '#a16207' },
-  { icon: '🥝', tint: '#dcfce7', rim: '#4ade80', base: '#15803d' },
-  { icon: '🫐', tint: '#dbeafe', rim: '#38bdf8', base: '#0369a1' },
-  { icon: '🍇', tint: '#f3e8ff', rim: '#c084fc', base: '#6b21a8' },
-  { icon: '🍑', tint: '#fce7f3', rim: '#f472b6', base: '#9d174d' },
-  { icon: '🍒', tint: '#fee2e2', rim: '#f87171', base: '#991b1b' },
-  { icon: '🌸', tint: '#fdf2f8', rim: '#ec4899', base: '#831843' },
-  { icon: '⭐', tint: '#fef3c7', rim: '#fbbf24', base: '#92400e' },
-  { icon: '🍩', tint: '#fae8ff', rim: '#e879f9', base: '#86198f' },
-  { icon: '🧁', tint: '#e0f2fe', rim: '#22d3ee', base: '#0e7490' },
-  { icon: '🍉', tint: '#dcfce7', rim: '#22c55e', base: '#166534' },
-  { icon: '🍍', tint: '#fef9c3', rim: '#eab308', base: '#854d0e' },
-  { icon: '💎', tint: '#cffafe', rim: '#06b6d4', base: '#155e75' },
-  { icon: '🍬', tint: '#fce7f3', rim: '#f43f5e', base: '#9f1239' },
+  { icon: '🍓', tint: '#ffe0e8', rim: '#ff2454', base: '#9e0028' },
+  { icon: '🍊', tint: '#ffebd6', rim: '#ff7300', base: '#a83400' },
+  { icon: '🍋', tint: '#fff9cc', rim: '#ffd400', base: '#996000' },
+  { icon: '🥝', tint: '#d9ffe6', rim: '#00e064', base: '#007a34' },
+  { icon: '🫐', tint: '#d6f2ff', rim: '#00b8ff', base: '#0056a8' },
+  { icon: '🍇', tint: '#f0dcff', rim: '#a33bff', base: '#5500a8' },
+  { icon: '🍑', tint: '#ffe0f2', rim: '#ff2ba6', base: '#9e005e' },
+  { icon: '🍒', tint: '#ffd6de', rim: '#ff1744', base: '#8c0020' },
+  { icon: '🌸', tint: '#ffe3f6', rim: '#ff47b6', base: '#9e0064' },
+  { icon: '⭐', tint: '#fff5c2', rim: '#ffb800', base: '#995200' },
+  { icon: '🍩', tint: '#f9d9ff', rim: '#e024ff', base: '#780099' },
+  { icon: '🧁', tint: '#d6fbff', rim: '#00d8ff', base: '#006d8c' },
+  { icon: '🍉', tint: '#d6ffe6', rim: '#00c853', base: '#00662a' },
+  { icon: '🍍', tint: '#fff7c2', rim: '#ffc400', base: '#8f5900' },
+  { icon: '💎', tint: '#ccfaff', rim: '#00e6c3', base: '#007368' },
+  { icon: '🍬', tint: '#ffd9e8', rim: '#ff2474', base: '#94003a' },
 ];
 
 interface BoardTile {
@@ -119,6 +125,26 @@ interface PopParticle {
   color: string;
   life: number;
   maxLife: number;
+  star?: boolean;
+  rot?: number;
+}
+
+interface MatchRing {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface MatchPopup {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 const TRAY_CAPACITY = 7;
@@ -146,6 +172,8 @@ export class TileMatchEngine {
   private clearingTiles: ClearingTile[] = [];
   private undoStack: Array<{ boardId: number; trayId: number }> = [];
   private particles: PopParticle[] = [];
+  private rings: MatchRing[] = [];
+  private popups: MatchPopup[] = [];
   private combo = 0;
   private reviveUsed = false;
 
@@ -367,6 +395,7 @@ export class TileMatchEngine {
   private applyTheme(): void {
     const t = this.getTheme();
     this.rootEl.style.background = t.cssBg;
+    this.rootEl.style.setProperty('--tm-bg-img', `url('${publicAssetUrl(t.bgImage)}')`);
     this.rootEl.classList.toggle('tm-dark', t.isDark);
     this.audio.setTheme(t.id);
   }
@@ -536,13 +565,13 @@ export class TileMatchEngine {
 
     this.undoBtn = document.createElement('button');
     this.undoBtn.type = 'button';
-    this.undoBtn.className = 'tm-dock-btn';
+    this.undoBtn.className = 'tm-dock-btn tm-dock-undo';
     this.undoBtn.innerHTML = '<span>↩</span><span>Undo</span>';
     this.undoBtn.addEventListener('click', this.onUndo);
 
     const hintBtn = document.createElement('button');
     hintBtn.type = 'button';
-    hintBtn.className = 'tm-dock-btn is-accent';
+    hintBtn.className = 'tm-dock-btn tm-dock-hint';
     hintBtn.innerHTML = '<span>💡</span><span>Match 3</span>';
     hintBtn.addEventListener('click', () => {
       void this.onAutoMatchHint();
@@ -550,7 +579,7 @@ export class TileMatchEngine {
 
     const shuffleBtn = document.createElement('button');
     shuffleBtn.type = 'button';
-    shuffleBtn.className = 'tm-dock-btn';
+    shuffleBtn.className = 'tm-dock-btn tm-dock-shuffle';
     shuffleBtn.innerHTML = '<span>🔀</span><span>Shuffle</span>';
     shuffleBtn.addEventListener('click', () => {
       void this.onShuffle();
@@ -558,7 +587,7 @@ export class TileMatchEngine {
 
     const restartBtn = document.createElement('button');
     restartBtn.type = 'button';
-    restartBtn.className = 'tm-dock-btn';
+    restartBtn.className = 'tm-dock-btn tm-dock-restart';
     restartBtn.innerHTML = '<span>↻</span><span>Restart</span>';
     restartBtn.addEventListener('click', () => {
       this.audio.playTap();
@@ -630,6 +659,8 @@ export class TileMatchEngine {
     this.clearingTiles = [];
     this.undoStack = [];
     this.particles = [];
+    this.rings = [];
+    this.popups = [];
     this.combo = 0;
     this.reviveUsed = false;
     this.resultHost.innerHTML = '';
@@ -825,6 +856,24 @@ export class TileMatchEngine {
         const slotW = (this.trayRect.w - 16) / TRAY_CAPACITY;
         const drawW = Math.min(slotW - 4, this.tileW * 0.84);
         const drawH = drawW * 1.12;
+        const midItem = removedItems[1] ?? removedItems[0];
+        const midDef = TILE_TYPES[midItem.typeId % TILE_TYPES.length];
+        this.rings.push({
+          x: midItem.targetX + drawW / 2,
+          y: midItem.targetY + drawH / 2,
+          maxR: drawW * 2.2,
+          color: midDef.rim,
+          life: 0,
+          maxLife: 420,
+        });
+        this.popups.push({
+          x: midItem.targetX + drawW / 2,
+          y: midItem.targetY - 10,
+          text: this.combo >= 3 ? `ZEN STREAK ×${this.combo}!` : 'TRIPLE MATCH!',
+          color: '#ffd400',
+          life: 0,
+          maxLife: 920,
+        });
         for (const item of removedItems) {
           this.clearingTiles.push({
             x: item.targetX,
@@ -834,8 +883,8 @@ export class TileMatchEngine {
             typeId: item.typeId,
             progress: 0,
           });
-          this.spawnBurst(item.targetX + drawW / 2, item.targetY + drawH / 2, '#34d399', 10);
-          this.spawnBurst(item.targetX + drawW / 2, item.targetY + drawH / 2, '#fde047', 6);
+          this.spawnBurst(item.targetX + drawW / 2, item.targetY + drawH / 2, midDef.rim, 10);
+          this.spawnBurst(item.targetX + drawW / 2, item.targetY + drawH / 2, '#ffd400', 8);
         }
         this.recomputeTrayTargets();
         this.syncControls();
@@ -940,12 +989,16 @@ export class TileMatchEngine {
     const overlay = document.createElement('div');
     overlay.className = 'tm-overlay';
     const card = document.createElement('div');
-    card.className = 'tm-card';
-    card.style.textAlign = 'center';
+    card.className = 'tm-card tm-card-banner';
     card.innerHTML = `
-      <h2 class="tm-modal-title" style="font-size:1.5rem;margin-bottom:6px">Level ${this.currentLevel} Cleared!</h2>
-      <p style="margin:0;opacity:0.8">All tiles matched cleanly!</p>
+      <div class="tm-res-hero is-win">
+        <div class="tm-res-stars">${[0, 1, 2].map((i) => `<span class="tm-res-star" style="--d:${i * 110}ms">★</span>`).join('')}</div>
+        <h2 class="tm-res-title">LEVEL ${this.currentLevel} CLEARED!</h2>
+        <p class="tm-res-sub">${this.currentLevelName} Mastered</p>
+      </div>
     `;
+    const body = document.createElement('div');
+    body.className = 'tm-res-body';
     const actions = document.createElement('div');
     actions.className = 'tm-result-actions';
 
@@ -975,7 +1028,8 @@ export class TileMatchEngine {
     });
 
     actions.append(nextBtn, homeBtn);
-    card.appendChild(actions);
+    body.appendChild(actions);
+    card.appendChild(body);
     overlay.appendChild(card);
     this.resultHost.appendChild(overlay);
   }
@@ -989,12 +1043,16 @@ export class TileMatchEngine {
     const overlay = document.createElement('div');
     overlay.className = 'tm-overlay';
     const card = document.createElement('div');
-    card.className = 'tm-card';
-    card.style.textAlign = 'center';
+    card.className = 'tm-card tm-card-banner';
     card.innerHTML = `
-      <h2 class="tm-modal-title" style="font-size:1.45rem;margin-bottom:6px">Tray Full!</h2>
-      <p style="margin:0;opacity:0.8">Return 3 tiles to keep playing or try again.</p>
+      <div class="tm-res-hero is-fail">
+        <div class="tm-res-kicker">SO CLOSE!</div>
+        <h2 class="tm-res-title">TRAY FULL!</h2>
+        <p class="tm-res-sub">Free 3 tray slots to keep matching</p>
+      </div>
     `;
+    const body = document.createElement('div');
+    body.className = 'tm-res-body';
     const actions = document.createElement('div');
     actions.className = 'tm-result-actions';
 
@@ -1002,7 +1060,7 @@ export class TileMatchEngine {
       const reviveBtn = document.createElement('button');
       reviveBtn.type = 'button';
       reviveBtn.className = 'tm-btn-revive';
-      reviveBtn.textContent = 'Continue — Free 3 Slots (1×)';
+      reviveBtn.textContent = '✨ Continue — Free 3 Slots (1×)';
       reviveBtn.addEventListener('click', () => {
         void this.handleRevive(reviveBtn);
       });
@@ -1019,7 +1077,8 @@ export class TileMatchEngine {
     });
 
     actions.appendChild(retryBtn);
-    card.appendChild(actions);
+    body.appendChild(actions);
+    card.appendChild(body);
     overlay.appendChild(card);
     this.resultHost.appendChild(overlay);
   }
@@ -1240,16 +1299,18 @@ export class TileMatchEngine {
   private spawnBurst(x: number, y: number, color: string, count: number): void {
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = 60 + Math.random() * 110;
+      const spd = 75 + Math.random() * 145;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 45,
-        size: 4 + Math.random() * 4,
+        vy: Math.sin(a) * spd - 65,
+        size: 4.5 + Math.random() * 4.5,
         color,
         life: 0,
-        maxLife: 450 + Math.random() * 250,
+        maxLife: 520 + Math.random() * 260,
+        star: i % 2 === 0,
+        rot: Math.random() * Math.PI * 2,
       });
     }
   }
@@ -1298,7 +1359,17 @@ export class TileMatchEngine {
         p.x += p.vx * sec;
         p.y += p.vy * sec;
         p.vy += 260 * sec;
+        if (p.rot !== undefined) p.rot += sec * 7;
         if (p.life >= p.maxLife) this.particles.splice(i, 1);
+      }
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        this.rings[i].life += dt;
+        if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
+      }
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        this.popups[i].life += dt;
+        this.popups[i].y -= 42 * sec;
+        if (this.popups[i].life >= this.popups[i].maxLife) this.popups.splice(i, 1);
       }
       this.render();
     }
@@ -1313,12 +1384,7 @@ export class TileMatchEngine {
 
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
-
-    const bg = ctx.createLinearGradient(0, 0, 0, this.height);
-    bg.addColorStop(0, theme.topBg);
-    bg.addColorStop(1, theme.bottomBg);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.clearRect(0, 0, this.width, this.height);
 
     // Draw board tiles sorted by layer ascending
     const sorted = this.tiles
@@ -1399,14 +1465,60 @@ export class TileMatchEngine {
       ctx.restore();
     }
 
-    // Particles
+    // Expanding Match-3 Shockwave Rings
+    for (const rg of this.rings) {
+      const t = rg.life / rg.maxLife;
+      const rad = rg.maxR * (0.2 + 0.8 * (1 - Math.pow(1 - t, 3)));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = rg.color;
+      ctx.shadowColor = rg.color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = Math.max(2, 6 * (1 - t));
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Spinning Star Confetti & Sparks
     for (const p of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.translate(p.x, p.y);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.star) {
+        ctx.rotate(p.rot ?? 0);
+        const rr = p.size * 1.4;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          ctx.lineTo(Math.cos(a + Math.PI / 4) * rr * 0.35, Math.sin(a + Math.PI / 4) * rr * 0.35);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Floating Comic Match Callouts
+    for (const pop of this.popups) {
+      const t = pop.life / pop.maxLife;
+      ctx.save();
+      ctx.globalAlpha = t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3);
+      ctx.font = '800 20px Fredoka, Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#240844';
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();
     }
 

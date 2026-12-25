@@ -9,6 +9,7 @@
 export class WaterSortAudio {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxEcho: DelayNode | null = null;
   private bgmGain: GainNode | null = null;
   private bgmFilter: BiquadFilterNode | null = null;
   private activeNodes = new Set<AudioNode>();
@@ -122,19 +123,31 @@ export class WaterSortAudio {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.isGlobalMuted()
         ? 0
-        : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.85;
+        : Math.max(0, Math.min(1, this.getSfxVolume())) * 0.88;
       this.sfxGain.connect(this.ctx.destination);
+
+      this.sfxEcho = this.ctx.createDelay(0.4);
+      this.sfxEcho.delayTime.value = 0.17;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.22;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.16;
+      this.sfxGain.connect(this.sfxEcho);
+      this.sfxEcho.connect(fb);
+      fb.connect(this.sfxEcho);
+      this.sfxEcho.connect(wet);
+      wet.connect(this.ctx.destination);
 
       // Warm analog low-pass filter on the BGM bus for silky comfort
       this.bgmFilter = this.ctx.createBiquadFilter();
       this.bgmFilter.type = 'lowpass';
-      this.bgmFilter.frequency.value = 1050;
+      this.bgmFilter.frequency.value = 1550;
       this.bgmFilter.Q.value = 0.65;
 
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.value = this.isGlobalMuted()
         ? 0
-        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.42;
+        : Math.max(0, Math.min(1, this.getBgmVolume())) * 0.45;
 
       this.bgmFilter.connect(this.bgmGain);
       this.bgmGain.connect(this.ctx.destination);
@@ -147,7 +160,7 @@ export class WaterSortAudio {
 
   private ensureBgmLoop(): void {
     if (this.disposed || this.bgmTimerId !== null) return;
-    const stepMs = 460; // ~65 BPM dreamy, warm, unhurried pulse
+    const stepMs = 315; // Sparkling rhythmic alchemy Rhodes & harp pulse
     this.bgmTimerId = window.setInterval(() => {
       if (this.disposed || !this.canPlayBgm()) return;
       const ctx = this.ctx;
@@ -156,20 +169,22 @@ export class WaterSortAudio {
       const idx = this.bgmStep % WaterSortAudio.BGM_MELODY.length;
       this.bgmStep++;
 
-      // Warm lush pad chord every 8 steps (~3.7 seconds)
+      const chordIndex = Math.floor(idx / 8) % WaterSortAudio.BGM_CHORDS.length;
+      const chord = WaterSortAudio.BGM_CHORDS[chordIndex];
+
       if (idx % 8 === 0) {
-        const chordIndex = Math.floor(idx / 8) % WaterSortAudio.BGM_CHORDS.length;
-        const chord = WaterSortAudio.BGM_CHORDS[chordIndex];
         chord.forEach((freq, nIdx) => {
-          // Slight natural strum & warm detuned pad
-          this.playWarmPadNote(ctx, freq * this.themePitch, 3.85, nIdx * 0.045, nIdx === 0 ? 0.16 : 0.1);
+          this.playWarmPadNote(ctx, freq * this.themePitch, 2.65, nIdx * 0.035, nIdx === 0 ? 0.15 : 0.09);
         });
       }
 
-      // Soft Rhodes / felt-piano melody note
+      if (idx % 4 === 0 || idx % 4 === 2) {
+        this.playRhodesNote(ctx, chord[idx % 4 === 0 ? 0 : 1] * 0.5 * this.themePitch, 0.34, 0.13);
+      }
+
       const melodyFreq = WaterSortAudio.BGM_MELODY[idx];
       if (melodyFreq !== null) {
-        this.playRhodesNote(ctx, melodyFreq * this.themePitch, 1.35, 0.15);
+        this.playRhodesNote(ctx, melodyFreq * this.themePitch, 0.85, 0.16);
       }
     }, stepMs);
   }

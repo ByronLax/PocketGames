@@ -13,16 +13,16 @@ export interface BlockColorDef {
 }
 
 export const BLOCK_COLORS: Record<string, BlockColorDef> = {
-  '#38bdf8': { base: '#38bdf8', light: '#bae6fd', dark: '#0284c7', glow: 'rgba(56, 189, 248, 0.55)' },
-  '#22c55e': { base: '#22c55e', light: '#86efac', dark: '#15803d', glow: 'rgba(34, 197, 94, 0.55)' },
-  '#a855f7': { base: '#a855f7', light: '#d8b4fe', dark: '#7e22ce', glow: 'rgba(168, 85, 247, 0.55)' },
-  '#ef4444': { base: '#f43f5e', light: '#fda4af', dark: '#be123c', glow: 'rgba(244, 63, 94, 0.55)' },
-  '#fbbf24': { base: '#fbbf24', light: '#fef08a', dark: '#d97706', glow: 'rgba(251, 191, 36, 0.55)' },
-  '#f97316': { base: '#f97316', light: '#fdba74', dark: '#c2410c', glow: 'rgba(249, 115, 22, 0.55)' },
-  '#14b8a6': { base: '#14b8a6', light: '#99f6e4', dark: '#0f766e', glow: 'rgba(20, 184, 166, 0.55)' },
-  '#ec4899': { base: '#ec4899', light: '#f9a8d4', dark: '#be185d', glow: 'rgba(236, 72, 153, 0.55)' },
-  '#f59e0b': { base: '#f59e0b', light: '#fde68a', dark: '#b45309', glow: 'rgba(245, 158, 11, 0.55)' },
-  '#6366f1': { base: '#6366f1', light: '#c7d2fe', dark: '#4338ca', glow: 'rgba(99, 102, 241, 0.55)' },
+  '#38bdf8': { base: '#00c6ff', light: '#b8f3ff', dark: '#0068c8', glow: 'rgba(0, 210, 255, 0.75)' },
+  '#22c55e': { base: '#00e064', light: '#a7ffbe', dark: '#008c3a', glow: 'rgba(0, 230, 108, 0.75)' },
+  '#a855f7': { base: '#a33bff', light: '#e8c4ff', dark: '#5e12b8', glow: 'rgba(174, 72, 255, 0.75)' },
+  '#ef4444': { base: '#ff2442', light: '#ffadb8', dark: '#b3001e', glow: 'rgba(255, 36, 70, 0.75)' },
+  '#fbbf24': { base: '#ffd400', light: '#fff8a6', dark: '#d67800', glow: 'rgba(255, 214, 0, 0.78)' },
+  '#f97316': { base: '#ff6d00', light: '#ffd194', dark: '#ba3600', glow: 'rgba(255, 114, 0, 0.75)' },
+  '#14b8a6': { base: '#00e6c3', light: '#a6fff0', dark: '#008578', glow: 'rgba(0, 235, 200, 0.75)' },
+  '#ec4899': { base: '#ff2ba6', light: '#ffb5e0', dark: '#b50067', glow: 'rgba(255, 43, 166, 0.75)' },
+  '#f59e0b': { base: '#ff9500', light: '#ffe29c', dark: '#b85400', glow: 'rgba(255, 156, 0, 0.75)' },
+  '#6366f1': { base: '#575aff', light: '#c7cdff', dark: '#2729b8', glow: 'rgba(99, 102, 255, 0.75)' },
 };
 
 export function getBlockColorDef(hex: string): BlockColorDef {

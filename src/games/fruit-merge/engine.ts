@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/types';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { FruitMergeAudio } from './audio';
 import './fruit-merge.css';
 
@@ -35,17 +36,17 @@ interface FruitSpec {
 }
 
 const FRUITS: FruitSpec[] = [
-  { tier: 0, name: 'Cherry', radius: 16, color: '#ff4d6d', shade: '#c9184a', highlight: '#ff9ebb', leaf: '#4ade80', points: 2 },
-  { tier: 1, name: 'Strawberry', radius: 22, color: '#ff5c5c', shade: '#d62828', highlight: '#ffb3b3', leaf: '#22c55e', points: 4 },
-  { tier: 2, name: 'Grape', radius: 28, color: '#9d4edd', shade: '#5a189a', highlight: '#e0aaff', leaf: '#4ade80', points: 8 },
-  { tier: 3, name: 'Tangerine', radius: 34, color: '#ff9f1c', shade: '#e85d04', highlight: '#ffd166', leaf: '#22c55e', points: 14 },
-  { tier: 4, name: 'Apple', radius: 41, color: '#ef233c', shade: '#9b0f22', highlight: '#ff8fa3', leaf: '#4ade80', points: 22 },
-  { tier: 5, name: 'Pear', radius: 48, color: '#d4e157', shade: '#9e9d24', highlight: '#f4ff81', leaf: '#16a34a', points: 32 },
-  { tier: 6, name: 'Peach', radius: 55, color: '#ff9e80', shade: '#f4511e', highlight: '#ffd0b0', leaf: '#4ade80', points: 46 },
-  { tier: 7, name: 'Pineapple', radius: 63, color: '#facc15', shade: '#ca8a04', highlight: '#fef08a', leaf: '#16a34a', points: 64 },
-  { tier: 8, name: 'Melon', radius: 71, color: '#86efac', shade: '#16a34a', highlight: '#dcfce7', leaf: '#15803d', points: 88 },
-  { tier: 9, name: 'Watermelon', radius: 80, color: '#22c55e', shade: '#14532d', highlight: '#86efac', leaf: '#ef4444', points: 120 },
-  { tier: 10, name: 'Crown Melon', radius: 88, color: '#fbbf24', shade: '#b45309', highlight: '#fef3c7', leaf: '#f43f5e', points: 200 },
+  { tier: 0, name: 'Cherry', radius: 16, color: '#ff1f4c', shade: '#990024', highlight: '#ff9eb5', leaf: '#00e676', points: 2 },
+  { tier: 1, name: 'Strawberry', radius: 22, color: '#ff2b5e', shade: '#a8002b', highlight: '#ffa8be', leaf: '#00e65c', points: 4 },
+  { tier: 2, name: 'Grape', radius: 28, color: '#a33bff', shade: '#5200a3', highlight: '#e5b8ff', leaf: '#00e676', points: 8 },
+  { tier: 3, name: 'Tangerine', radius: 34, color: '#ff8800', shade: '#b83c00', highlight: '#ffe08a', leaf: '#00e65c', points: 14 },
+  { tier: 4, name: 'Apple', radius: 41, color: '#ff1738', shade: '#8f0019', highlight: '#ff99a8', leaf: '#00f068', points: 22 },
+  { tier: 5, name: 'Pear', radius: 48, color: '#c4f500', shade: '#648c00', highlight: '#f2ff99', leaf: '#00c853', points: 32 },
+  { tier: 6, name: 'Peach', radius: 55, color: '#ff5ca8', shade: '#b81d62', highlight: '#ffcce3', leaf: '#00e676', points: 46 },
+  { tier: 7, name: 'Pineapple', radius: 63, color: '#ffd400', shade: '#b56e00', highlight: '#fff799', leaf: '#00d957', points: 64 },
+  { tier: 8, name: 'Melon', radius: 71, color: '#00e676', shade: '#007a3d', highlight: '#a8ffd4', leaf: '#00a846', points: 88 },
+  { tier: 9, name: 'Watermelon', radius: 80, color: '#00c853', shade: '#005924', highlight: '#8cffb8', leaf: '#ff2454', points: 120 },
+  { tier: 10, name: 'Crown Melon', radius: 88, color: '#ffb800', shade: '#994c00', highlight: '#fff5a6', leaf: '#ff2454', points: 200 },
 ];
 
 interface FruitBody {
@@ -73,6 +74,17 @@ interface Particle {
   color: string;
   life: number;
   maxLife: number;
+  star?: boolean;
+  rot?: number;
+}
+
+interface MergeRing {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 interface FloatingText {
@@ -82,6 +94,7 @@ interface FloatingText {
   color: string;
   life: number;
   maxLife: number;
+  banner?: boolean;
 }
 
 interface SaveData {
@@ -96,10 +109,10 @@ interface SaveData {
 
 const STORAGE_KEY = 'pocketgames.fruit-merge.v1';
 
-const THEMES: { id: ThemeId; name: string; swatches: string[] }[] = [
-  { id: 'sunny-picnic', name: 'Sunny Picnic', swatches: ['#fff5d6', '#ff6b4a', '#facc15'] },
-  { id: 'berry-cream', name: 'Berry Cream', swatches: ['#fff0f6', '#ec4899', '#a855f7'] },
-  { id: 'midnight-neon', name: 'Midnight Neon', swatches: ['#151226', '#f43f5e', '#f59e0b'] },
+const THEMES: { id: ThemeId; name: string; bgImage: string; swatches: string[] }[] = [
+  { id: 'sunny-picnic', name: 'Tropical Paradise', bgImage: 'models/fruit-merge/bg.jpg', swatches: ['#ffd400', '#ff6d00', '#00e676'] },
+  { id: 'berry-cream', name: 'Candy Orchard', bgImage: 'models/critter-crush/bg_candy.jpg', swatches: ['#ff2ba6', '#a33bff', '#ffd400'] },
+  { id: 'midnight-neon', name: 'Cosmic Juice', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#a33bff', '#ff2454', '#00d8ff'] },
 ];
 
 const SVG_BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`;
@@ -146,6 +159,7 @@ export class FruitMergeEngine {
   // Game state
   private bodies: FruitBody[] = [];
   private particles: Particle[] = [];
+  private rings: MergeRing[] = [];
   private texts: FloatingText[] = [];
   private nextId = 1;
   private score = 0;
@@ -332,6 +346,7 @@ export class FruitMergeEngine {
     this.modal = 'none';
     this.bodies = [];
     this.particles = [];
+    this.rings = [];
     this.texts = [];
     this.score = 0;
     this.currentTier = this.pickSpawnTier();
@@ -364,6 +379,8 @@ export class FruitMergeEngine {
     }
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
+    const tDef = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
+    this.rootEl.style.setProperty('--fm-bg-img', `url('${publicAssetUrl(tDef.bgImage)}')`);
 
     if (this.view === 'home') {
       this.renderHome();
@@ -380,30 +397,33 @@ export class FruitMergeEngine {
       <div class="fm-home-top">
         <button class="fm-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
         <div class="fm-top-icons">
-          <button class="fm-icon-btn" data-act="mute" aria-label="Toggle sound">${this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
-          <button class="fm-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <button class="fm-icon-btn fm-btn-sound" data-act="mute" aria-label="Toggle sound">${this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
+          <button class="fm-icon-btn fm-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
       </div>
 
       <div class="fm-hero">
+        <div class="fm-kicker">🍉 JUICY TROPICAL PHYSICS</div>
         <div class="fm-logo-badge">
-          <svg width="78" height="78" viewBox="0 0 80 80" fill="none">
-            <circle cx="40" cy="46" r="28" fill="#22c55e" stroke="#15803d" stroke-width="3"/>
-            <circle cx="40" cy="46" r="22" fill="#fb7185"/>
-            <path d="M27 36c3-6 10-9 18-8" stroke="#ffe4e6" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="33" cy="44" r="2.5" fill="#1e293b"/>
-            <circle cx="47" cy="44" r="2.5" fill="#1e293b"/>
-            <path d="M36 51c2 2.5 6 2.5 8 0" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
-            <circle cx="23" cy="24" r="10" fill="#ff9f1c" stroke="#fff" stroke-width="2.5"/>
-            <circle cx="58" cy="22" r="8" fill="#ff4d6d" stroke="#fff" stroke-width="2.5"/>
+          <svg width="84" height="84" viewBox="0 0 84 84" fill="none">
+            <circle cx="42" cy="48" r="29" fill="#00c853" stroke="#005222" stroke-width="3.5"/>
+            <circle cx="42" cy="48" r="23" fill="#ff2454"/>
+            <path d="M28 38c3-6 10-9 19-8" stroke="#ffd1dc" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="34" cy="46" r="3" fill="#1b073d"/>
+            <circle cx="50" cy="46" r="3" fill="#1b073d"/>
+            <circle cx="33" cy="45" r="1.1" fill="#ffffff"/>
+            <circle cx="49" cy="45" r="1.1" fill="#ffffff"/>
+            <path d="M38 53c2 2.8 6 2.8 8 0" stroke="#1b073d" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="22" cy="23" r="11" fill="#ff8800" stroke="#fff3b0" stroke-width="2.6"/>
+            <circle cx="62" cy="21" r="9" fill="#ff1f4c" stroke="#fff3b0" stroke-width="2.6"/>
           </svg>
         </div>
-        <h1 class="fm-title">Fruit Merge 3D</h1>
-        <p class="fm-subtitle">Drop glossy 3D jelly fruits, merge matching pairs, and grow the giant Watermelon!</p>
+        <h1 class="fm-title">FRUIT MERGE</h1>
+        <p class="fm-subtitle">Drop glossy tropical fruits, chain juicy combos, and grow the Giant Crown Melon!</p>
         <div class="fm-diff-bar" role="group" aria-label="Difficulty">
           ${FM_DIFFS.map((d) => `<button class="fm-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Best ${(this.save.bestByDiff[d.id] ?? 0).toLocaleString()}</span></button>`).join('')}
         </div>
-        <div style="font-size:0.78rem;font-weight:800;color:var(--fm-muted);">${this.getDiff().desc}</div>
+        <div class="fm-diff-desc">${this.getDiff().desc}</div>
       </div>
 
       <div class="fm-home-actions">
@@ -457,22 +477,22 @@ export class FruitMergeEngine {
     play.className = 'fm-play';
     play.innerHTML = `
       <div class="fm-hud">
-        <button class="fm-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
+        <button class="fm-icon-btn fm-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
         <div class="fm-hud-scores">
-          <div class="fm-score-box">
-            <span class="fm-score-label">Score</span>
+          <div class="fm-score-box fm-box-score">
+            <span class="fm-score-label">SCORE</span>
             <span class="fm-score-val" data-ref="score">${this.score}</span>
           </div>
-          <div class="fm-score-box">
-            <span class="fm-score-label">Best</span>
+          <div class="fm-score-box fm-box-best">
+            <span class="fm-score-label">BEST</span>
             <span class="fm-score-val" data-ref="best">${this.save.bestScore.toLocaleString()}</span>
           </div>
           <button class="fm-next-box" data-act="swap-next" title="Tap to swap Current & Next fruit">
-            <span class="fm-score-label">Next ⇄</span>
+            <span class="fm-score-label">NEXT ⇄</span>
             <canvas class="fm-next-canvas" width="56" height="56" data-ref="next"></canvas>
           </button>
         </div>
-        <button class="fm-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+        <button class="fm-icon-btn fm-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
       <button class="fm-evo-bar" data-act="evo" aria-label="View fruit evolution chart" title="Tap for Fruit Chart">
@@ -489,9 +509,9 @@ export class FruitMergeEngine {
       </div>
 
       <div class="fm-dock">
-        <button class="fm-dock-btn" data-act="shake" data-ref="shake">${SVG_SHAKE}<span>Shake</span></button>
-        <button class="fm-dock-btn" data-act="pop" data-ref="pop">${SVG_POP}<span>Pop Small</span><span class="fm-corner-badge is-free">${this.freePopsLeft > 0 ? 'FREE' : 'AD'}</span></button>
-        <button class="fm-dock-btn" data-act="restart">${SVG_RESTART}<span>Restart</span></button>
+        <button class="fm-dock-btn fm-dock-shake" data-act="shake" data-ref="shake">${SVG_SHAKE}<span>Shake</span></button>
+        <button class="fm-dock-btn fm-dock-pop" data-act="pop" data-ref="pop">${SVG_POP}<span>Pop Small</span><span class="fm-corner-badge is-free">${this.freePopsLeft > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="fm-dock-btn fm-dock-restart" data-act="restart">${SVG_RESTART}<span>Restart</span></button>
       </div>
     `;
 
@@ -597,6 +617,8 @@ export class FruitMergeEngine {
           this.save.theme = opt.dataset.themeId as ThemeId;
           this.audio.setTheme(this.save.theme);
           this.rootEl.dataset.theme = this.save.theme;
+          const chosen = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
+          this.rootEl.style.setProperty('--fm-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
           this.persistSave();
           this.renderModalOnly();
         }
@@ -686,27 +708,31 @@ export class FruitMergeEngine {
       `;
     } else if (this.modal === 'gameover') {
       const isNewBest = this.score > 0 && this.score >= this.save.bestScore;
+      card.classList.add('fm-modal-banner');
       card.innerHTML = `
-        <div class="fm-modal-head">
-          <h2 class="fm-modal-title">${isNewBest ? 'New High Score!' : 'Jar Full!'}</h2>
+        <div class="fm-go-hero ${isNewBest ? 'is-best' : ''}">
+          <div class="fm-go-kicker">${isNewBest ? '🏆 NEW RECORD!' : 'ROUND COMPLETE'}</div>
+          <h2 class="fm-go-title">${isNewBest ? 'JUICY HIGH SCORE!' : 'JAR FULL!'}</h2>
         </div>
-        <div class="fm-over-stats">
-          <div class="fm-over-card">
-            <span class="fm-score-label">Score</span>
-            <span class="fm-score-val">${this.score.toLocaleString()}</span>
+        <div class="fm-go-body">
+          <div class="fm-over-stats">
+            <div class="fm-over-card">
+              <span class="fm-score-label">SCORE</span>
+              <span class="fm-score-val">${this.score.toLocaleString()}</span>
+            </div>
+            <div class="fm-over-card is-gold">
+              <span class="fm-score-label">BEST</span>
+              <span class="fm-score-val">${this.save.bestScore.toLocaleString()}</span>
+            </div>
           </div>
-          <div class="fm-over-card">
-            <span class="fm-score-label">Best</span>
-            <span class="fm-score-val">${this.save.bestScore.toLocaleString()}</span>
-          </div>
+          ${
+            !this.revivedThisRun
+              ? `<button class="fm-btn-primary" data-act="revive">✨ Continue & Clear Top (AD)</button>`
+              : ''
+          }
+          <button class="fm-btn-primary is-green" data-act="again">🍉 Play Again</button>
+          <button class="fm-btn-secondary" data-act="go-home">Back to Home</button>
         </div>
-        ${
-          !this.revivedThisRun
-            ? `<button class="fm-btn-primary" data-act="revive">Continue & Clear Top (AD)</button>`
-            : ''
-        }
-        <button class="fm-btn-secondary" data-act="again">Play Again</button>
-        <button class="fm-btn-secondary" data-act="go-home">Back to Home</button>
       `;
       card.addEventListener('click', (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -909,7 +935,7 @@ export class FruitMergeEngine {
     this.showToast('Top cleared! Keep merging!');
   }
 
-  private addScore(pts: number, x: number, y: number, label?: string): void {
+  private addScore(pts: number, x: number, y: number, label?: string, banner = false): void {
     this.score += pts;
     if (this.score > this.save.bestScore) {
       this.save.bestScore = this.score;
@@ -923,25 +949,31 @@ export class FruitMergeEngine {
       x,
       y,
       text: label ? `${label} +${pts}` : `+${pts}`,
-      color: '#ffffff',
+      color: banner ? '#ffd400' : '#ffffff',
       life: 0,
-      maxLife: 0.85,
+      maxLife: banner ? 1.15 : 0.85,
+      banner,
     });
   }
 
-  private spawnBurst(x: number, y: number, color: string, count: number): void {
+  private spawnBurst(x: number, y: number, color: string, count: number, ringR = 0): void {
+    if (ringR > 0) {
+      this.rings.push({ x, y, maxR: ringR, color, life: 0, maxLife: 0.38 });
+    }
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = 70 + Math.random() * 150;
+      const spd = 85 + Math.random() * 170;
       this.particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 40,
-        r: 3 + Math.random() * 4.5,
-        color,
+        vy: Math.sin(ang) * spd - 55,
+        r: 3.5 + Math.random() * 4.8,
+        color: i % 3 === 0 ? '#fff59d' : color,
         life: 0,
-        maxLife: 0.45 + Math.random() * 0.25,
+        maxLife: 0.5 + Math.random() * 0.28,
+        star: i % 2 === 0,
+        rot: Math.random() * Math.PI * 2,
       });
     }
   }
@@ -985,14 +1017,19 @@ export class FruitMergeEngine {
       this.jarShakeAmt = Math.max(0, this.jarShakeAmt - dt * 28);
     }
 
-    // Update particles & floating texts
+    // Update particles, rings & floating texts
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
       p.vy += 420 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (p.rot !== undefined) p.rot += dt * 7;
       if (p.life >= p.maxLife) this.particles.splice(i, 1);
+    }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      this.rings[i].life += dt;
+      if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
     }
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const t = this.texts[i];
@@ -1151,13 +1188,18 @@ export class FruitMergeEngine {
         });
         const basePts = this.comboCount > 1 ? Math.round(spec.points * (1 + (this.comboCount - 1) * 0.35)) : spec.points;
         const bonus = Math.round(basePts * this.getDiff().scoreMult);
-        this.addScore(bonus, clampedX, clampedY - mRad * 0.5, this.comboCount > 1 ? `${this.comboCount}x COMBO` : undefined);
+        const bigMerge = this.comboCount >= 2 || m.tier >= 5;
+        const bannerText = m.tier >= 9 ? `${spec.name.toUpperCase()}!` : this.comboCount > 1 ? `JUICY ×${this.comboCount}!` : m.tier >= 5 ? `${spec.name.toUpperCase()}!` : undefined;
+        this.addScore(bonus, clampedX, clampedY - mRad * 0.5, bannerText, bigMerge);
         const diffId = this.getDiff().id;
         if (this.score > (this.save.bestByDiff[diffId] ?? 0)) {
           this.save.bestByDiff[diffId] = this.score;
           this.persistSave();
         }
-        this.spawnBurst(clampedX, clampedY, spec.color, 10 + m.tier * 2);
+        if (m.tier >= 5 || this.comboCount >= 2) {
+          this.jarShakeAmt = Math.max(this.jarShakeAmt, Math.min(9, 3.5 + m.tier * 0.7));
+        }
+        this.spawnBurst(clampedX, clampedY, spec.color, 12 + m.tier * 2, mRad * 2.1);
         this.audio.merge(m.tier, this.comboCount);
         this.sdk.vibrate?.(m.tier >= 7 ? 'heavy' : 'medium');
         if (m.tier >= 9) {
@@ -1210,40 +1252,51 @@ export class FruitMergeEngine {
 
     const isDark = this.save.theme === 'midnight-neon';
 
-    // Open-top 3D beveled glass jar with flared top lip & sturdy base!
+    // Open-top 3D Royal Crystal Glass Jar with golden bezel rim & rich contrast backdrop!
     const jarW = this.jarRight - this.jarLeft;
     const jarH = this.jarBottom - this.jarTop;
     ctx.save();
-    // Soft jar drop shadow
-    ctx.fillStyle = isDark ? 'rgba(0,0,0,0.4)' : 'rgba(138, 84, 42, 0.16)';
+    ctx.fillStyle = 'rgba(10, 6, 30, 0.38)';
     ctx.beginPath();
-    ctx.ellipse(this.jarLeft + jarW / 2, this.jarBottom + 4, jarW * 0.46, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(this.jarLeft + jarW / 2, this.jarBottom + 5, jarW * 0.48, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Translucent glass fill
+    // Rich deep translucent glass interior so bright tropical fruits POP dramatically
+    const jarGrad = ctx.createLinearGradient(0, this.jarTop, 0, this.jarBottom);
+    jarGrad.addColorStop(0, isDark ? 'rgba(20, 12, 56, 0.74)' : 'rgba(24, 20, 62, 0.68)');
+    jarGrad.addColorStop(1, isDark ? 'rgba(10, 6, 34, 0.84)' : 'rgba(16, 16, 48, 0.82)');
     ctx.beginPath();
-    ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [4, 4, 24, 24]);
-    ctx.fillStyle = isDark ? 'rgba(22, 18, 42, 0.72)' : 'rgba(255, 255, 255, 0.62)';
+    ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [6, 6, 26, 26]);
+    ctx.fillStyle = jarGrad;
     ctx.fill();
 
-    // Open-top U-shaped thick glass walls + flared top rim tabs
-    ctx.lineWidth = 4.5;
+    // Glowing golden outer bezel lip + crystal rim
+    ctx.lineWidth = 6.5;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = isDark ? 'rgba(165, 180, 252, 0.45)' : 'rgba(255, 255, 255, 0.96)';
+    ctx.strokeStyle = '#ffd43b';
+    ctx.shadowColor = 'rgba(255, 212, 59, 0.5)';
+    ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.moveTo(this.jarLeft - 6, this.jarTop);
+    ctx.moveTo(this.jarLeft - 7, this.jarTop);
     ctx.lineTo(this.jarLeft, this.jarTop + 6);
     ctx.lineTo(this.jarLeft, this.jarBottom - 22);
     ctx.quadraticCurveTo(this.jarLeft, this.jarBottom, this.jarLeft + 22, this.jarBottom);
     ctx.lineTo(this.jarRight - 22, this.jarBottom);
     ctx.quadraticCurveTo(this.jarRight, this.jarBottom, this.jarRight, this.jarBottom - 22);
     ctx.lineTo(this.jarRight, this.jarTop + 6);
-    ctx.lineTo(this.jarRight + 6, this.jarTop);
+    ctx.lineTo(this.jarRight + 7, this.jarTop);
     ctx.stroke();
 
-    // Glass specular streaks
-    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.38)';
-    ctx.fillRect(this.jarLeft + 10, this.jarTop + 14, 9, jarH - 34);
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.stroke();
+
+    // Crystal glass specular streaks
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(this.jarLeft + 11, this.jarTop + 14, 10, jarH - 36);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(this.jarRight - 18, this.jarTop + 22, 6, jarH - 46);
     ctx.restore();
 
     // Danger dashed line
@@ -1298,30 +1351,86 @@ export class FruitMergeEngine {
       }
     }
 
-    // Juice particles
+    // Expanding merge shockwave rings
+    for (const rg of this.rings) {
+      const t = rg.life / rg.maxLife;
+      const rad = rg.maxR * (0.25 + 0.75 * (1 - Math.pow(1 - t, 3)));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = rg.color;
+      ctx.shadowColor = rg.color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = Math.max(2, 6 * (1 - t));
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Juice droplets & spinning star confetti
     for (const p of this.particles) {
       const alpha = Math.max(0, 1 - p.life / p.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.star) {
+        ctx.rotate(p.rot ?? 0);
+        const rr = p.r * 1.35 * (0.5 + 0.5 * alpha);
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          ctx.lineTo(Math.cos(a + Math.PI / 4) * rr * 0.35, Math.sin(a + Math.PI / 4) * rr * 0.35);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r * alpha, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // Floating score popups
+    // Floating score popups & comic starburst merge banners
     for (const t of this.texts) {
       const alpha = Math.max(0, 1 - t.life / t.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = `800 18px Fredoka, Nunito, sans-serif`;
+      ctx.translate(t.x, t.y);
+      if (t.banner) {
+        ctx.save();
+        ctx.rotate(now * 0.0016);
+        ctx.beginPath();
+        for (let k = 0; k < 20; k++) {
+          const a = (k * Math.PI) / 10;
+          const rr = k % 2 === 0 ? 58 : 34;
+          const bx = Math.cos(a) * rr;
+          const by = Math.sin(a) * rr * 0.5;
+          if (k === 0) ctx.moveTo(bx, by);
+          else ctx.lineTo(bx, by);
+        }
+        ctx.closePath();
+        const sg = ctx.createRadialGradient(0, 0, 4, 0, 0, 58);
+        sg.addColorStop(0, '#fff7aa');
+        sg.addColorStop(0.55, '#ff8800');
+        sg.addColorStop(1, '#ff1e8a');
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.font = `800 ${t.banner ? 19 : 18}px Fredoka, Nunito, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(30, 20, 40, 0.72)';
-      ctx.strokeText(t.text, t.x, t.y);
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#240844';
+      ctx.strokeText(t.text, 0, 0);
       ctx.fillStyle = t.color;
-      ctx.fillText(t.text, t.x, t.y);
+      ctx.fillText(t.text, 0, 0);
       ctx.restore();
     }
 
@@ -1363,19 +1472,62 @@ export class FruitMergeEngine {
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.lineWidth = Math.max(1.5, r * 0.06);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = Math.max(2, r * 0.085);
+    ctx.strokeStyle = spec.shade;
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, r * 0.045);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r - Math.max(2, r * 0.09), 0, Math.PI * 2);
     ctx.stroke();
 
-    // Watermelon stripes
+    // Strawberry seeds
+    if (spec.tier === 1) {
+      ctx.fillStyle = '#fff59d';
+      for (const [sx, sy] of [[-0.4, -0.3], [0.4, -0.3], [-0.45, 0.3], [0.45, 0.3], [0, 0.52]]) {
+        ctx.beginPath();
+        ctx.arc(r * sx, r * sy, Math.max(1.1, r * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Pineapple criss-cross texture
+    if (spec.tier === 7) {
+      ctx.strokeStyle = 'rgba(181, 110, 0, 0.32)';
+      ctx.lineWidth = 2;
+      for (const off of [-0.4, 0, 0.4]) {
+        ctx.beginPath();
+        ctx.moveTo(r * (off - 0.5), -r * 0.55);
+        ctx.lineTo(r * (off + 0.5), r * 0.55);
+        ctx.stroke();
+      }
+    }
+
+    // Watermelon bold stripes
     if (spec.tier === 9) {
-      ctx.strokeStyle = 'rgba(20, 83, 45, 0.42)';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0, 62, 26, 0.58)';
+      ctx.lineWidth = 5;
       for (const offset of [-0.45, 0, 0.45]) {
         ctx.beginPath();
         ctx.arc(r * offset, 0, r * 0.72, -0.7, 0.7);
         ctx.stroke();
       }
+    }
+
+    // Crown Melon royal golden crown on top!
+    if (spec.tier === 10) {
+      ctx.fillStyle = '#fff08a';
+      ctx.strokeStyle = '#994c00';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.35, -r * 0.82);
+      ctx.lineTo(-r * 0.25, -r * 1.15);
+      ctx.lineTo(0, -r * 0.94);
+      ctx.lineTo(r * 0.25, -r * 1.15);
+      ctx.lineTo(r * 0.35, -r * 0.82);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
     // Crisp Curved Candy-Glaze Specular Window Highlight + Pinpoint Sparkle Dot!

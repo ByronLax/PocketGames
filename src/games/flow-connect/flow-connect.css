@@ -26,39 +26,39 @@
 }
 
 .fc-root[data-theme='neon-arcade'] {
-  --fc-bg: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #0f172a 55%, #090d1a 100%);
-  --fc-text: #f8fafc;
-  --fc-muted: #94a3b8;
-  --fc-card: rgba(24, 32, 58, 0.9);
-  --fc-card-border: rgba(148, 163, 184, 0.24);
-  --fc-accent: #38bdf8;
-  --fc-accent-2: #818cf8;
-  --fc-board-bg: #111827;
-  --fc-grid-line: rgba(148, 163, 184, 0.2);
+  --fc-bg: radial-gradient(circle at 50% 0%, #1e104d 0%, #0d0f2b 55%, #060714 100%);
+  --fc-text: #ffffff;
+  --fc-muted: #c7e6ff;
+  --fc-card: rgba(16, 18, 54, 0.88);
+  --fc-card-border: rgba(0, 216, 255, 0.56);
+  --fc-accent: #00d8ff;
+  --fc-accent-2: #ff2ba6;
+  --fc-board-bg: #0c0e26;
+  --fc-grid-line: rgba(0, 216, 255, 0.22);
 }
 
 .fc-root[data-theme='pastel-candy'] {
-  --fc-bg: linear-gradient(180deg, #fff1f5 0%, #f3e8ff 52%, #e0f2fe 100%);
-  --fc-text: #33264a;
-  --fc-muted: #6b5a8a;
-  --fc-card: rgba(255, 255, 255, 0.9);
-  --fc-card-border: rgba(192, 132, 252, 0.38);
-  --fc-accent: #ec4899;
-  --fc-accent-2: #8b5cf6;
-  --fc-board-bg: rgba(255, 255, 255, 0.82);
-  --fc-grid-line: rgba(139, 92, 246, 0.18);
+  --fc-bg: linear-gradient(180deg, #540b4e 0%, #2b0947 52%, #13062e 100%);
+  --fc-text: #ffffff;
+  --fc-muted: #ffd4f2;
+  --fc-card: rgba(46, 10, 62, 0.88);
+  --fc-card-border: rgba(255, 92, 198, 0.58);
+  --fc-accent: #ff2ba6;
+  --fc-accent-2: #ffd900;
+  --fc-board-bg: #1e0836;
+  --fc-grid-line: rgba(255, 110, 200, 0.24);
 }
 
 .fc-root[data-theme='mint-meadow'] {
-  --fc-bg: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 52%, #bae6fd 100%);
-  --fc-text: #164e3f;
-  --fc-muted: #3b7a68;
-  --fc-card: rgba(255, 255, 255, 0.9);
-  --fc-card-border: rgba(52, 211, 153, 0.42);
-  --fc-accent: #10b981;
-  --fc-accent-2: #0ea5e9;
-  --fc-board-bg: rgba(255, 255, 255, 0.85);
-  --fc-grid-line: rgba(16, 185, 129, 0.2);
+  --fc-bg: linear-gradient(180deg, #004e7c 0%, #032d52 52%, #02142b 100%);
+  --fc-text: #ffffff;
+  --fc-muted: #b8fff5;
+  --fc-card: rgba(6, 36, 66, 0.88);
+  --fc-card-border: rgba(0, 245, 212, 0.58);
+  --fc-accent: #00f5d4;
+  --fc-accent-2: #00b8ff;
+  --fc-board-bg: #06213d;
+  --fc-grid-line: rgba(0, 245, 212, 0.24);
 }
 
 /* Home */
@@ -522,17 +522,273 @@
 }
 
 .fc-root::before {
-  background-image:
-    radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.22) 0 85px, transparent 155px),
-    radial-gradient(circle at 84% 24%, rgba(244, 63, 94, 0.18) 0 85px, transparent 155px),
-    radial-gradient(circle at 50% 84%, rgba(129, 140, 248, 0.2) 0 110px, transparent 180px);
+  background-image: var(--fc-bg-img);
+  background-size: cover;
+  background-position: center;
+  filter: saturate(1.2) contrast(1.06);
 }
 
 .fc-root::after {
-  background-repeat: no-repeat;
-  background-position: bottom center;
-  background-size: 100% auto;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 180' preserveAspectRatio='none'%3E%3Cpath d='M0 118 Q115 74 235 112 T400 98 L400 180 L0 180 Z' fill='rgba(56,189,248,0.14)'/%3E%3Cpath d='M0 144 Q145 108 280 142 T400 132 L400 180 L0 180 Z' fill='rgba(129,140,248,0.16)'/%3E%3C/svg%3E");
+  background: radial-gradient(circle at 50% 42%, rgba(8, 10, 32, 0.08) 0%, rgba(5, 6, 22, 0.48) 100%);
+}
+
+/* Neon Conduit Vibrant UI Overhaul */
+.fc-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(12, 16, 48, 0.84);
+  border: 2px solid #00d8ff;
+  color: #a6f4ff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 14px rgba(0, 216, 255, 0.34);
+}
+
+.fc-logo-badge {
+  width: 118px;
+  height: 118px;
+  border-radius: 32px;
+  background: linear-gradient(155deg, rgba(16, 18, 58, 0.92), rgba(32, 10, 68, 0.92));
+  border: 3.5px solid #00d8ff;
+  box-shadow: 0 8px 0 #004e7a, 0 22px 44px rgba(0, 216, 255, 0.36), inset 0 2px 0 rgba(255, 255, 255, 0.32);
+  animation: fc-float 3.4s ease-in-out infinite;
+}
+
+@keyframes fc-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.fc-title {
+  font-size: clamp(2.35rem, 8.8vw, 3.05rem);
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #ffffff 12%, #99f3ff 46%, #00d8ff 76%, #ff2ba6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 #1f064a) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.56));
+}
+
+.fc-subtitle {
+  color: #e6f6ff;
+  text-shadow: 0 2px 8px rgba(6, 8, 28, 0.9);
+}
+
+.fc-level-pill,
+.fc-hub-btn,
+.fc-secondary-btn {
+  background: rgba(14, 16, 52, 0.86);
+  border: 2px solid rgba(0, 216, 255, 0.5);
+  color: #ffffff;
+  box-shadow: 0 5px 0 rgba(5, 6, 24, 0.78), 0 8px 18px rgba(0, 0, 0, 0.36);
+}
+
+.fc-level-pill {
+  border-color: #ffd900;
+  color: #fff5b8;
+}
+
+.fc-play-cta {
+  background: linear-gradient(180deg, #00e5ff 0%, #008cff 52%, #7c3aed 100%);
+  border: 2.5px solid #e0faff;
+  box-shadow: 0 7px 0 #2e1065, 0 16px 34px rgba(0, 216, 255, 0.46), inset 0 3px 0 rgba(255, 255, 255, 0.55);
+  text-shadow: 0 2px 4px rgba(15, 6, 48, 0.65);
+}
+
+.fc-play-cta:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #2e1065;
+}
+
+.fc-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.56);
+  color: #ffffff;
+  background: linear-gradient(180deg, #00c6ff 0%, #0072e5 100%);
+  box-shadow: 0 4px 0 #00418a, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.fc-icon-btn.fc-btn-sound {
+  background: linear-gradient(180deg, #00e676 0%, #00a854 100%);
+  box-shadow: 0 4px 0 #005c2e, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.fc-icon-btn.fc-btn-settings {
+  background: linear-gradient(180deg, #ff54b8 0%, #d90479 100%);
+  box-shadow: 0 4px 0 #7a0044, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.fc-hud-center {
+  background: rgba(14, 16, 52, 0.86);
+  border: 2px solid rgba(0, 216, 255, 0.58);
+  border-radius: 18px;
+  padding: 6px 14px 8px;
+  box-shadow: 0 5px 0 rgba(5, 6, 24, 0.78), inset 0 2px 0 rgba(255, 255, 255, 0.16);
+}
+
+.fc-hud-level {
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 216, 255, 0.4);
+}
+
+.fc-hud-stats {
+  color: #b8eeff;
+}
+
+.fc-pipe-track {
+  width: 155px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(0, 216, 255, 0.35);
+}
+
+.fc-pipe-fill {
+  background: linear-gradient(90deg, #00f5d4 0%, #00d8ff 50%, #ff2ba6 100%);
+  box-shadow: 0 0 10px rgba(0, 216, 255, 0.75);
+}
+
+.fc-board-frame {
+  padding: 8px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, #00e5ff 0%, #7c3aed 50%, #ff2ba6 100%);
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), 0 0 28px rgba(0, 216, 255, 0.28);
+}
+
+.fc-dock-btn {
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+  font-weight: 900;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.fc-dock-btn.fc-dock-hint {
+  background: linear-gradient(180deg, #ffd400 0%, #ff7300 100%);
+  box-shadow: 0 5px 0 #993800, inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.fc-dock-btn.fc-dock-undo {
+  background: linear-gradient(180deg, #00d8ff 0%, #0077e6 100%);
+  box-shadow: 0 5px 0 #004494, inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.fc-dock-btn.fc-dock-reset {
+  background: linear-gradient(180deg, #ff4788 0%, #c90452 100%);
+  box-shadow: 0 5px 0 #70002d, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.fc-modal {
+  background: linear-gradient(180deg, #1b1454 0%, #0d0a32 100%);
+  border: 3px solid #00d8ff;
+}
+
+.fc-modal.fc-modal-banner {
+  padding: 0;
+  gap: 0;
+}
+
+.fc-win-hero {
+  padding: 20px 18px 16px;
+  text-align: center;
+  background: linear-gradient(135deg, #00c6ff 0%, #8a2be2 52%, #ff2ba6 100%);
+  border-bottom: 3px solid #ffd900;
+}
+
+.fc-win-stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.fc-win-star {
+  font-size: 2.15rem;
+  color: rgba(255, 255, 255, 0.25);
+  animation: fc-star-pop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) var(--d, 0ms) backwards;
+}
+
+.fc-win-star.is-lit {
+  color: #ffd900;
+  text-shadow: 0 4px 0 #994800, 0 0 18px rgba(255, 217, 0, 0.9);
+}
+
+@keyframes fc-star-pop {
+  from { opacity: 0; transform: scale(0.2) rotate(-25deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.fc-win-title {
+  margin: 0;
+  font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 1.7rem;
+  color: #ffffff;
+  text-shadow: 0 3px 0 rgba(25, 8, 64, 0.58);
+}
+
+.fc-win-sub {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #e6f6ff;
+}
+
+.fc-win-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fc-win-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.fc-ws {
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(0, 216, 255, 0.45);
+  border-radius: 14px;
+  padding: 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fc-ws.is-gold {
+  border-color: rgba(255, 217, 0, 0.65);
+  background: rgba(255, 217, 0, 0.14);
+}
+
+.fc-ws span {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #c7e6ff;
+}
+
+.fc-ws strong {
+  font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 1.4rem;
+  color: #ffffff;
+}
+
+.fc-btn-primary {
+  background: linear-gradient(180deg, #ff54b8 0%, #f5167b 52%, #c90066 100%);
+  border: 2px solid #fff3b0;
+  box-shadow: 0 5px 0 #7a003e, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.fc-btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
 }
 
 
@@ -554,11 +810,11 @@
 }
 
 .fc-board-frame {
-  padding: 6px;
-  border-radius: 24px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 2px solid var(--fc-card-border);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.12);
+  padding: 8px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, #00e5ff 0%, #7c3aed 50%, #ff2ba6 100%);
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), 0 0 28px rgba(0, 216, 255, 0.28);
 }
 
 .fc-dock-btn {

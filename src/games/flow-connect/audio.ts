@@ -2,6 +2,7 @@ export class FlowConnectAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxEcho: DelayNode | null = null;
   private bgmGain: GainNode | null = null;
   private muted = false;
   private sfxVolume = 0.85;
@@ -28,6 +29,18 @@ export class FlowConnectAudio {
       this.bgmGain = this.ctx.createGain();
 
       this.sfxGain.connect(this.masterGain);
+      this.sfxEcho = this.ctx.createDelay(0.4);
+      this.sfxEcho.delayTime.value = 0.17;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.24;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.2;
+      this.sfxGain.connect(this.sfxEcho);
+      this.sfxEcho.connect(fb);
+      fb.connect(this.sfxEcho);
+      this.sfxEcho.connect(wet);
+      wet.connect(this.masterGain);
+
       this.bgmGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
       this.applyGains();
@@ -40,7 +53,7 @@ export class FlowConnectAudio {
     const now = this.ctx.currentTime;
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.03);
     this.sfxGain.gain.setTargetAtTime(this.sfxVolume, now, 0.03);
-    this.bgmGain.gain.setTargetAtTime(this.bgmVolume * 0.22, now, 0.06);
+    this.bgmGain.gain.setTargetAtTime(this.bgmVolume * 0.34, now, 0.06);
   }
 
   unlock(): void {
@@ -111,50 +124,73 @@ export class FlowConnectAudio {
         arp: [392.0, 493.88, 587.33, 440.0],
       },
     };
-    const playChord = () => {
+    const playPulse = () => {
       if (this.disposed || this.muted || this.bgmVolume <= 0.001) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
       const pal = palettes[this.themeId] ?? palettes['neon-arcade'];
-      const chord = pal.chords[this.bgmStep % pal.chords.length];
-      const sparkle = pal.arp[this.bgmStep % pal.arp.length];
+      const bar = Math.floor(this.bgmStep / 8) % pal.chords.length;
+      const beat = this.bgmStep % 8;
+      const chord = pal.chords[bar];
+      const arpNote = pal.arp[this.bgmStep % pal.arp.length];
       this.bgmStep += 1;
       const now = ctx.currentTime;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(pal.cutoff, now);
+      filter.frequency.setValueAtTime(pal.cutoff * 1.9, now);
       filter.connect(this.bgmGain);
 
-      chord.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        const start = now + i * 0.06;
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(i === 0 ? 0.22 : 0.12, start + 0.4);
-        gain.gain.exponentialRampToValueAtTime(0.0008, start + 3.2);
-        osc.connect(gain);
-        gain.connect(filter);
-        osc.start(start);
-        osc.stop(start + 3.3);
-      });
+      // Warm glowing chord pad on each bar downbeat
+      if (beat === 0) {
+        chord.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          const start = now + i * 0.025;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(i === 0 ? 0.16 : 0.085, start + 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 2.1);
+          osc.connect(gain);
+          gain.connect(filter);
+          osc.start(start);
+          osc.stop(start + 2.2);
+        });
+      }
 
-      const bell = ctx.createOscillator();
-      const bellGain = ctx.createGain();
-      bell.type = 'sine';
-      bell.frequency.setValueAtTime(sparkle, now + 1.5);
-      bellGain.gain.setValueAtTime(0.0001, now + 1.5);
-      bellGain.gain.linearRampToValueAtTime(0.08, now + 1.58);
-      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.9);
-      bell.connect(bellGain);
-      bellGain.connect(filter);
-      bell.start(now + 1.5);
-      bell.stop(now + 3.0);
+      // Driving soft synthwave pulse bass every 2 steps
+      if (beat % 2 === 0) {
+        const bass = ctx.createOscillator();
+        const bg = ctx.createGain();
+        bass.type = 'triangle';
+        bass.frequency.setValueAtTime(chord[0] * (beat % 4 === 0 ? 0.5 : 1), now);
+        bg.gain.setValueAtTime(0.0001, now);
+        bg.gain.linearRampToValueAtTime(0.14, now + 0.015);
+        bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+        bass.connect(bg);
+        bg.connect(filter);
+        bass.start(now);
+        bass.stop(now + 0.26);
+      }
+
+      // Sparkling neon arpeggio step
+      if (beat % 2 === 1 || beat === 0) {
+        const bell = ctx.createOscillator();
+        const bellGain = ctx.createGain();
+        bell.type = 'sine';
+        bell.frequency.setValueAtTime(arpNote * (beat === 7 ? 1.5 : 1), now);
+        bellGain.gain.setValueAtTime(0.0001, now);
+        bellGain.gain.linearRampToValueAtTime(0.11, now + 0.014);
+        bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.34);
+        bell.connect(bellGain);
+        bellGain.connect(filter);
+        bell.start(now);
+        bell.stop(now + 0.36);
+      }
     };
-    playChord();
-    this.bgmTimer = window.setInterval(playChord, 3100);
+    playPulse();
+    this.bgmTimer = window.setInterval(playPulse, 290);
   }
 
   private withSfx(fn: (ctx: AudioContext, dest: GainNode, now: number) => void): void {
@@ -205,36 +241,36 @@ export class FlowConnectAudio {
 
   connect(): void {
     this.withSfx((ctx, dest, now) => {
-      [587.33, 880.0].forEach((freq, i) => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'triangle';
-        const t = now + i * 0.055;
+        osc.type = i === 3 ? 'sine' : 'triangle';
+        const t = now + i * 0.042;
         osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(0.24, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
         osc.connect(gain);
         gain.connect(dest);
         osc.start(t);
-        osc.stop(t + 0.24);
+        osc.stop(t + 0.28);
       });
     });
   }
 
   win(): void {
     this.withSfx((ctx, dest, now) => {
-      [587.33, 739.99, 880.0, 1174.66].forEach((freq, i) => {
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'triangle';
-        const t = now + i * 0.085;
+        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+        const t = now + i * 0.07;
         osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.24, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+        gain.gain.setValueAtTime(0.26, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
         osc.connect(gain);
         gain.connect(dest);
         osc.start(t);
-        osc.stop(t + 0.38);
+        osc.stop(t + 0.48);
       });
     });
   }

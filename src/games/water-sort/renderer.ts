@@ -563,16 +563,21 @@ export function drawBackground(
   width: number,
   height: number,
   bgThemeId: BgThemeId,
-  timeSec: number
+  timeSec: number,
+  transparentBase = false
 ): void {
   const theme = getBgTheme(bgThemeId);
 
-  const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, theme.topColor);
-  grad.addColorStop(0.55, theme.midColor);
-  grad.addColorStop(1, theme.bottomColor);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
+  if (transparentBase) {
+    ctx.clearRect(0, 0, width, height);
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, theme.topColor);
+    grad.addColorStop(0.55, theme.midColor);
+    grad.addColorStop(1, theme.bottomColor);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Soft radial ambient glow behind the board
   const glow = ctx.createRadialGradient(
@@ -1004,8 +1009,8 @@ export function renderWaterSortScene(
   ctx.save();
   ctx.scale(state.dpr, state.dpr);
 
-  // 1. Rich illustrated background
-  drawBackground(ctx, state.width, state.height, state.bgTheme, state.timeSec);
+  // 1. Transparent canvas so illustrated root backdrop shines + animated sparkles/bubbles on top
+  drawBackground(ctx, state.width, state.height, state.bgTheme, state.timeSec, true);
 
   // 1b. Subtle illuminated shelf/pedestal glow under each row of bottles
   const isLightBg = Boolean(getBgTheme(state.bgTheme).isLight);
@@ -1218,11 +1223,11 @@ function drawStaticBottle(
     ctx.shadowBlur = isSelected ? 24 + glowPulse * 10 : isHintFrom || isHintTo ? 24 : 16;
   }
 
-  // Bottle interior backdrop
+  // Bottle interior backdrop (deep translucent royal alchemy glass so bright potions pop!)
   traceBottlePath(ctx, state.bottleShape, x, y, w, h, 0);
   ctx.fillStyle = isLightBg
     ? 'rgba(255, 255, 255, 0.42)'
-    : 'rgba(15, 23, 42, 0.44)';
+    : 'rgba(12, 16, 52, 0.62)';
   ctx.fill();
   ctx.shadowBlur = 0;
 

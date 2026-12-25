@@ -1,5 +1,6 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import './merge-2048.css';
 
 type ThemeId = 'warm-cream' | 'pastel-pop' | 'neon-dark';
@@ -25,10 +26,10 @@ const DIFFICULTIES: readonly DiffSpec[] = [
   { id: 'master', label: 'Master 4×4', size: 4, fourChance: 0.35, goal: 4096, scoreMult: 1.5, desc: 'Fast 4-spawns • Goal 4096 • 1.5× pts' },
 ];
 
-const THEMES: { id: ThemeId; name: string; palette: string; swatches: string[] }[] = [
-  { id: 'warm-cream', name: 'Candy Caramel', palette: 'sunny', swatches: ['#fff7e6', '#f59e0b', '#ef4444'] },
-  { id: 'pastel-pop', name: 'Sugar Pop', palette: 'pastel', swatches: ['#f3e8ff', '#ec4899', '#8b5cf6'] },
-  { id: 'neon-dark', name: 'Neon Gem', palette: 'neon', swatches: ['#1b223a', '#38bdf8', '#a855f7'] },
+const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swatches: string[] }[] = [
+  { id: 'warm-cream', name: 'Royal Vault', palette: 'sunny', bgImage: 'models/merge-2048/bg.jpg', swatches: ['#ffd400', '#00c6ff', '#a33bff'] },
+  { id: 'pastel-pop', name: 'Sugar Kingdom', palette: 'pastel', bgImage: 'models/critter-crush/bg_candy.jpg', swatches: ['#ff2ba6', '#ffd400', '#a33bff'] },
+  { id: 'neon-dark', name: 'Cosmic Prism', palette: 'neon', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#00d8ff', '#a33bff', '#ff2ba6'] },
 ];
 
 interface TileMoveAnim {
@@ -41,20 +42,20 @@ interface TileMoveAnim {
   spawned?: boolean;
 }
 
-// Candy-Crush-inspired 3D glossy jewel gradient + thick extruded 3D base per value!
+// Max-saturation Royal Jewel 3D Tile Palette (zero washed-out pastels!)
 const TILE_STYLES: Record<number, { grad: string; base: string; fg: string; glow?: string }> = {
-  2: { grad: 'linear-gradient(155deg, #fffbeb 0%, #fde68a 58%, #f59e0b 100%)', base: '#b45309', fg: '#78350f' },
-  4: { grad: 'linear-gradient(155deg, #ffedd5 0%, #fdba74 52%, #ea580c 100%)', base: '#9a3412', fg: '#7c2d12' },
-  8: { grad: 'linear-gradient(155deg, #fed7aa 0%, #fb923c 50%, #ea580c 100%)', base: '#9a3412', fg: '#ffffff' },
-  16: { grad: 'linear-gradient(155deg, #fda4af 0%, #fb7185 48%, #e11d48 100%)', base: '#881337', fg: '#ffffff' },
-  32: { grad: 'linear-gradient(155deg, #f9a8d4 0%, #ec4899 48%, #be185d 100%)', base: '#831843', fg: '#ffffff' },
-  64: { grad: 'linear-gradient(155deg, #e9d5ff 0%, #c084fc 48%, #9333ea 100%)', base: '#581c87', fg: '#ffffff' },
-  128: { grad: 'linear-gradient(155deg, #c7d2fe 0%, #818cf8 48%, #4f46e5 100%)', base: '#312e81', fg: '#ffffff', glow: 'rgba(129,140,248,0.5)' },
-  256: { grad: 'linear-gradient(155deg, #bae6fd 0%, #38bdf8 48%, #0284c7 100%)', base: '#0c4a6e', fg: '#ffffff', glow: 'rgba(56,189,248,0.55)' },
-  512: { grad: 'linear-gradient(155deg, #99f6e4 0%, #2dd4bf 48%, #0d9488 100%)', base: '#134e4a', fg: '#ffffff', glow: 'rgba(45,212,191,0.55)' },
-  1024: { grad: 'linear-gradient(155deg, #bbf7d0 0%, #4ade80 48%, #16a34a 100%)', base: '#14532d', fg: '#ffffff', glow: 'rgba(74,222,128,0.6)' },
-  2048: { grad: 'linear-gradient(155deg, #fef9c3 0%, #facc15 45%, #d97706 100%)', base: '#78350f', fg: '#713f12', glow: 'rgba(250,204,21,0.78)' },
-  4096: { grad: 'linear-gradient(155deg, #ffffff 0%, #67e8f9 42%, #8b5cf6 100%)', base: '#4c1d95', fg: '#ffffff', glow: 'rgba(167,139,250,0.82)' },
+  2: { grad: 'linear-gradient(155deg, #6be7ff 0%, #00b8ff 48%, #0068d6 100%)', base: '#003d8a', fg: '#ffffff' },
+  4: { grad: 'linear-gradient(155deg, #75ffb0 0%, #00e064 48%, #009440 100%)', base: '#005723', fg: '#ffffff' },
+  8: { grad: 'linear-gradient(155deg, #fff28a 0%, #ffd000 48%, #e67e00 100%)', base: '#8c3f00', fg: '#ffffff', glow: 'rgba(255,208,0,0.5)' },
+  16: { grad: 'linear-gradient(155deg, #ffc475 0%, #ff7300 48%, #d43200 100%)', base: '#7d1800', fg: '#ffffff', glow: 'rgba(255,115,0,0.52)' },
+  32: { grad: 'linear-gradient(155deg, #ff8ca3 0%, #ff2454 48%, #b8002e 100%)', base: '#6e0019', fg: '#ffffff', glow: 'rgba(255,36,84,0.56)' },
+  64: { grad: 'linear-gradient(155deg, #ff99d6 0%, #ff2ba6 48%, #ad006b 100%)', base: '#66003e', fg: '#ffffff', glow: 'rgba(255,43,166,0.6)' },
+  128: { grad: 'linear-gradient(155deg, #e0a8ff 0%, #a33bff 48%, #5e00c2 100%)', base: '#340070', fg: '#ffffff', glow: 'rgba(174,72,255,0.65)' },
+  256: { grad: 'linear-gradient(155deg, #9effef 0%, #00e6c3 48%, #008578 100%)', base: '#004d46', fg: '#ffffff', glow: 'rgba(0,235,200,0.68)' },
+  512: { grad: 'linear-gradient(155deg, #a8adff 0%, #575aff 48%, #2729b8 100%)', base: '#151670', fg: '#ffffff', glow: 'rgba(99,102,255,0.72)' },
+  1024: { grad: 'linear-gradient(155deg, #fff099 0%, #ff8800 44%, #ff1e6e 100%)', base: '#800033', fg: '#ffffff', glow: 'rgba(255,100,120,0.78)' },
+  2048: { grad: 'linear-gradient(155deg, #ffffff 0%, #fff066 36%, #ffaa00 72%, #ff5500 100%)', base: '#8a3500', fg: '#3b1500', glow: 'rgba(255,212,0,0.92)' },
+  4096: { grad: 'linear-gradient(155deg, #ffffff 0%, #00f5ff 38%, #a33bff 72%, #ff2ba6 100%)', base: '#4c0080', fg: '#ffffff', glow: 'rgba(0,245,255,0.92)' },
 };
 
 interface SaveData {
@@ -101,7 +102,7 @@ export class Merge2048Engine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'sunny';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'lofi');
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'funky');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'm2-root';
@@ -332,9 +333,23 @@ export class Merge2048Engine {
     this.tileAnims = anims;
 
     if (pts > 0) {
-      this.audio.noteStep(Math.min(9, Math.floor(Math.log2(gained))));
-      this.sdk.vibrate?.(gained >= 64 ? 'medium' : 'light');
-      this.spawnMergePopup(`+${pts}${gained >= 64 ? ' ✨' : ''}`);
+      const topMerged = Math.max(0, ...anims.filter((a) => a.merged).map((a) => a.val));
+      this.audio.pop(Math.min(10, Math.floor(Math.log2(Math.max(2, gained)))));
+      if (topMerged >= 128) this.audio.blast();
+      if (topMerged >= 512) this.audio.fanfare();
+      this.sdk.vibrate?.(topMerged >= 128 ? 'heavy' : gained >= 32 ? 'medium' : 'light');
+      const label =
+        topMerged >= 2048
+          ? `👑 ${topMerged} LEGEND! +${pts}`
+          : topMerged >= 256
+            ? `✨ ${topMerged} MEGA! +${pts}`
+            : `+${pts}${gained >= 32 ? ' ✨' : ''}`;
+      this.spawnMergePopup(label, topMerged >= 128);
+      if (topMerged >= 64 && this.boardEl) {
+        this.boardEl.classList.remove('is-shake');
+        void this.boardEl.offsetWidth;
+        this.boardEl.classList.add('is-shake');
+      }
     } else {
       this.audio.click();
     }
@@ -348,14 +363,14 @@ export class Merge2048Engine {
     }
   }
 
-  private spawnMergePopup(text: string): void {
+  private spawnMergePopup(text: string, big = false): void {
     const wrap = this.boardEl?.parentElement;
     if (!wrap) return;
     const el = document.createElement('div');
-    el.className = 'm2-float-pts';
+    el.className = `m2-float-pts${big ? ' is-big' : ''}`;
     el.textContent = text;
     wrap.appendChild(el);
-    window.setTimeout(() => el.remove(), 760);
+    window.setTimeout(() => el.remove(), big ? 1050 : 760);
   }
 
   private hasMoves(): boolean {
@@ -403,6 +418,8 @@ export class Merge2048Engine {
   private render(): void {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
+    const activeTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
+    this.rootEl.style.setProperty('--m2-bg-img', `url('${publicAssetUrl(activeTheme.bgImage)}')`);
     const diff = this.getDiff();
 
     if (this.view === 'home') {
@@ -411,23 +428,24 @@ export class Merge2048Engine {
       home.innerHTML = `
         <div class="m2-top">
           <button class="m2-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
-          <button class="m2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <button class="m2-icon-btn m2-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="m2-hero">
+          <div class="m2-kicker">💎 ROYAL PRISM VAULT</div>
           <div class="m2-logo"><span>2048</span></div>
-          <h1 class="m2-title">2048 Gem Merge</h1>
-          <p class="m2-sub">Slide glossy 3D candy-gem blocks to fuse numbers and crown the golden 2048!</p>
+          <h1 class="m2-title">2048 GEM MERGE</h1>
+          <p class="m2-sub">Fuse blazing jewel tiles, chain golden explosions, and crown the Royal 2048!</p>
           <div class="m2-diff-bar" role="group" aria-label="Difficulty">
             ${DIFFICULTIES.map((d) => `<button class="m2-diff-pill ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Best ${(this.save.bestByDiff[d.id] ?? 0).toLocaleString()}</span></button>`).join('')}
           </div>
           <div class="m2-diff-note">${diff.desc}</div>
         </div>
         <div class="m2-actions">
-          <button class="m2-play-cta" data-act="play">PLAY ${diff.label.toUpperCase()}</button>
+          <button class="m2-play-cta" data-act="play">▶ PLAY ${diff.label.toUpperCase()}</button>
           <div class="m2-home-grid">
-            <button class="m2-sec-btn" data-act="themes">Themes</button>
-            <button class="m2-sec-btn" data-act="settings">Sound</button>
-            <button class="m2-sec-btn" data-act="how">How to Play</button>
+            <button class="m2-sec-btn" data-act="themes">🎨 Themes</button>
+            <button class="m2-sec-btn" data-act="settings">🎵 Sound</button>
+            <button class="m2-sec-btn" data-act="how">❓ How to Play</button>
           </div>
         </div>
       `;
@@ -458,22 +476,22 @@ export class Merge2048Engine {
       play.className = 'm2-play';
       play.innerHTML = `
         <div class="m2-top">
-          <button class="m2-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
+          <button class="m2-icon-btn m2-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="m2-scores">
-            <div class="m2-score-box"><span class="m2-score-lbl">Score</span><span class="m2-score-val" data-ref="score">${this.score}</span></div>
-            <div class="m2-score-box"><span class="m2-score-lbl">Best</span><span class="m2-score-val" data-ref="best">${(this.save.bestByDiff[diff.id] ?? 0).toLocaleString()}</span></div>
+            <div class="m2-score-box m2-box-score"><span class="m2-score-lbl">SCORE</span><span class="m2-score-val" data-ref="score">${this.score}</span></div>
+            <div class="m2-score-box m2-box-best"><span class="m2-score-lbl">BEST</span><span class="m2-score-val" data-ref="best">${(this.save.bestByDiff[diff.id] ?? 0).toLocaleString()}</span></div>
           </div>
           <div style="display:flex;gap:6px;">
-            <button class="m2-icon-btn" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
-            <button class="m2-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+            <button class="m2-icon-btn m2-btn-themes" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
+            <button class="m2-icon-btn m2-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
           </div>
         </div>
         <div class="m2-goal-row"><span class="m2-goal-chip" data-ref="goal">${diff.label} • Goal: ${diff.goal}</span></div>
         <div class="m2-board-wrap"><div class="m2-board" data-size="${this.size}" data-ref="board"></div></div>
         <div class="m2-dock">
-          <button class="m2-dock-btn" data-act="undo" data-ref="undo" ${!this.prevGrid ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>Undo</button>
-          <button class="m2-dock-btn" data-act="clear">Clear 2s/4s<span class="m2-badge ${this.freeSmash > 0 ? 'is-free' : 'is-ad'}">${this.freeSmash > 0 ? 'FREE' : 'AD'}</span></button>
-          <button class="m2-dock-btn" data-act="restart">Restart</button>
+          <button class="m2-dock-btn m2-dock-undo" data-act="undo" data-ref="undo" ${!this.prevGrid ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>↩ Undo</button>
+          <button class="m2-dock-btn m2-dock-clear" data-act="clear">💥 Clear 2s/4s<span class="m2-badge ${this.freeSmash > 0 ? 'is-free' : 'is-ad'}">${this.freeSmash > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="m2-dock-btn m2-dock-restart" data-act="restart">↻ Restart</button>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -594,7 +612,9 @@ export class Merge2048Engine {
         if (!tid) return;
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
-        this.audio.setPalette(THEMES.find((t) => t.id === tid)?.palette ?? 'sunny');
+        const chosen = THEMES.find((t) => t.id === tid) ?? THEMES[0];
+        this.rootEl.style.setProperty('--m2-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+        this.audio.setPalette(chosen.palette);
         this.persist();
         this.renderModal();
       });
@@ -638,12 +658,23 @@ export class Merge2048Engine {
       `;
     } else if (this.modal === 'gameover') {
       const diff = this.getDiff();
+      const bestForDiff = this.save.bestByDiff[diff.id] ?? 0;
+      const isRecord = this.score > 0 && this.score >= bestForDiff;
+      card.classList.add('m2-modal-banner');
       card.innerHTML = `
-        <div class="m2-modal-head"><h2 class="m2-modal-title">No Moves Left!</h2></div>
-        <p style="margin:0;font-weight:800;text-align:center;">${diff.label} Score: ${this.score.toLocaleString()} • Best: ${(this.save.bestByDiff[diff.id] ?? 0).toLocaleString()}</p>
-        <button class="m2-btn-primary" data-act="revive">Clear 2s &amp; 4s to Continue (AD)</button>
-        <button class="m2-btn-sec" data-act="retry">Play Again</button>
-        <button class="m2-btn-sec" data-act="home">Change Difficulty</button>
+        <div class="m2-go-hero ${isRecord ? 'is-best' : ''}">
+          <div class="m2-go-kicker">${isRecord ? '👑 NEW ROYAL RECORD!' : diff.label.toUpperCase()}</div>
+          <h2 class="m2-go-title">${isRecord ? 'PRISM CHAMPION!' : 'NO MOVES LEFT!'}</h2>
+        </div>
+        <div class="m2-go-body">
+          <div class="m2-go-stats">
+            <div class="m2-gs"><span>SCORE</span><strong>${this.score.toLocaleString()}</strong></div>
+            <div class="m2-gs is-gold"><span>BEST</span><strong>${bestForDiff.toLocaleString()}</strong></div>
+          </div>
+          <button class="m2-btn-primary" data-act="revive">💥 Clear 2s &amp; 4s to Continue (AD)</button>
+          <button class="m2-btn-primary is-green" data-act="retry">↻ Play Again</button>
+          <button class="m2-btn-sec" data-act="home">Change Difficulty</button>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;

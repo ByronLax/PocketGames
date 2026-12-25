@@ -1,5 +1,6 @@
 import type { GameSdk } from '../../sdk/gameSdk';
 import { isRealAdProviderActive } from '../../sdk/ads';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { BlockBlastAudio } from './audio';
 import './block-blast.css';
 import {
@@ -94,6 +95,25 @@ interface FloatingText {
   life: number;
   maxLife: number;
   scale: number;
+  banner?: boolean;
+}
+
+interface ClearBeam {
+  axis: 'row' | 'col';
+  index: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface ShockRing {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 const BB_ICONS = {
@@ -200,6 +220,8 @@ export class BlockBlastEngine {
 
   // Visual juice
   private clearFlashes: ClearFlash[] = [];
+  private clearBeams: ClearBeam[] = [];
+  private shockRings: ShockRing[] = [];
   private particles: BlockParticle[] = [];
   private placePops: PlacePop[] = [];
   private floatingTexts: FloatingText[] = [];
@@ -608,7 +630,7 @@ export class BlockBlastEngine {
 
     const homeBtn = document.createElement('button');
     homeBtn.type = 'button';
-    homeBtn.className = 'bb-icon-btn';
+    homeBtn.className = 'bb-icon-btn bb-btn-home';
     homeBtn.innerHTML = BB_ICONS.home;
     homeBtn.setAttribute('aria-label', 'Block Blast Home');
     homeBtn.title = 'Home';
@@ -619,7 +641,7 @@ export class BlockBlastEngine {
 
     this.rerollBtn = document.createElement('button');
     this.rerollBtn.type = 'button';
-    this.rerollBtn.className = 'bb-icon-btn bb-reroll-btn';
+    this.rerollBtn.className = 'bb-icon-btn bb-reroll-btn bb-btn-reroll';
     this.rerollBtn.innerHTML = BB_ICONS.reroll;
     this.rerollBtn.setAttribute('aria-label', 'Reroll dock pieces');
     this.rerollBtn.title = 'Reroll dock (1× per run)';
@@ -630,7 +652,7 @@ export class BlockBlastEngine {
 
     const playThemesBtn = document.createElement('button');
     playThemesBtn.type = 'button';
-    playThemesBtn.className = 'bb-icon-btn';
+    playThemesBtn.className = 'bb-icon-btn bb-btn-themes';
     playThemesBtn.innerHTML = BB_ICONS.themes;
     playThemesBtn.setAttribute('aria-label', 'Themes');
     playThemesBtn.title = 'Themes & Block Styles';
@@ -670,12 +692,12 @@ export class BlockBlastEngine {
 
     this.soundBtn = document.createElement('button');
     this.soundBtn.type = 'button';
-    this.soundBtn.className = 'bb-icon-btn';
+    this.soundBtn.className = 'bb-icon-btn bb-btn-sound';
     this.soundBtn.addEventListener('click', this.onToggleSound);
 
     const restartBtn = document.createElement('button');
     restartBtn.type = 'button';
-    restartBtn.className = 'bb-icon-btn';
+    restartBtn.className = 'bb-icon-btn bb-btn-restart';
     restartBtn.innerHTML = BB_ICONS.restart;
     restartBtn.setAttribute('aria-label', 'Restart game');
     restartBtn.title = 'Restart';
@@ -686,7 +708,7 @@ export class BlockBlastEngine {
 
     const playSettingsBtn = document.createElement('button');
     playSettingsBtn.type = 'button';
-    playSettingsBtn.className = 'bb-icon-btn';
+    playSettingsBtn.className = 'bb-icon-btn bb-btn-settings';
     playSettingsBtn.innerHTML = BB_ICONS.settings;
     playSettingsBtn.setAttribute('aria-label', 'Settings');
     playSettingsBtn.title = 'Settings & Themes';
@@ -735,6 +757,7 @@ export class BlockBlastEngine {
   private applyTheme(): void {
     const theme = getBbTheme(this.selectedTheme);
     this.rootEl.style.background = theme.cssGradient;
+    this.rootEl.style.setProperty('--bb-bg-img', `url('${publicAssetUrl(theme.bgImage)}')`);
     this.rootEl.classList.toggle('bb-theme-light', theme.isLight);
     this.audio.setTheme(theme.id);
   }
@@ -1203,6 +1226,8 @@ export class BlockBlastEngine {
     this.hoverBoardPos = null;
     this.dockShake = null;
     this.clearFlashes = [];
+    this.clearBeams = [];
+    this.shockRings = [];
     this.particles = [];
     this.placePops = [];
     this.floatingTexts = [];
@@ -1269,22 +1294,21 @@ export class BlockBlastEngine {
     overlay.className = 'bb-overlay';
 
     const card = document.createElement('div');
-    card.className = 'bb-card';
+    card.className = 'bb-card bb-card-gameover';
 
     const best = this.sdk.getBestScore();
     const isNewBest =
       this.score > 0 && this.score >= best && this.score > this.bestAtRunStart;
 
-    if (isNewBest) {
-      const badge = document.createElement('div');
-      badge.className = 'bb-badge-new-best';
-      badge.innerHTML = `${BB_ICONS.crown}<span>New Best Score!</span>`;
-      card.appendChild(badge);
-    }
+    const banner = document.createElement('div');
+    banner.className = `bb-go-banner${isNewBest ? ' is-best' : ''}`;
+    banner.innerHTML = `
+      ${isNewBest ? `<div class="bb-badge-new-best">${BB_ICONS.crown}<span>NEW BEST SCORE!</span></div>` : '<div class="bb-go-kicker">ROUND COMPLETE</div>'}
+      <h2 class="bb-card-title">${isNewBest ? 'ROYAL RECORD!' : 'NO MOVES LEFT'}</h2>
+    `;
 
-    const title = document.createElement('h2');
-    title.className = 'bb-card-title';
-    title.textContent = 'No Moves Left';
+    const bodyWrap = document.createElement('div');
+    bodyWrap.className = 'bb-go-body';
 
     const scoreGrid = document.createElement('div');
     scoreGrid.className = 'bb-score-grid';
@@ -1303,8 +1327,8 @@ export class BlockBlastEngine {
     statsRow.className = 'bb-stats-row';
     statsRow.innerHTML = `
       <div class="bb-mini-stat"><span>Lines</span><strong>${this.linesClearedRun}</strong></div>
-      <div class="bb-mini-stat"><span>Best Combo</span><strong>${this.bestComboRun > 1 ? `x${this.bestComboRun}` : '—'}</strong></div>
-      <div class="bb-mini-stat"><span>Best Streak</span><strong>${this.bestStreakRun > 1 ? `x${this.bestStreakRun}` : '—'}</strong></div>
+      <div class="bb-mini-stat"><span>Best Combo</span><strong>${this.bestComboRun > 1 ? `×${this.bestComboRun}` : '—'}</strong></div>
+      <div class="bb-mini-stat"><span>Best Streak</span><strong>${this.bestStreakRun > 1 ? `×${this.bestStreakRun}` : '—'}</strong></div>
     `;
 
     const actions = document.createElement('div');
@@ -1341,7 +1365,8 @@ export class BlockBlastEngine {
     });
 
     actions.append(replayBtn, homeBtn);
-    card.append(title, scoreGrid, statsRow, actions);
+    bodyWrap.append(scoreGrid, statsRow, actions);
+    card.append(banner, bodyWrap);
     overlay.appendChild(card);
     this.overlayHostEl.appendChild(overlay);
   }
@@ -1767,9 +1792,11 @@ export class BlockBlastEngine {
 
       const toClear = new Set<string>();
       for (const r of fullRows) {
+        this.clearBeams.push({ axis: 'row', index: r, color: getBlockColorDef(piece.color).light, life: 0, maxLife: 380 });
         for (let c = 0; c < GRID_SIZE; c++) toClear.add(`${r},${c}`);
       }
       for (const c of fullCols) {
+        this.clearBeams.push({ axis: 'col', index: c, color: getBlockColorDef(piece.color).light, life: 0, maxLife: 380 });
         for (let r = 0; r < GRID_SIZE; r++) toClear.add(`${r},${c}`);
       }
 
@@ -1778,8 +1805,8 @@ export class BlockBlastEngine {
         const r = Number(rStr);
         const c = Number(cStr);
         const color = this.grid[r][c] ?? piece.color;
-        this.clearFlashes.push({ r, c, color, life: 0, maxLife: 340 });
-        this.spawnCellParticles(r, c, color, totalLines > 1 ? 6 : 4);
+        this.clearFlashes.push({ r, c, color, life: 0, maxLife: 380 });
+        this.spawnCellParticles(r, c, color, totalLines > 1 ? 8 : 5);
         this.grid[r][c] = null;
       }
 
@@ -1796,18 +1823,29 @@ export class BlockBlastEngine {
       const centerX = this.boardRect.x + this.boardRect.w / 2;
       const centerY = this.boardRect.y + this.boardRect.h / 2;
 
+      this.shockRings.push({
+        x: centerX,
+        y: centerY,
+        radius: this.cellSize * 0.6,
+        maxRadius: this.boardRect.w * (totalLines > 1 || boardEmpty ? 0.78 : 0.56),
+        color: totalLines > 1 ? '#ffd400' : getBlockColorDef(piece.color).base,
+        life: 0,
+        maxLife: 460,
+      });
+
       if (boardEmpty) {
         this.floatingTexts.push({
           x: centerX,
           y: centerY - 12,
           text: 'ALL CLEAR!',
           subText: `+${gained}`,
-          color: '#fde047',
+          color: '#ffd400',
           life: 0,
-          maxLife: 1150,
-          scale: 1.25,
+          maxLife: 1250,
+          scale: 1.32,
+          banner: true,
         });
-        this.triggerBoardShake(280, 8);
+        this.triggerBoardShake(300, 9);
         this.audio.playCombo(6, this.selectedBlockStyle);
       } else if (totalLines > 1) {
         const callout =
@@ -1815,31 +1853,33 @@ export class BlockBlastEngine {
             ? 'UNBELIEVABLE!'
             : totalLines === 3
               ? 'AMAZING!'
-              : 'COMBO x2!';
+              : 'COMBO ×2!';
         this.floatingTexts.push({
           x: centerX,
           y: centerY - 14,
           text: callout,
-          subText: `+${gained}${this.streak > 1 ? ` • STREAK x${this.streak}` : ''}`,
-          color: '#fbbf24',
+          subText: `+${gained}${this.streak > 1 ? ` • STREAK ×${this.streak}` : ''}`,
+          color: '#ffd400',
           life: 0,
-          maxLife: 1050,
-          scale: 1.15,
+          maxLife: 1120,
+          scale: 1.22,
+          banner: true,
         });
-        this.triggerBoardShake(220, Math.min(8, 3.5 + totalLines * 1.4));
+        this.triggerBoardShake(240, Math.min(9, 4 + totalLines * 1.5));
         this.audio.playCombo(totalLines + this.streak, this.selectedBlockStyle);
       } else {
         this.floatingTexts.push({
           x: centerX,
           y: centerY - 10,
-          text: this.streak > 1 ? `STREAK x${this.streak}!` : `LINE CLEAR!`,
+          text: this.streak > 1 ? `STREAK ×${this.streak}!` : `LINE CLEAR!`,
           subText: `+${gained}`,
-          color: '#38bdf8',
+          color: '#00f0ff',
           life: 0,
-          maxLife: 920,
-          scale: 1.05,
+          maxLife: 960,
+          scale: 1.1,
+          banner: this.streak > 1,
         });
-        this.triggerBoardShake(150, 3.4);
+        this.triggerBoardShake(160, 4);
         this.audio.playClear(this.streak, this.selectedBlockStyle);
       }
     } else {
@@ -2042,6 +2082,22 @@ export class BlockBlastEngine {
         }
       }
 
+      for (let i = this.clearBeams.length - 1; i >= 0; i--) {
+        this.clearBeams[i].life += dt;
+        if (this.clearBeams[i].life >= this.clearBeams[i].maxLife) {
+          this.clearBeams.splice(i, 1);
+        }
+      }
+
+      for (let i = this.shockRings.length - 1; i >= 0; i--) {
+        const sr = this.shockRings[i];
+        sr.life += dt;
+        sr.radius = sr.maxRadius * (1 - Math.pow(1 - Math.min(1, sr.life / sr.maxLife), 3));
+        if (sr.life >= sr.maxLife) {
+          this.shockRings.splice(i, 1);
+        }
+      }
+
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
         p.life += dt;
@@ -2077,22 +2133,17 @@ export class BlockBlastEngine {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // Rich themed backdrop
-    const bg = ctx.createLinearGradient(0, 0, 0, this.height);
-    bg.addColorStop(0, theme.topBg);
-    bg.addColorStop(0.55, theme.midBg);
-    bg.addColorStop(1, theme.bottomBg);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, this.width, this.height);
+    // Transparent canvas so our full-bleed scenic illustrated backdrop shines!
+    ctx.clearRect(0, 0, this.width, this.height);
 
-    // Radial spotlight behind board
+    // Subtle radial jewel spotlight behind board
     const spot = ctx.createRadialGradient(
       this.width / 2,
       this.boardRect.y + this.boardRect.h * 0.45,
       10,
       this.width / 2,
       this.boardRect.y + this.boardRect.h * 0.45,
-      Math.max(this.width, this.height) * 0.62
+      Math.max(this.width, this.height) * 0.56
     );
     spot.addColorStop(0, theme.glow);
     spot.addColorStop(1, 'rgba(0,0,0,0)');
@@ -2231,11 +2282,26 @@ export class BlockBlastEngine {
       ctx.restore();
     }
 
-    // Crisp outlined floating callouts
+    // Expanding shockwave blast rings
+    for (const sr of this.shockRings) {
+      const t = sr.life / sr.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
+      ctx.strokeStyle = sr.color;
+      ctx.lineWidth = Math.max(2, 10 * (1 - t));
+      ctx.shadowColor = sr.color;
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(sr.x, sr.y, sr.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crisp outlined floating callouts & spinning comic starburst hype banners
     for (const ft of this.floatingTexts) {
       const ratio = ft.life / ft.maxLife;
       const alpha = ratio < 0.72 ? 1 : Math.max(0, (1 - ratio) / 0.28);
-      const pop = ratio < 0.16 ? 0.75 + (ratio / 0.16) * 0.35 : 1.04;
+      const pop = ratio < 0.16 ? 0.55 + (ratio / 0.16) * 0.62 : 1.04;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(ft.x, ft.y);
@@ -2244,19 +2310,47 @@ export class BlockBlastEngine {
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
 
-      ctx.font = `700 24px 'Fredoka', 'Nunito', ui-rounded, sans-serif`;
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+      if (ft.banner) {
+        // Spinning radiant comic starburst behind big combo callouts
+        ctx.save();
+        ctx.rotate(this.timeSec * 1.4);
+        const spikes = 12;
+        ctx.beginPath();
+        for (let k = 0; k < spikes * 2; k++) {
+          const ang = (k * Math.PI) / spikes;
+          const rr = k % 2 === 0 ? 74 : 44;
+          const sx = Math.cos(ang) * rr;
+          const sy = Math.sin(ang) * rr * 0.52;
+          if (k === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        const sg = ctx.createRadialGradient(0, 0, 6, 0, 0, 74);
+        sg.addColorStop(0, '#fff7aa');
+        sg.addColorStop(0.55, '#ff8a00');
+        sg.addColorStop(1, '#ff1e8a');
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.font = `700 ${ft.banner ? 26 : 24}px 'Fredoka', 'Nunito', ui-rounded, sans-serif`;
+      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = '#21094e';
       ctx.strokeText(ft.text, 0, 0);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, 0, 0);
 
       if (ft.subText) {
-        ctx.font = `800 13px 'Nunito', ui-rounded, sans-serif`;
-        ctx.lineWidth = 4;
-        ctx.strokeText(ft.subText, 0, 21);
+        ctx.font = `800 14px 'Nunito', ui-rounded, sans-serif`;
+        ctx.lineWidth = 4.5;
+        ctx.strokeStyle = '#1b073d';
+        ctx.strokeText(ft.subText, 0, 23);
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(ft.subText, 0, 21);
+        ctx.fillText(ft.subText, 0, 23);
       }
       ctx.restore();
     }
@@ -2281,23 +2375,32 @@ export class BlockBlastEngine {
     const inDanger = activePieces.length > 1 && fittingCount === 1 && !this.gameOver;
 
     ctx.save();
-    ctx.shadowColor = theme.isLight
-      ? 'rgba(100, 116, 139, 0.24)'
-      : 'rgba(0, 0, 0, 0.48)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 10;
+    // Chunky 3D Royal Gold / Neon outer bezel framing the deep glass board
+    ctx.shadowColor = 'rgba(6, 3, 24, 0.62)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 12;
     ctx.beginPath();
-    ctx.roundRect(x - 8, y - 8, w + 16, h + 16, 20);
-    ctx.fillStyle = theme.boardOuter;
+    ctx.roundRect(x - 11, y - 11, w + 22, h + 22, 22);
+    const rimGrad = ctx.createLinearGradient(x - 11, y - 11, x + w + 11, y + h + 11);
+    rimGrad.addColorStop(0, '#fff4b8');
+    rimGrad.addColorStop(0.28, theme.boardRim);
+    rimGrad.addColorStop(0.75, theme.boardRimAccent);
+    rimGrad.addColorStop(1, '#fff4b8');
+    ctx.fillStyle = rimGrad;
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
 
-    ctx.lineWidth = inDanger ? 2.6 : 2;
+    ctx.lineWidth = inDanger ? 3.5 : 2;
     ctx.strokeStyle = inDanger
-      ? `rgba(249, 115, 22, ${0.45 + 0.45 * Math.sin(this.timeSec * 6)})`
-      : theme.boardRim;
+      ? `rgba(255, 56, 56, ${0.55 + 0.45 * Math.sin(this.timeSec * 8)})`
+      : 'rgba(255, 255, 255, 0.65)';
     ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect(x - 6, y - 6, w + 12, h + 12, 17);
+    ctx.fillStyle = theme.boardOuter;
+    ctx.fill();
 
     ctx.beginPath();
     ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 14);
@@ -2401,6 +2504,41 @@ export class BlockBlastEngine {
       }
     }
 
+    // Blazing row/column clear beams
+    for (const bm of this.clearBeams) {
+      const t = bm.life / bm.maxLife;
+      const alpha = Math.max(0, 1 - t);
+      const shrink = Math.max(0.15, 1 - t * 0.72);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.shadowColor = '#ffd400';
+      ctx.shadowBlur = 22;
+      if (bm.axis === 'row') {
+        const bh = cs * shrink;
+        const by = y + (bm.index + 0.5) * cs - bh / 2;
+        const g = ctx.createLinearGradient(x, by, x, by + bh);
+        g.addColorStop(0, bm.color);
+        g.addColorStop(0.5, '#ffffff');
+        g.addColorStop(1, bm.color);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(x - 4, by, w + 8, bh, bh / 2);
+        ctx.fill();
+      } else {
+        const bw = cs * shrink;
+        const bx = x + (bm.index + 0.5) * cs - bw / 2;
+        const g = ctx.createLinearGradient(bx, y, bx + bw, y);
+        g.addColorStop(0, bm.color);
+        g.addColorStop(0.5, '#ffffff');
+        g.addColorStop(1, bm.color);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(bx, y - 4, bw, h + 8, bw / 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     for (const fl of this.clearFlashes) {
       const t = fl.life / fl.maxLife;
       const cx = x + fl.c * cs + gap / 2;
@@ -2408,7 +2546,7 @@ export class BlockBlastEngine {
       const size = cs - gap;
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - t);
-      this.drawGlossyBlock(cx, cy, size, '#ffffff', 1 - t, 1 + t * 0.22, 1);
+      this.drawGlossyBlock(cx, cy, size, '#ffffff', 1 - t, 1 + t * 0.34, 1);
       ctx.restore();
     }
 
@@ -2688,11 +2826,11 @@ export class BlockBlastEngine {
         ctx.stroke();
       }
     } else {
-      // Classic Glossy Gem block
+      // Hyper-vibrant 3D Beveled Royal Jewel block
       const grad = ctx.createLinearGradient(x, y, x, y + size);
       grad.addColorStop(0, def.light);
-      grad.addColorStop(0.24, def.base);
-      grad.addColorStop(0.82, def.base);
+      grad.addColorStop(0.22, def.base);
+      grad.addColorStop(0.76, def.base);
       grad.addColorStop(1, def.dark);
 
       ctx.beginPath();
@@ -2701,27 +2839,39 @@ export class BlockBlastEngine {
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      const inset = Math.max(2.5, size * 0.14);
+      // Inner crystal facet bevel
+      const inset = Math.max(3, size * 0.16);
+      const innerGrad = ctx.createLinearGradient(x + inset, y + inset, x + size - inset, y + size - inset);
+      innerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
+      innerGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
+      innerGrad.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
       ctx.beginPath();
       ctx.roundRect(
         x + inset,
         y + inset,
         Math.max(2, size - inset * 2),
         Math.max(2, size - inset * 2),
-        Math.max(2, radius * 0.55)
+        Math.max(2, radius * 0.5)
       );
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillStyle = innerGrad;
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      // Liquid-glass top specular pill shine
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
       ctx.beginPath();
       ctx.roundRect(
         x + inset,
         y + Math.max(2, size * 0.08),
         Math.max(2, size - inset * 2),
-        Math.max(2, size * 0.16),
-        Math.max(2, radius * 0.45)
+        Math.max(2.5, size * 0.17),
+        Math.max(2, radius * 0.5)
       );
+      ctx.fill();
+
+      // Tiny diamond sparkle dot in top-left corner
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(x + size * 0.24, y + size * 0.22, Math.max(1.2, size * 0.055), 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2734,10 +2884,10 @@ export class BlockBlastEngine {
     }
 
     if (style !== 'neon') {
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(12, 6, 32, 0.42)';
+      ctx.lineWidth = Math.max(1.3, size * 0.04);
       ctx.beginPath();
-      ctx.roundRect(x + 0.5, y + 0.5, size - 1, size - 1, radius);
+      ctx.roundRect(x + 0.6, y + 0.6, size - 1.2, size - 1.2, radius);
       ctx.stroke();
     }
 

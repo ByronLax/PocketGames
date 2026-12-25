@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/gameSdk';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { WaterSortAudio } from './audio';
 import { WS_ICONS } from './icons';
 import {
@@ -488,6 +489,9 @@ export class WaterSortEngine {
   private applyThemeBackground(): void {
     const bg = getBgTheme(this.selectedBg);
     this.rootEl.style.background = bg.cssGradient;
+    if (bg.bgImage) {
+      this.rootEl.style.setProperty('--ws-bg-img', `url('${publicAssetUrl(bg.bgImage)}')`);
+    }
     this.rootEl.classList.toggle('ws-theme-light', Boolean(bg.isLight));
     this.audio.setTheme(bg.id);
     this.refreshHeroBottles();
@@ -724,7 +728,7 @@ export class WaterSortEngine {
 
     this.undoBtn = document.createElement('button');
     this.undoBtn.type = 'button';
-    this.undoBtn.className = 'ws-dock-btn';
+    this.undoBtn.className = 'ws-dock-btn ws-dock-undo';
     this.undoBtn.innerHTML = `<span class="ws-dock-icon">${WS_ICONS.undo}</span><span class="ws-dock-label">Undo</span>`;
     this.undoBadgeEl = document.createElement('span');
     this.undoBadgeEl.className = 'ws-dock-badge';
@@ -733,19 +737,19 @@ export class WaterSortEngine {
 
     this.hintBtn = document.createElement('button');
     this.hintBtn.type = 'button';
-    this.hintBtn.className = 'ws-dock-btn';
+    this.hintBtn.className = 'ws-dock-btn ws-dock-hint';
     this.hintBtn.innerHTML = `<span class="ws-dock-icon">${WS_ICONS.hint}</span><span class="ws-dock-label">Hint</span>`;
     this.hintBtn.addEventListener('click', this.onHintClick);
 
     this.restartBtn = document.createElement('button');
     this.restartBtn.type = 'button';
-    this.restartBtn.className = 'ws-dock-btn';
+    this.restartBtn.className = 'ws-dock-btn ws-dock-restart';
     this.restartBtn.innerHTML = `<span class="ws-dock-icon">${WS_ICONS.restart}</span><span class="ws-dock-label">Restart</span>`;
     this.restartBtn.addEventListener('click', this.onRestartClick);
 
     this.addTubeBtn = document.createElement('button');
     this.addTubeBtn.type = 'button';
-    this.addTubeBtn.className = 'ws-dock-btn is-highlight';
+    this.addTubeBtn.className = 'ws-dock-btn is-highlight ws-dock-tube';
     this.addTubeBtn.innerHTML = `<span class="ws-dock-icon">${WS_ICONS.addTube}</span><span class="ws-dock-label">+ Tube</span>`;
     this.addTubeBadgeEl = document.createElement('span');
     this.addTubeBadgeEl.className = 'ws-dock-badge';
@@ -756,7 +760,7 @@ export class WaterSortEngine {
 
     const themesBtn = document.createElement('button');
     themesBtn.type = 'button';
-    themesBtn.className = 'ws-dock-btn';
+    themesBtn.className = 'ws-dock-btn ws-dock-themes';
     themesBtn.innerHTML = `<span class="ws-dock-icon">${WS_ICONS.themes}</span><span class="ws-dock-label">Themes</span>`;
     themesBtn.addEventListener('click', () => {
       this.audio.playTap();
@@ -1913,18 +1917,28 @@ export class WaterSortEngine {
     backdrop.className = 'ws-modal-backdrop';
 
     const card = document.createElement('div');
-    card.className = 'ws-result-card';
+    card.className = 'ws-result-card ws-result-banner';
+
+    const hero = document.createElement('div');
+    hero.className = 'ws-res-hero is-win';
 
     const starRow = document.createElement('div');
     starRow.className = 'ws-result-stars';
-    starRow.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    starRow.innerHTML = [0, 1, 2]
+      .map((i) => `<span class="ws-res-star ${i < stars ? 'is-lit' : ''}" style="--d:${i * 110}ms">★</span>`)
+      .join('');
 
     const h2 = document.createElement('h2');
-    h2.textContent = `Level ${this.currentLevel} Cleared!`;
+    h2.textContent = `LEVEL ${this.currentLevel} CLEARED!`;
 
     const sub = document.createElement('p');
     sub.className = 'ws-result-sub';
-    sub.textContent = `Solved cleanly in ${this.moves} moves.`;
+    sub.textContent = `Solved cleanly in ${this.moves} moves!`;
+
+    hero.append(starRow, h2, sub);
+
+    const body = document.createElement('div');
+    body.className = 'ws-res-body';
 
     const reward = document.createElement('div');
     reward.className = 'ws-reward-chip';
@@ -1975,7 +1989,8 @@ export class WaterSortEngine {
 
     row.append(replayBtn, homeBtn);
     actions.append(nextBtn, row);
-    card.append(starRow, h2, sub, reward, actions);
+    body.append(reward, actions);
+    card.append(hero, body);
     backdrop.appendChild(card);
     this.resultHostEl.appendChild(backdrop);
   }

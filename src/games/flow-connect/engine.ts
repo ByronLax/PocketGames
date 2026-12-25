@@ -1,4 +1,5 @@
 import type { GameSdk } from '../../sdk/types';
+import { publicAssetUrl } from '../../sdk/threeUtils';
 import { FlowConnectAudio } from './audio';
 import { generateFlowLevel, TOTAL_FLOW_LEVELS, type FlowLevel, type GridPos } from './levels';
 import './flow-connect.css';
@@ -20,11 +21,31 @@ interface SaveData {
 
 const STORAGE_KEY = 'pocketgames.flow-connect.v1';
 
-const THEMES: { id: ThemeId; name: string; swatches: string[] }[] = [
-  { id: 'neon-arcade', name: 'Neon Arcade', swatches: ['#0f172a', '#38bdf8', '#ff4d6d'] },
-  { id: 'pastel-candy', name: 'Pastel Candy', swatches: ['#fff1f5', '#ec4899', '#8b5cf6'] },
-  { id: 'mint-meadow', name: 'Mint Meadow', swatches: ['#ecfdf5', '#10b981', '#0ea5e9'] },
+const THEMES: { id: ThemeId; name: string; bgImage: string; swatches: string[] }[] = [
+  { id: 'neon-arcade', name: 'Neon Conduit', bgImage: 'models/flow-connect/bg.jpg', swatches: ['#00d8ff', '#ff2ba6', '#ffd900'] },
+  { id: 'pastel-candy', name: 'Candy Prism', bgImage: 'models/critter-crush/bg_candy.jpg', swatches: ['#ff2ba6', '#a33bff', '#00d8ff'] },
+  { id: 'mint-meadow', name: 'Aqua Reef', bgImage: 'models/critter-crush/bg_ocean.jpg', swatches: ['#00f5d4', '#00c6ff', '#ffd900'] },
 ];
+
+interface FlowRing {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface FlowSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  r: number;
+  life: number;
+  rot: number;
+}
 
 const SVG_BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`;
 const SVG_HOME = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>`;
@@ -75,10 +96,12 @@ export class FlowConnectEngine {
   private boardPx = 320;
   private cellPx = 64;
 
-  // Lifecycle
+  // Lifecycle & VFX
   private rafId: number | null = null;
   private animPhase = 0;
   private lastTs = 0;
+  private burstRings: FlowRing[] = [];
+  private burstSparks: FlowSpark[] = [];
   private toastTimer: number | null = null;
   private unsubAd: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
@@ -191,6 +214,18 @@ export class FlowConnectEngine {
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
       this.lastTs = now;
       this.animPhase += dt;
+      for (let i = this.burstRings.length - 1; i >= 0; i--) {
+        this.burstRings[i].life += dt;
+        if (this.burstRings[i].life >= this.burstRings[i].maxLife) this.burstRings.splice(i, 1);
+      }
+      for (let i = this.burstSparks.length - 1; i >= 0; i--) {
+        const sp = this.burstSparks[i];
+        sp.life -= dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.rot += dt * 7;
+        if (sp.life <= 0) this.burstSparks.splice(i, 1);
+      }
       if (this.view === 'play') {
         this.draw();
         this.rafId = window.requestAnimationFrame(tick);
@@ -289,6 +324,8 @@ export class FlowConnectEngine {
     }
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
+    const tDef = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
+    this.rootEl.style.setProperty('--fc-bg-img', `url('${publicAssetUrl(tDef.bgImage)}')`);
 
     if (this.view === 'home') {
       this.renderHome();
@@ -306,25 +343,28 @@ export class FlowConnectEngine {
       <div class="fc-home-top">
         <button class="fc-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
         <div class="fc-top-icons">
-          <button class="fc-icon-btn" data-act="mute" aria-label="Toggle sound">${this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
-          <button class="fc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+          <button class="fc-icon-btn fc-btn-sound" data-act="mute" aria-label="Toggle sound">${this.save.muted ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
+          <button class="fc-icon-btn fc-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
       </div>
 
       <div class="fc-hero">
+        <div class="fc-kicker">⚡ NEON ENERGY CONDUITS</div>
         <div class="fc-logo-badge">
-          <svg width="74" height="74" viewBox="0 0 80 80" fill="none">
-            <path d="M18 22H42V58H62" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M18 58H30V38H62V22" stroke="#ff4d6d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="18" cy="22" r="8" fill="#38bdf8"/>
-            <circle cx="62" cy="58" r="8" fill="#38bdf8"/>
-            <circle cx="18" cy="58" r="8" fill="#ff4d6d"/>
-            <circle cx="62" cy="22" r="8" fill="#ff4d6d"/>
+          <svg width="78" height="78" viewBox="0 0 80 80" fill="none">
+            <path d="M18 22H42V58H62" stroke="#00d8ff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18 58H30V38H62V22" stroke="#ff2454" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18 22H42V58H62" stroke="#b8f3ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18 58H30V38H62V22" stroke="#ffb8c8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="18" cy="22" r="9.5" fill="#00d8ff" stroke="#ffffff" stroke-width="2.2"/>
+            <circle cx="62" cy="58" r="9.5" fill="#00d8ff" stroke="#ffffff" stroke-width="2.2"/>
+            <circle cx="18" cy="58" r="9.5" fill="#ff2454" stroke="#ffffff" stroke-width="2.2"/>
+            <circle cx="62" cy="22" r="9.5" fill="#ff2454" stroke="#ffffff" stroke-width="2.2"/>
           </svg>
         </div>
-        <h1 class="fc-title">Flow Connect</h1>
-        <p class="fc-subtitle">Connect matching color dots with glowing pipes and fill every tile!</p>
-        <div class="fc-level-pill">Level ${this.save.unlockedLevel} • ${this.save.clearedLevels.length} Cleared</div>
+        <h1 class="fc-title">FLOW CONNECT</h1>
+        <p class="fc-subtitle">Link glowing neon orbs with blazing plasma conduits and energize 100% of the grid!</p>
+        <div class="fc-level-pill">🏆 Level ${this.save.unlockedLevel} • ${this.save.clearedLevels.length} Cleared</div>
       </div>
 
       <div class="fc-home-actions">
@@ -369,7 +409,7 @@ export class FlowConnectEngine {
     play.className = 'fc-play';
     play.innerHTML = `
       <div class="fc-hud">
-        <button class="fc-icon-btn" data-act="home" aria-label="Home">${SVG_HOME}</button>
+        <button class="fc-icon-btn fc-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
         <div class="fc-hud-center">
           <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
             <button style="padding:2px 6px;font-weight:900;opacity:${this.level.level > 1 ? 1 : 0.3};" data-act="prev-lvl" ${this.level.level <= 1 ? 'disabled' : ''} aria-label="Previous level">‹</button>
@@ -385,7 +425,7 @@ export class FlowConnectEngine {
           </div>
           <div class="fc-pipe-track"><div class="fc-pipe-fill" data-ref="pipe-fill" style="width:0%"></div></div>
         </div>
-        <button class="fc-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
+        <button class="fc-icon-btn fc-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
       <div class="fc-board-wrap">
@@ -395,9 +435,9 @@ export class FlowConnectEngine {
       </div>
 
       <div class="fc-dock">
-        <button class="fc-dock-btn fc-dock-primary" data-act="hint" data-ref="hint">${SVG_HINT}<span>Hint</span><span class="fc-corner-badge is-free">${this.freeHintsLeft > 0 ? 'FREE' : 'AD'}</span></button>
-        <button class="fc-dock-btn" data-act="undo">${SVG_BACK}<span>Undo</span></button>
-        <button class="fc-dock-btn" data-act="reset">${SVG_RESET}<span>Reset</span></button>
+        <button class="fc-dock-btn fc-dock-hint" data-act="hint" data-ref="hint">${SVG_HINT}<span>Hint</span><span class="fc-corner-badge is-free">${this.freeHintsLeft > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="fc-dock-btn fc-dock-undo" data-act="undo">${SVG_BACK}<span>Undo</span></button>
+        <button class="fc-dock-btn fc-dock-reset" data-act="reset">${SVG_RESET}<span>Reset</span></button>
       </div>
     `;
 
@@ -549,6 +589,8 @@ export class FlowConnectEngine {
           this.save.theme = opt.dataset.themeId as ThemeId;
           this.audio.setTheme(this.save.theme);
           this.rootEl.dataset.theme = this.save.theme;
+          const chosen = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
+          this.rootEl.style.setProperty('--fc-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
           this.persistSave();
           this.draw();
           this.renderModalOnly();
@@ -629,23 +671,30 @@ export class FlowConnectEngine {
       `;
     } else if (this.modal === 'win') {
       backdrop.classList.add('is-win');
+      card.classList.add('fc-modal-banner');
       const stars = this.moves <= this.level.pairs.length ? 3 : this.moves <= this.level.pairs.length + 3 ? 2 : 1;
-      const confettiColors = ['#38bdf8', '#f43f5e', '#facc15', '#4ade80', '#c084fc'];
-      const confettiHtml = Array.from({ length: 18 }, (_, i) => {
-        const left = 6 + ((i * 37) % 88);
-        const delay = (i % 6) * 0.08;
+      const confettiColors = ['#00d8ff', '#ff2454', '#ffd900', '#00f068', '#bd3bff'];
+      const confettiHtml = Array.from({ length: 22 }, (_, i) => {
+        const left = 4 + ((i * 37) % 92);
+        const delay = (i % 7) * 0.07;
         const col = confettiColors[i % confettiColors.length];
         return `<span class="fc-confetti" style="left:${left}%;background:${col};animation-delay:${delay}s;"></span>`;
       }).join('');
       card.innerHTML = `
         <div class="fc-confetti-wrap" aria-hidden="true">${confettiHtml}</div>
-        <div class="fc-modal-head" style="justify-content:center;text-align:center;">
-          <h2 class="fc-modal-title" style="width:100%;text-align:center;">🎉 Level ${this.level.level} Cleared!</h2>
+        <div class="fc-win-hero">
+          <div class="fc-win-stars">${[0, 1, 2].map((i) => `<span class="fc-win-star ${i < stars ? 'is-lit' : ''}" style="--d:${i * 110}ms">★</span>`).join('')}</div>
+          <h2 class="fc-win-title">FLOW COMPLETE!</h2>
+          <p class="fc-win-sub">Level ${this.level.level} • ${this.level.size}×${this.level.size} Energized</p>
         </div>
-        <div style="text-align:center;font-size:2.15rem;letter-spacing:6px;color:#facc15;text-shadow:0 3px 10px rgba(250,204,21,0.45);">${'★'.repeat(stars)}<span style="opacity:0.28;">${'★'.repeat(3 - stars)}</span></div>
-        <p style="margin:0;text-align:center;font-weight:800;color:var(--fc-muted);">Perfect 100% pipe flow in ${this.moves} moves!</p>
-        <button class="fc-btn-primary" data-act="next">Next Level →</button>
-        <button class="fc-btn-secondary" data-act="go-home">Back to Home</button>
+        <div class="fc-win-body">
+          <div class="fc-win-stats">
+            <div class="fc-ws"><span>MOVES</span><strong>${this.moves}</strong></div>
+            <div class="fc-ws is-gold"><span>FLOWS</span><strong>${this.level.pairs.length}/${this.level.pairs.length}</strong></div>
+          </div>
+          <button class="fc-btn-primary" data-act="next">Next Level →</button>
+          <button class="fc-btn-secondary" data-act="go-home">Back to Home</button>
+        </div>
       `;
       card.addEventListener('click', (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -811,6 +860,7 @@ export class FlowConnectEngine {
     path.push(cell);
     const connected = path.length > 1 && (samePos(cell, pair.start) || samePos(cell, pair.end));
     if (connected) {
+      this.spawnConnectBurst(cell, pair.color);
       this.audio.connect();
       this.sdk.vibrate?.('medium');
       if (this.gpCursor) this.activePairId = null;
@@ -821,6 +871,33 @@ export class FlowConnectEngine {
     this.updateStats();
     this.draw();
     this.checkWin();
+  }
+
+  private spawnConnectBurst(pos: GridPos, color: string): void {
+    const cx = (pos.c + 0.5) * this.cellPx;
+    const cy = (pos.r + 0.5) * this.cellPx;
+    this.burstRings.push({
+      x: cx,
+      y: cy,
+      maxR: this.cellPx * 1.15,
+      color,
+      life: 0,
+      maxLife: 0.42,
+    });
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+      const spd = 65 + Math.random() * 115;
+      this.burstSparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        color: i % 3 === 0 ? '#ffffff' : color,
+        r: 3 + Math.random() * 2.5,
+        life: 0.45,
+        rot: Math.random() * Math.PI * 2,
+      });
+    }
   }
 
   private onPointerUp = (): void => {
@@ -948,12 +1025,12 @@ export class FlowConnectEngine {
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // 3D Sculpted Recessed Candy-Glass Board Frame & Cushion Grid Tiles
-    ctx.fillStyle = isDark ? '#0b1121' : '#e2e8f0';
+    // Deep Obsidian Royal Cyber-Glass Board (maximum neon conduit contrast on ALL themes!)
+    ctx.fillStyle = 'rgba(11, 12, 34, 0.90)';
     ctx.beginPath();
     ctx.roundRect(0, 0, this.boardPx, this.boardPx, 22);
     ctx.fill();
-    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(255, 255, 255, 0.85)';
+    ctx.strokeStyle = isDark ? 'rgba(0, 216, 255, 0.48)' : 'rgba(255, 212, 59, 0.55)';
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -964,35 +1041,29 @@ export class FlowConnectEngine {
         const tx = c * cell + pad;
         const ty = r * cell + pad;
         const ts = cell - pad * 2;
-        // Soft 3D cell recessed bevel
-        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(148, 163, 184, 0.26)';
+        ctx.fillStyle = 'rgba(6, 8, 26, 0.78)';
         ctx.beginPath();
         ctx.roundRect(tx, ty + 2, ts, ts, tileR);
         ctx.fill();
 
         const tileGrad = ctx.createLinearGradient(tx, ty, tx, ty + ts);
-        if (isDark) {
-          tileGrad.addColorStop(0, 'rgba(38, 50, 74, 0.75)');
-          tileGrad.addColorStop(1, 'rgba(22, 31, 50, 0.78)');
-        } else {
-          tileGrad.addColorStop(0, '#ffffff');
-          tileGrad.addColorStop(1, '#f1f5f9');
-        }
+        tileGrad.addColorStop(0, 'rgba(34, 42, 88, 0.80)');
+        tileGrad.addColorStop(1, 'rgba(18, 22, 56, 0.84)');
         ctx.fillStyle = tileGrad;
         ctx.beginPath();
         ctx.roundRect(tx, ty, ts, ts, tileR);
         ctx.fill();
-        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(255, 255, 255, 0.9)';
+        ctx.strokeStyle = 'rgba(120, 195, 255, 0.18)';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
     }
 
-    // Subtle tinted candy-glow for drawn paths
+    // Vibrant luminous cell wash for drawn plasma paths
     for (const pair of this.level.pairs) {
       const path = this.paths.get(pair.id);
       if (!path) continue;
-      ctx.fillStyle = `${pair.color}${isDark ? '2c' : '22'}`;
+      ctx.fillStyle = `${pair.color}36`;
       for (const p of path) {
         ctx.beginPath();
         ctx.roundRect(p.c * cell + pad, p.r * cell + pad, cell - pad * 2, cell - pad * 2, tileR);
@@ -1000,8 +1071,8 @@ export class FlowConnectEngine {
       }
     }
 
-    // 3D Translucent Candy-Glass Pipes with Drop Shadow & Specular Highlight!
-    const pipeW = Math.max(8, cell * 0.25);
+    // 3D Blazing Neon Plasma Pipes with Drop Shadow, Bloom & Dual Energy Pearls!
+    const pipeW = Math.max(9, cell * 0.28);
     for (const pair of this.level.pairs) {
       const path = this.paths.get(pair.id);
       if (!path || path.length < 2) continue;
@@ -1021,48 +1092,48 @@ export class FlowConnectEngine {
       ctx.lineJoin = 'round';
 
       // 3D drop shadow under pipe
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
-      ctx.lineWidth = pipeW * 1.15;
+      ctx.strokeStyle = 'rgba(5, 4, 18, 0.52)';
+      ctx.lineWidth = pipeW * 1.18;
       tracePipe(3.5);
       ctx.stroke();
 
-      // Outer neon glow
-      if (isDark) {
-        ctx.strokeStyle = `${pair.color}55`;
-        ctx.lineWidth = pipeW * 1.6;
-        tracePipe(0);
-        ctx.stroke();
-      }
+      // Blazing outer neon bloom (always on!)
+      ctx.strokeStyle = `${pair.color}66`;
+      ctx.lineWidth = pipeW * 1.72;
+      tracePipe(0);
+      ctx.stroke();
 
-      // Main 3D glossy candy tube
+      // Main vibrant plasma tube
       ctx.strokeStyle = pair.color;
       ctx.lineWidth = pipeW;
       tracePipe(0);
       ctx.stroke();
 
-      // Top-edge curved glass specular gleam
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-      ctx.lineWidth = Math.max(2.2, pipeW * 0.28);
-      tracePipe(-pipeW * 0.16);
+      // Luminous inner core highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = Math.max(2.6, pipeW * 0.3);
+      tracePipe(-pipeW * 0.14);
       ctx.stroke();
 
-      // Traveling energy pearl along completed pipes!
+      // Dual traveling energy pearls along completed conduits!
       if (this.isPairComplete(pair.id) && path.length >= 2) {
         const segCount = path.length - 1;
-        const posF = ((this.animPhase * 1.45 + pair.id * 0.37) % 1) * segCount;
-        const segIdx = Math.min(segCount - 1, Math.floor(posF));
-        const segT = posF - segIdx;
-        const a = path[segIdx];
-        const b = path[segIdx + 1];
-        const px = (a.c + 0.5 + (b.c - a.c) * segT) * cell;
-        const py = (a.r + 0.5 + (b.r - a.r) * segT) * cell;
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = '#ffffff';
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(px, py, Math.max(3.2, pipeW * 0.36), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        for (const offset of [0, 0.5]) {
+          const posF = ((this.animPhase * 1.55 + pair.id * 0.37 + offset) % 1) * segCount;
+          const segIdx = Math.min(segCount - 1, Math.floor(posF));
+          const segT = posF - segIdx;
+          const a = path[segIdx];
+          const b = path[segIdx + 1];
+          const px = (a.c + 0.5 + (b.c - a.c) * segT) * cell;
+          const py = (a.r + 0.5 + (b.r - a.r) * segT) * cell;
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = pair.color;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(3.6, pipeW * 0.38), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
       }
       ctx.restore();
     }
@@ -1141,6 +1212,42 @@ export class FlowConnectEngine {
         }
         ctx.restore();
       }
+    }
+
+    // Expanding Neon Connection Shockwaves & Star Sparks!
+    for (const rg of this.burstRings) {
+      const t = rg.life / rg.maxLife;
+      const rad = this.cellPx * 0.2 + (rg.maxR - this.cellPx * 0.2) * (1 - Math.pow(1 - t, 3));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = rg.color;
+      ctx.shadowColor = rg.color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = Math.max(1.8, 5 * (1 - t));
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const sp of this.burstSparks) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sp.life / 0.45);
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.rot);
+      ctx.fillStyle = sp.color;
+      ctx.shadowColor = sp.color;
+      ctx.shadowBlur = 8;
+      const rr = sp.r * 1.45;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        ctx.lineTo(Math.cos(a + Math.PI / 4) * rr * 0.35, Math.sin(a + Math.PI / 4) * rr * 0.35);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     // Controller cell cursor

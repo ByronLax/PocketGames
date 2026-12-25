@@ -2,6 +2,7 @@ export class FruitMergeAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxEcho: DelayNode | null = null;
   private bgmGain: GainNode | null = null;
   private muted = false;
   private sfxVolume = 0.85;
@@ -28,6 +29,18 @@ export class FruitMergeAudio {
       this.bgmGain = this.ctx.createGain();
 
       this.sfxGain.connect(this.masterGain);
+      this.sfxEcho = this.ctx.createDelay(0.4);
+      this.sfxEcho.delayTime.value = 0.16;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.22;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.18;
+      this.sfxGain.connect(this.sfxEcho);
+      this.sfxEcho.connect(fb);
+      fb.connect(this.sfxEcho);
+      this.sfxEcho.connect(wet);
+      wet.connect(this.masterGain);
+
       this.bgmGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
       this.applyGains();
@@ -40,7 +53,7 @@ export class FruitMergeAudio {
     const now = this.ctx.currentTime;
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.03);
     this.sfxGain.gain.setTargetAtTime(this.sfxVolume, now, 0.03);
-    this.bgmGain.gain.setTargetAtTime(this.bgmVolume * 0.24, now, 0.06);
+    this.bgmGain.gain.setTargetAtTime(this.bgmVolume * 0.36, now, 0.06);
   }
 
   unlock(): void {
@@ -118,52 +131,74 @@ export class FruitMergeAudio {
         arp: [329.63, 392.0, 493.88, 392.0],
       },
     };
-    const playChord = () => {
+    const playStep = () => {
       if (this.disposed || this.muted || this.bgmVolume <= 0.001) return;
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
       const pal = palettes[this.themeId] ?? palettes['sunny-picnic'];
-      const chord = pal.chords[this.bgmStep % pal.chords.length];
-      const sparkle = pal.arp[this.bgmStep % pal.arp.length];
+      const bar = Math.floor(this.bgmStep / 8) % pal.chords.length;
+      const beat = this.bgmStep % 8;
+      const chord = pal.chords[bar];
+      const mel = pal.arp[this.bgmStep % pal.arp.length];
       this.bgmStep += 1;
       const now = ctx.currentTime;
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(pal.cutoff, now);
+      filter.frequency.setValueAtTime(pal.cutoff * 2.1, now);
       filter.Q.value = 0.7;
       filter.connect(this.bgmGain);
 
-      chord.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = i === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        const start = now + i * 0.055;
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(i === 0 ? 0.24 : 0.14, start + 0.35);
-        gain.gain.exponentialRampToValueAtTime(0.0008, start + 3.1);
-        osc.connect(gain);
-        gain.connect(filter);
-        osc.start(start);
-        osc.stop(start + 3.2);
-      });
+      if (beat === 0) {
+        chord.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          const start = now + i * 0.025;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(i === 0 ? 0.16 : 0.085, start + 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 2.0);
+          osc.connect(gain);
+          gain.connect(filter);
+          osc.start(start);
+          osc.stop(start + 2.1);
+        });
+      }
 
-      const bell = ctx.createOscillator();
-      const bellGain = ctx.createGain();
-      bell.type = 'sine';
-      bell.frequency.setValueAtTime(sparkle, now + 1.45);
-      bellGain.gain.setValueAtTime(0.0001, now + 1.45);
-      bellGain.gain.linearRampToValueAtTime(0.085, now + 1.52);
-      bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.8);
-      bell.connect(bellGain);
-      bellGain.connect(filter);
-      bell.start(now + 1.45);
-      bell.stop(now + 2.9);
+      // Bouncy island marimba bass on beats 0, 3, 4, 6
+      if (beat === 0 || beat === 3 || beat === 4 || beat === 6) {
+        const bass = ctx.createOscillator();
+        const bg = ctx.createGain();
+        bass.type = 'triangle';
+        bass.frequency.setValueAtTime(chord[beat === 3 || beat === 6 ? 1 : 0] * 0.5, now);
+        bg.gain.setValueAtTime(0.0001, now);
+        bg.gain.linearRampToValueAtTime(0.15, now + 0.012);
+        bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+        bass.connect(bg);
+        bg.connect(filter);
+        bass.start(now);
+        bass.stop(now + 0.26);
+      }
+
+      // Cheerful tropical marimba melody pluck
+      if (beat % 2 === 0 || beat === 5) {
+        const bell = ctx.createOscillator();
+        const bellGain = ctx.createGain();
+        bell.type = 'triangle';
+        bell.frequency.setValueAtTime(mel * (beat === 5 ? 1.25 : 1), now);
+        bellGain.gain.setValueAtTime(0.0001, now);
+        bellGain.gain.linearRampToValueAtTime(0.12, now + 0.01);
+        bellGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.3);
+        bell.connect(bellGain);
+        bellGain.connect(filter);
+        bell.start(now);
+        bell.stop(now + 0.32);
+      }
     };
 
-    playChord();
-    this.bgmTimer = window.setInterval(playChord, 3000);
+    playStep();
+    this.bgmTimer = window.setInterval(playStep, 285);
   }
 
   private withSfx(fn: (ctx: AudioContext, dest: GainNode, now: number) => void): void {
@@ -247,18 +282,34 @@ export class FruitMergeAudio {
       pop.start(now);
       pop.stop(now + 0.24);
 
-      // High sparkle bell for bigger merges or combos
-      if (tier >= 3 || combo >= 2) {
-        const bell = ctx.createOscillator();
-        const bellGain = ctx.createGain();
-        bell.type = 'triangle';
-        bell.frequency.setValueAtTime(base * 1.5, now + 0.04);
-        bellGain.gain.setValueAtTime(0.18, now + 0.04);
-        bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-        bell.connect(bellGain);
-        bellGain.connect(dest);
-        bell.start(now + 0.04);
-        bell.stop(now + 0.36);
+      // High sparkle chord for bigger merges or combos
+      if (tier >= 2 || combo >= 2) {
+        [1.5, 2].forEach((mult, idx) => {
+          const bell = ctx.createOscillator();
+          const bellGain = ctx.createGain();
+          bell.type = idx === 0 ? 'triangle' : 'sine';
+          const t = now + 0.035 + idx * 0.04;
+          bell.frequency.setValueAtTime(base * mult, t);
+          bellGain.gain.setValueAtTime(idx === 0 ? 0.2 : 0.12, t);
+          bellGain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          bell.connect(bellGain);
+          bellGain.connect(dest);
+          bell.start(t);
+          bell.stop(t + 0.36);
+        });
+      }
+      if (tier >= 6) {
+        const sub = ctx.createOscillator();
+        const sg = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(150, now);
+        sub.frequency.exponentialRampToValueAtTime(46, now + 0.18);
+        sg.gain.setValueAtTime(0.32, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        sub.connect(sg);
+        sg.connect(dest);
+        sub.start(now);
+        sub.stop(now + 0.22);
       }
     });
   }
