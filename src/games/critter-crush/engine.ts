@@ -6,6 +6,7 @@ import {
   CRUSH_THEMES,
   drawCrushPiece,
   getCrushTheme,
+  preloadCritterSprites,
   type CrushThemeId,
   type PowerUpType,
 } from './themes';
@@ -222,6 +223,9 @@ export class CritterCrushEngine {
     this.container.appendChild(this.rootEl);
 
     this.rootEl.addEventListener('pointerdown', this.handleFirstUnlock, { passive: true });
+    preloadCritterSprites(() => {
+      if (!this.destroyed && this.view === 'play') this.syncHud();
+    });
 
     this.unsubAd = this.sdk.onAdLifecycle({
       onPause: () => {
@@ -936,17 +940,18 @@ export class CritterCrushEngine {
             return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><span class="cc-goal-dot" style="background:#38bdf8"></span>${done ? '✓' : `Ice ${rem}`}</span>`;
           }
           const spec = theme.pieces[(g.typeId ?? 0) % theme.pieces.length];
-          return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="40" height="40" data-goal-idx="${idx}"></canvas>${done ? '✓' : `${spec.name} ${rem}`}</span>`;
+          return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="64" height="64" data-goal-idx="${idx}"></canvas>${done ? '✓' : `${spec.name} ${rem}`}</span>`;
         })
         .join('');
-      // Render mini live-themed character icons into the goal chips!
+      // Render crisp 2x Retina mini 3D character icons into the goal chips!
       this.goals.forEach((g, idx) => {
         if (g.kind !== 'collect') return;
         const c = this.goalsEl?.querySelector<HTMLCanvasElement>(`[data-goal-idx="${idx}"]`);
         const gctx = c?.getContext('2d');
         if (gctx) {
-          gctx.clearRect(0, 0, 40, 40);
-          drawCrushPiece(gctx, this.save.theme, g.typeId ?? 0, 'none', 20, 21, 16, 0, 0, 1, false);
+          gctx.setTransform(2, 0, 0, 2, 0, 0);
+          gctx.clearRect(0, 0, 32, 32);
+          drawCrushPiece(gctx, this.save.theme, g.typeId ?? 0, 'none', 16, 16.5, 13.5, 0, 0, 1, false);
         }
       });
     }
@@ -1855,7 +1860,7 @@ export class CritterCrushEngine {
     ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
     ctx.fill();
 
-    // Deep Translucent Royal Glass Cells + Shimmering Crystal Glacier Ice!
+    // Frosted Candy-Crush Crystal Tiles + Shimmering Glacier Ice!
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const x = c * cs + 2;
@@ -1863,18 +1868,18 @@ export class CritterCrushEngine {
         const s = cs - 4;
         ctx.fillStyle = (r + c) % 2 === 0 ? theme.cellA : theme.cellB;
         ctx.beginPath();
-        ctx.roundRect(x, y, s, s, 10);
+        ctx.roundRect(x, y, s, s, 11);
         ctx.fill();
 
-        // Crisp glassy inner rim highlight so pieces pop like jewels!
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = 1.1;
+        // Soft beveled tile border (luminous white on sunny themes, crisp crystal rim on dark themes)
+        ctx.strokeStyle = theme.isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = theme.isDark ? 1.1 : 1.4;
         ctx.stroke();
 
-        // Subtle top-lip shine inside each cell
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        // Subtle recessed cushion gloss inside each tile
+        ctx.fillStyle = theme.isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.42)';
         ctx.beginPath();
-        ctx.roundRect(x + 2, y + 1.5, s - 4, s * 0.26, 6);
+        ctx.roundRect(x + 2.5, y + 2, s - 5, s * 0.28, 6);
         ctx.fill();
 
         const jLvl = this.jelly[r][c];

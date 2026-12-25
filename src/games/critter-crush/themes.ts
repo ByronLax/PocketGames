@@ -1,5 +1,34 @@
+import { publicAssetUrl } from '../../sdk/threeUtils';
+
 export type CrushThemeId = 'farm' | 'pets' | 'candy' | 'ocean' | 'space' | 'gems';
 export type PowerUpType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';
+
+// Preloaded Blender 5.3 Cycles-rendered borderless 3D sculpted animal head sprites!
+const CRITTER_SPRITE_FILES = ['fox', 'bunny', 'chick', 'frog', 'piggy', 'owl'] as const;
+const critterSprites: (HTMLImageElement | null)[] = [null, null, null, null, null, null];
+const spriteLoadCallbacks = new Set<() => void>();
+let spritesStarted = false;
+
+export function preloadCritterSprites(onLoad?: () => void): void {
+  if (onLoad) spriteLoadCallbacks.add(onLoad);
+  if (spritesStarted || typeof Image === 'undefined') return;
+  spritesStarted = true;
+  CRITTER_SPRITE_FILES.forEach((name, idx) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      critterSprites[idx] = img;
+      spriteLoadCallbacks.forEach((cb) => cb());
+    };
+    img.src = publicAssetUrl(`models/critter-crush/critters/${name}.png`);
+  });
+}
+
+function getCritterSprite(typeId: number): HTMLImageElement | null {
+  if (!spritesStarted) preloadCritterSprites();
+  const img = critterSprites[typeId % critterSprites.length];
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
 
 export interface PieceVisualSpec {
   id: number;
@@ -96,10 +125,10 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     bgGradient: 'linear-gradient(180deg, #0095ff 0%, #38c6ff 36%, #ffe14d 68%, #1fd655 100%)',
     bgImage: 'models/critter-crush/bg_farm.jpg',
     boardFrame: '#f59e0b',
-    boardFrameLight: '#fef08a',
-    boardBg: 'rgba(18, 26, 74, 0.78)',
-    cellA: 'rgba(42, 60, 138, 0.68)',
-    cellB: 'rgba(26, 38, 102, 0.78)',
+    boardFrameLight: '#fff5b8',
+    boardBg: 'rgba(255, 250, 238, 0.62)',
+    cellA: 'rgba(255, 253, 246, 0.88)',
+    cellB: 'rgba(224, 244, 255, 0.84)',
     accent: '#ff2ba6',
     accent2: '#ff9500',
     swatches: ['#ff2442', '#00aeff', '#ffd400', '#00e064'],
@@ -119,11 +148,11 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     isDark: false,
     bgGradient: 'linear-gradient(180deg, #ff3b9a 0%, #b842ff 50%, #26b0ff 100%)',
     bgImage: 'models/critter-crush/bg_candy.jpg',
-    boardFrame: '#ff3b9a',
-    boardFrameLight: '#ffcce8',
-    boardBg: 'rgba(54, 10, 74, 0.80)',
-    cellA: 'rgba(104, 24, 134, 0.68)',
-    cellB: 'rgba(72, 14, 98, 0.78)',
+    boardFrame: '#ff4da6',
+    boardFrameLight: '#ffd6ec',
+    boardBg: 'rgba(255, 240, 250, 0.62)',
+    cellA: 'rgba(255, 250, 254, 0.88)',
+    cellB: 'rgba(244, 224, 255, 0.82)',
     accent: '#ff2ba6',
     accent2: '#ffbe0b',
     swatches: ['#ff2442', '#00aeff', '#ffd400', '#a33bff'],
@@ -145,9 +174,9 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     bgImage: 'models/critter-crush/bg_candy.jpg',
     boardFrame: '#ec4899',
     boardFrameLight: '#fbcfe8',
-    boardBg: 'rgba(42, 14, 82, 0.80)',
-    cellA: 'rgba(84, 30, 142, 0.68)',
-    cellB: 'rgba(58, 18, 106, 0.78)',
+    boardBg: 'rgba(250, 244, 255, 0.62)',
+    cellA: 'rgba(255, 252, 255, 0.88)',
+    cellB: 'rgba(232, 242, 255, 0.82)',
     accent: '#ec4899',
     accent2: '#8b5cf6',
     swatches: ['#ff2442', '#00aeff', '#00e064', '#ff2ba6'],
@@ -291,52 +320,43 @@ function fill3DSubPart(
   highlightCol: string,
   midCol: string,
   shadeCol: string,
-  outlineCol: string,
+  _outlineCol: string,
   lightX: number,
   lightY: number,
   gradR: number,
   gloss = true,
 ): void {
-  // Subtle 3D thickness rim underneath
+  // Borderless 3D volumetric radial shader (ZERO black 2D borders!)
   ctx.save();
-  ctx.translate(0, r * 0.045);
-  ctx.fillStyle = outlineCol;
-  drawPath();
-  ctx.fill();
-  ctx.restore();
-
+  ctx.shadowColor = 'rgba(20, 8, 46, 0.24)';
+  ctx.shadowBlur = Math.max(2, r * 0.14);
+  ctx.shadowOffsetY = r * 0.05;
   const g = ctx.createRadialGradient(lightX, lightY, gradR * 0.06, lightX + gradR * 0.16, lightY + gradR * 0.24, gradR);
   g.addColorStop(0, highlightCol);
-  g.addColorStop(0.35, midCol);
+  g.addColorStop(0.38, midCol);
   g.addColorStop(0.86, shadeCol);
   g.addColorStop(1, midCol);
   ctx.fillStyle = g;
   drawPath();
   ctx.fill();
+  ctx.restore();
 
   if (gloss) {
     ctx.save();
     drawPath();
     ctx.clip();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
     ctx.beginPath();
-    ctx.ellipse(lightX, lightY + gradR * 0.04, gradR * 0.34, gradR * 0.16, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(lightX, lightY + gradR * 0.04, gradR * 0.32, gradR * 0.15, -0.35, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
-
-  ctx.lineWidth = Math.max(1.3, r * 0.072);
-  ctx.strokeStyle = outlineCol;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  drawPath();
-  ctx.stroke();
 }
 
 /**
- * Candy-Crush / Toy-Blast Multi-Pass 3D Glossy Vinyl Figurine Body!
- * Combines grounded contact drop shadow, 3D extruded chin depth, 6-stop spherical lighting,
- * warm/cool bottom Fresnel bounce-light rim, curved liquid-candy specular dome & pinpoint sparkle!
+ * Borderless Candy-Crush / Pixar 3D Glossy Toy Body!
+ * Uses soft realistic contact shadow, 6-stop volumetric spherical lighting, and Fresnel bounce rim —
+ * ZERO 2D black outlines!
  */
 function fillCandyShape(
   ctx: CanvasRenderingContext2D,
@@ -348,90 +368,71 @@ function fillCandyShape(
   glossRx = 0.34,
   glossRy = 0.13,
 ): void {
-  // 1. Soft layered contact shadow directly beneath the 3D figurine
+  // 1. Soft 3D ambient drop shadow (borderless!)
   ctx.save();
-  ctx.translate(r * 0.03, r * 0.15);
-  ctx.fillStyle = 'rgba(8, 3, 28, 0.36)';
-  drawPath();
-  ctx.fill();
-  ctx.restore();
+  ctx.shadowColor = 'rgba(16, 8, 42, 0.32)';
+  ctx.shadowBlur = Math.max(4, r * 0.24);
+  ctx.shadowOffsetY = r * 0.11;
 
-  // 2. 3D Extruded lower silhouette thickness bevel (chin & lower wall depth!)
-  ctx.save();
-  ctx.translate(0, r * 0.075);
-  ctx.fillStyle = spec.outline;
-  drawPath();
-  ctx.fill();
-  ctx.restore();
-
-  // 3. Main 6-stop volumetric 3D spherical clay/jelly shader
-  const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.44, r * 0.05, r * 0.06, r * 0.12, r * 1.18);
+  // 2. Main 5-stop volumetric 3D spherical clay/jelly shader
+  const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.44, r * 0.05, r * 0.06, r * 0.12, r * 1.16);
   grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.14, spec.accent);
-  grad.addColorStop(0.42, spec.color);
-  grad.addColorStop(0.76, spec.shade);
-  grad.addColorStop(0.91, spec.outline);
+  grad.addColorStop(0.16, spec.accent);
+  grad.addColorStop(0.46, spec.color);
+  grad.addColorStop(0.84, spec.shade);
   grad.addColorStop(1, spec.rim);
   ctx.fillStyle = grad;
   drawPath();
   ctx.fill();
+  ctx.restore();
 
-  // 4. Clipped internal 3D studio rim lighting, subsurface bounce light & curved liquid glaze
+  // 3. Clipped internal 3D studio rim lighting, subsurface bounce light & satin-gloss cap
   ctx.save();
   drawPath();
   ctx.clip();
 
-  // Soft overhead 3D studio key-light dome
   const topDome = ctx.createRadialGradient(-r * 0.22, -r * 0.56, r * 0.04, -r * 0.15, -r * 0.46, r * 0.78);
-  topDome.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-  topDome.addColorStop(0.55, 'rgba(255, 255, 255, 0.1)');
+  topDome.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+  topDome.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
   topDome.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = topDome;
   ctx.fillRect(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
 
-  // Bottom-right curved subsurface bounce-light crescent (key Pixar/Candy-Crush 3D cue!)
+  // Bottom-right luminous subsurface bounce-light crescent
   ctx.save();
   ctx.translate(r * 0.06, -r * 0.08);
   ctx.strokeStyle = spec.accent;
-  ctx.globalAlpha = 0.52;
-  ctx.lineWidth = Math.max(2.6, r * 0.15);
+  ctx.globalAlpha = 0.54;
+  ctx.lineWidth = Math.max(2.4, r * 0.14);
   drawPath();
   ctx.stroke();
   ctx.restore();
 
-  // Inner top-left Fresnel rim glow
+  // Soft translucent white top Fresnel rim
   ctx.save();
-  ctx.translate(-r * 0.04, r * 0.06);
+  ctx.translate(-r * 0.03, r * 0.05);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.46)';
-  ctx.lineWidth = Math.max(1.8, r * 0.095);
+  ctx.lineWidth = Math.max(1.5, r * 0.08);
   drawPath();
   ctx.stroke();
   ctx.restore();
 
-  // Sleek satin-glossy curved candy crown highlight + pinpoint micro sparkle dot
+  // Satin-glossy candy crown highlight + pinpoint micro sparkle dot
   const gloss = ctx.createLinearGradient(-r * 0.62, -r * 0.92, r * 0.08, -r * 0.16);
-  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
-  gloss.addColorStop(0.55, 'rgba(255, 255, 255, 0.22)');
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.68)');
+  gloss.addColorStop(0.55, 'rgba(255, 255, 255, 0.2)');
   gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = gloss;
   ctx.beginPath();
   ctx.ellipse(r * glossX, r * glossY, r * glossRx, r * glossRy, -0.36, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.beginPath();
-  ctx.arc(r * (glossX + glossRx * 0.95), r * (glossY + glossRy * 0.42), r * 0.072, 0, Math.PI * 2);
+  ctx.arc(r * (glossX + glossRx * 0.95), r * (glossY + glossRy * 0.42), r * 0.068, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
-
-  // 5. Sleek colored 3D edge contour so the figurine pops crisply against dark cells
-  ctx.lineWidth = Math.max(1.5, r * 0.085);
-  ctx.strokeStyle = spec.outline;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  drawPath();
-  ctx.stroke();
 }
 
 /**
@@ -1006,6 +1007,23 @@ function drawCritterKingdom(
   power: PowerUpType,
   t: number,
 ): void {
+  // Primary path: Genuine Blender 5.3 Cycles-rendered borderless sculpted 3D animal head!
+  const sprite = getCritterSprite(typeId);
+  if (sprite) {
+    // Soft ambient contact drop shadow grounding the 3D figurine on the crystal tile
+    draw3DCastAO(ctx, 0, r * 0.78, r * 0.76, r * 0.22, 0, 0.28);
+
+    // Draw crisp 3D Cycles sculpted animal head with soft studio drop shadow (zero black borders!)
+    const sz = r * 2.52;
+    ctx.save();
+    ctx.shadowColor = 'rgba(24, 14, 54, 0.26)';
+    ctx.shadowBlur = Math.max(3, r * 0.18);
+    ctx.shadowOffsetY = r * 0.08;
+    ctx.drawImage(sprite, -sz * 0.5, -sz * 0.51, sz, sz);
+    ctx.restore();
+    return;
+  }
+
   const twitch = Math.sin(t * 4.5) * 0.07;
 
   if (typeId === 0) {
