@@ -7,16 +7,17 @@ interface Groove {
   arpType: OscillatorType;
   leadType: OscillatorType;
   cutoff: number;
-  arpPattern: number[]; // chord-tone index per 8th step
-  leadPattern: number[]; // chord-tone index (+octave) per step, -1 = rest
+  arpPattern: number[];
+  leadPattern: number[];
   drums: 'light' | 'pop' | 'soft';
   echo: boolean;
 }
 
+// Bright, joyful Candy-Crush / Royal-Match xylophone, marimba, celesta & pizzicato grooves!
 const GROOVES: Record<CrushThemeId, Groove> = {
   farm: {
-    // 112 BPM sunny folk-pop: G - Em - C - D
-    stepMs: 268,
+    // 116 BPM sunny marimba + pizzicato storybook kingdom: G - Em - C - D
+    stepMs: 258,
     chords: [
       [196.0, 246.94, 293.66, 392.0],
       [164.81, 196.0, 246.94, 329.63],
@@ -24,17 +25,35 @@ const GROOVES: Record<CrushThemeId, Groove> = {
       [146.83, 185.0, 220.0, 293.66],
     ],
     bassType: 'triangle',
-    arpType: 'triangle',
+    arpType: 'sine',
     leadType: 'triangle',
-    cutoff: 2200,
-    arpPattern: [0, 2, 1, 2, 0, 2, 1, 3],
-    leadPattern: [3, -1, 2, 3, -1, 1, 2, -1],
+    cutoff: 2900,
+    arpPattern: [0, 2, 1, 3, 2, 1, 3, 2],
+    leadPattern: [3, -1, 2, 3, -1, 1, 2, 3],
     drums: 'light',
-    echo: false,
+    echo: true,
+  },
+  candy: {
+    // 128 BPM sparkly Candy Wonderland glockenspiel & bounce pop: C - Am - F - G
+    stepMs: 234,
+    chords: [
+      [130.81, 164.81, 196.0, 261.63],
+      [110.0, 130.81, 164.81, 220.0],
+      [174.61, 220.0, 261.63, 349.23],
+      [196.0, 246.94, 293.66, 392.0],
+    ],
+    bassType: 'triangle',
+    arpType: 'sine',
+    leadType: 'triangle',
+    cutoff: 3400,
+    arpPattern: [0, 2, 3, 2, 1, 2, 3, 1],
+    leadPattern: [3, 3, -1, 2, 3, -1, 1, 2],
+    drums: 'pop',
+    echo: true,
   },
   pets: {
-    // 120 BPM music-box pop: F - Dm - Bb - C
-    stepMs: 250,
+    // 122 BPM cheerful celesta & bouncy woodblock pop: F - Dm - Bb - C
+    stepMs: 246,
     chords: [
       [174.61, 220.0, 261.63, 349.23],
       [146.83, 174.61, 220.0, 293.66],
@@ -44,33 +63,15 @@ const GROOVES: Record<CrushThemeId, Groove> = {
     bassType: 'sine',
     arpType: 'sine',
     leadType: 'triangle',
-    cutoff: 3200,
+    cutoff: 3300,
     arpPattern: [0, 1, 2, 3, 2, 1, 2, 3],
     leadPattern: [3, 2, -1, 3, 1, -1, 2, 3],
     drums: 'light',
     echo: true,
   },
-  candy: {
-    // 128 BPM bouncy arcade pop: C - Am - F - G
-    stepMs: 234,
-    chords: [
-      [130.81, 164.81, 196.0, 261.63],
-      [110.0, 130.81, 164.81, 220.0],
-      [174.61, 220.0, 261.63, 349.23],
-      [196.0, 246.94, 293.66, 392.0],
-    ],
-    bassType: 'square',
-    arpType: 'triangle',
-    leadType: 'square',
-    cutoff: 2600,
-    arpPattern: [0, 2, 3, 2, 0, 2, 3, 1],
-    leadPattern: [3, 3, -1, 2, 3, -1, 1, 2],
-    drums: 'pop',
-    echo: false,
-  },
   ocean: {
-    // 100 BPM dreamy aquatic arpeggio: Eb - Cm - Ab - Bb
-    stepMs: 300,
+    // 104 BPM tropical steel-drum & dreamy lagoon arpeggio: Eb - Cm - Ab - Bb
+    stepMs: 288,
     chords: [
       [155.56, 196.0, 233.08, 311.13],
       [130.81, 155.56, 196.0, 261.63],
@@ -80,33 +81,33 @@ const GROOVES: Record<CrushThemeId, Groove> = {
     bassType: 'sine',
     arpType: 'sine',
     leadType: 'triangle',
-    cutoff: 1900,
-    arpPattern: [0, 1, 2, 3, 2, 1, 0, 1],
-    leadPattern: [-1, 3, -1, -1, 2, -1, 3, -1],
+    cutoff: 2200,
+    arpPattern: [0, 1, 2, 3, 2, 1, 0, 2],
+    leadPattern: [-1, 3, -1, 2, 3, -1, 1, -1],
     drums: 'soft',
     echo: true,
   },
   space: {
-    // 118 BPM cosmic synth-pop: D - Bm - G - A
-    stepMs: 254,
+    // 120 BPM cosmic crystal synth-pop: D - Bm - G - A
+    stepMs: 250,
     chords: [
       [146.83, 185.0, 220.0, 293.66],
       [123.47, 146.83, 185.0, 246.94],
       [98.0, 123.47, 146.83, 196.0],
       [110.0, 138.59, 164.81, 220.0],
     ],
-    bassType: 'sawtooth',
-    arpType: 'square',
-    leadType: 'sawtooth',
-    cutoff: 2000,
+    bassType: 'triangle',
+    arpType: 'triangle',
+    leadType: 'sine',
+    cutoff: 2600,
     arpPattern: [0, 1, 2, 3, 3, 2, 1, 2],
     leadPattern: [3, -1, 3, 2, -1, 1, 2, 3],
     drums: 'pop',
     echo: true,
   },
   gems: {
-    // 124 BPM enchanted harp & bells: A - F#m - D - E
-    stepMs: 242,
+    // 126 BPM enchanted harp & crystal bells: A - F#m - D - E
+    stepMs: 238,
     chords: [
       [110.0, 138.59, 164.81, 220.0],
       [92.5, 110.0, 138.59, 185.0],
@@ -116,7 +117,7 @@ const GROOVES: Record<CrushThemeId, Groove> = {
     bassType: 'triangle',
     arpType: 'sine',
     leadType: 'sine',
-    cutoff: 3600,
+    cutoff: 3800,
     arpPattern: [0, 1, 2, 3, 2, 1, 3, 2],
     leadPattern: [3, 2, 3, -1, 1, 2, -1, 3],
     drums: 'pop',
@@ -132,8 +133,8 @@ export class CritterCrushAudio {
   private delaySend: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
-  private sfxVolume = 0.85;
-  private bgmVolume = 0.4;
+  private sfxVolume = 0.88;
+  private bgmVolume = 0.42;
   private themeId: CrushThemeId = 'farm';
   private bgmTimer: number | null = null;
   private bgmStep = 0;
@@ -163,11 +164,11 @@ export class CritterCrushAudio {
       this.masterGain.connect(ctx.destination);
 
       const delay = ctx.createDelay(1.0);
-      delay.delayTime.value = 0.34;
+      delay.delayTime.value = 0.32;
       const fb = ctx.createGain();
-      fb.gain.value = 0.3;
+      fb.gain.value = 0.28;
       const wet = ctx.createGain();
-      wet.gain.value = 0.45;
+      wet.gain.value = 0.42;
       this.delaySend = ctx.createGain();
       this.delaySend.connect(delay);
       delay.connect(fb);
@@ -259,18 +260,32 @@ export class CritterCrushAudio {
     osc.stop(start + dur + 0.04);
   }
 
-  private kick(ctx: AudioContext, dest: AudioNode, start: number, peak: number): void {
+  private sweep(
+    ctx: AudioContext,
+    dest: AudioNode,
+    f1: number,
+    f2: number,
+    type: OscillatorType,
+    start: number,
+    dur: number,
+    peak: number,
+  ): void {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(140, start);
-    osc.frequency.exponentialRampToValueAtTime(44, start + 0.11);
-    g.gain.setValueAtTime(peak, start);
-    g.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(30, f1), start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), start + dur);
+    g.gain.setValueAtTime(0.001, start);
+    g.gain.linearRampToValueAtTime(peak, start + Math.min(0.015, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
     osc.connect(g);
     g.connect(dest);
     osc.start(start);
-    osc.stop(start + 0.17);
+    osc.stop(start + dur + 0.03);
+  }
+
+  private kick(ctx: AudioContext, dest: AudioNode, start: number, peak: number): void {
+    this.sweep(ctx, dest, 155, 42, 'sine', start, 0.14, peak);
   }
 
   private noise(
@@ -319,33 +334,30 @@ export class CritterCrushAudio {
       flt.frequency.setValueAtTime(g.cutoff, now);
       flt.connect(this.bgmGain);
 
-      // Bouncy bass (root / fifth walk)
+      // Bouncy pizzicato bass walk
       if (g.drums === 'soft') {
-        if (sub === 0 || sub === 4) this.voice(ctx, flt, chord[0], g.bassType, now, 0.02, 0.55, 0.3);
+        if (sub === 0 || sub === 4) this.voice(ctx, flt, chord[0], g.bassType, now, 0.02, 0.52, 0.28);
       } else {
         const walk = [1, 1, 1.5, 1, 1, 2, 1.5, 1];
-        this.voice(ctx, flt, chord[0] * walk[sub], g.bassType, now, 0.006, 0.19, 0.18);
+        this.voice(ctx, flt, chord[0] * walk[sub], g.bassType, now, 0.006, 0.19, 0.19);
       }
 
-      // Rolling arpeggio
-      this.voice(ctx, flt, chord[g.arpPattern[sub]] * 2, g.arpType, now, 0.004, 0.17, g.drums === 'soft' ? 0.12 : 0.085, g.echo);
+      // Crisp marimba / glockenspiel arpeggio
+      this.voice(ctx, flt, chord[g.arpPattern[sub]] * 2, g.arpType, now, 0.004, 0.16, 0.095, g.echo);
 
-      // Melody hook (chord tones up an octave+, changes with the bar)
+      // Playful celesta lead hook
       const li = g.leadPattern[(sub + bar * 3) % 8];
       if (li >= 0) {
-        this.voice(ctx, flt, chord[li] * 4, g.leadType, now, 0.006, 0.25, 0.085, g.echo);
+        this.voice(ctx, flt, chord[li] * 4, g.leadType, now, 0.005, 0.22, 0.08, g.echo);
       }
 
-      // Drums
+      // Soft studio shaker & kick groove
       if (g.drums !== 'soft') {
-        if (sub === 0 || sub === 4 || (g.drums === 'pop' && sub === 6)) this.kick(ctx, this.bgmGain, now, 0.22);
-        if (g.drums === 'pop' && (sub === 2 || sub === 6)) {
-          this.noise(ctx, this.bgmGain, now, 0.09, 0.08, 'bandpass', 2200, 0.8);
-        }
-        if (g.drums === 'light' && sub === 4) this.noise(ctx, this.bgmGain, now, 0.05, 0.07, 'bandpass', 2600, 1.2);
-        this.noise(ctx, this.bgmGain, now, 0.03, sub % 2 === 1 ? 0.045 : 0.024, 'highpass', 7800);
+        if (sub === 0 || sub === 4 || (g.drums === 'pop' && sub === 6)) this.kick(ctx, this.bgmGain, now, 0.2);
+        if (sub === 2 || sub === 6) this.noise(ctx, this.bgmGain, now, 0.075, 0.07, 'bandpass', 2400, 1.0);
+        this.noise(ctx, this.bgmGain, now, 0.028, sub % 2 === 1 ? 0.04 : 0.02, 'highpass', 8200);
       } else if (sub === 0) {
-        this.kick(ctx, this.bgmGain, now, 0.13);
+        this.kick(ctx, this.bgmGain, now, 0.12);
       }
     };
     tick();
@@ -367,158 +379,125 @@ export class CritterCrushAudio {
 
   click(): void {
     this.withSfx((ctx, dest, now) => {
-      this.voice(ctx, dest, 640, 'sine', now, 0.003, 0.06, 0.16);
-      this.voice(ctx, dest, 960, 'triangle', now + 0.012, 0.003, 0.05, 0.08);
+      this.sweep(ctx, dest, 540, 880, 'sine', now, 0.055, 0.18);
+      this.voice(ctx, dest, 1180, 'triangle', now + 0.01, 0.002, 0.045, 0.08);
     });
   }
 
   swap(): void {
     this.withSfx((ctx, dest, now) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(560, now + 0.07);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.1);
-      this.noise(ctx, dest, now, 0.05, 0.04, 'bandpass', 1600, 1);
+      this.sweep(ctx, dest, 320, 640, 'sine', now, 0.075, 0.17);
+      this.noise(ctx, dest, now, 0.055, 0.05, 'bandpass', 1800, 1.2);
     });
   }
 
   invalid(): void {
     this.withSfx((ctx, dest, now) => {
-      this.voice(ctx, dest, 220, 'triangle', now, 0.004, 0.12, 0.18);
-      this.voice(ctx, dest, 165, 'triangle', now + 0.07, 0.004, 0.12, 0.16);
+      this.sweep(ctx, dest, 250, 170, 'triangle', now, 0.1, 0.19);
+      this.sweep(ctx, dest, 190, 130, 'triangle', now + 0.07, 0.11, 0.17);
     });
   }
 
   /**
-   * Theme-specific match SFX + layered pop & harmonic sparkle that climbs with the combo.
+   * Iconic Candy-Crush juicy wet bubble-pop + ascending xylophone cascade!
    */
-  match(combo: number, pieceType = 0): void {
-    const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5];
+  match(combo: number, _pieceType = 0): void {
+    // Bright C-major pentatonic climb across 2+ octaves (just like Candy Crush!)
+    const scale = [
+      523.25, 587.33, 659.25, 783.99, 880.0,
+      1046.5, 1174.66, 1318.51, 1567.98, 1760.0,
+    ];
     const base = scale[Math.min(scale.length - 1, Math.max(0, combo - 1))];
 
     this.withSfx((ctx, dest, now) => {
-      // Universal juicy "pop" transient
-      this.noise(ctx, dest, now, 0.04, 0.12, 'highpass', 2800);
-      this.voice(ctx, dest, base * 2, 'sine', now, 0.002, 0.12, 0.08);
+      // 1. Juicy wet bubble-bloop transient
+      this.sweep(ctx, dest, base * 0.55, base * 1.35, 'sine', now, 0.08, 0.24);
+      // 2. Crisp sparkling marimba/xylophone chime
+      this.voice(ctx, dest, base, 'triangle', now, 0.002, 0.22, 0.22);
+      this.voice(ctx, dest, base * 2, 'sine', now + 0.008, 0.002, 0.18, 0.1);
+      // 3. Sugar-pop crunch sparkle
+      this.noise(ctx, dest, now, 0.035, 0.11, 'highpass', 3600);
 
-      if (this.themeId === 'farm' || this.themeId === 'pets') {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        if (pieceType === 0) {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(base * 1.05, now);
-          osc.frequency.exponentialRampToValueAtTime(base * 1.45, now + 0.08);
-          osc.frequency.exponentialRampToValueAtTime(base * 0.95, now + 0.22);
-        } else if (pieceType === 2 && this.themeId === 'farm') {
-          osc.type = 'sawtooth';
-          const flt = ctx.createBiquadFilter();
-          flt.type = 'lowpass';
-          flt.frequency.setValueAtTime(520, now);
-          osc.frequency.setValueAtTime(175, now);
-          osc.frequency.linearRampToValueAtTime(145, now + 0.24);
-          gain.gain.setValueAtTime(0.16, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-          osc.connect(flt);
-          flt.connect(gain);
-          gain.connect(dest);
-          osc.start(now);
-          osc.stop(now + 0.28);
-          return;
-        } else {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(base * 0.9, now);
-          osc.frequency.exponentialRampToValueAtTime(base * 1.35, now + 0.09);
-        }
-        gain.gain.setValueAtTime(0.24, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(now);
-        osc.stop(now + 0.25);
-      } else if (this.themeId === 'ocean') {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(base * 0.55, now);
-        osc.frequency.exponentialRampToValueAtTime(base * 1.5, now + 0.14);
-        gain.gain.setValueAtTime(0.26, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(now);
-        osc.stop(now + 0.2);
-      } else if (this.themeId === 'space') {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        const flt = ctx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.setValueAtTime(base * 2, now);
-        osc.frequency.setValueAtTime(base * 1.6, now);
-        osc.frequency.exponentialRampToValueAtTime(base * 0.8, now + 0.16);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.connect(flt);
-        flt.connect(gain);
-        gain.connect(dest);
-        osc.start(now);
-        osc.stop(now + 0.2);
-      } else if (this.themeId === 'gems') {
-        [1, 2.02].forEach((mult, i) => {
-          this.voice(ctx, dest, base * mult * 1.25, 'sine', now, 0.002, 0.34, i === 0 ? 0.22 : 0.1);
-        });
-      } else {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(base * 0.85, now);
-        osc.frequency.exponentialRampToValueAtTime(base * 1.25, now + 0.08);
-        gain.gain.setValueAtTime(0.26, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(now);
-        osc.stop(now + 0.19);
+      // Climbing harmonic chord sparkles on multi-combos!
+      if (combo >= 2) this.voice(ctx, dest, base * 1.25, 'sine', now + 0.035, 0.003, 0.22, 0.11);
+      if (combo >= 3) {
+        this.voice(ctx, dest, base * 1.5, 'triangle', now + 0.07, 0.003, 0.28, 0.12);
+        this.voice(ctx, dest, base * 2, 'sine', now + 0.1, 0.003, 0.3, 0.1);
       }
-
-      // Combo harmony: stack a major third + fifth sparkle as the chain grows
-      if (combo >= 2) this.voice(ctx, dest, base * 1.26, 'triangle', now + 0.03, 0.003, 0.16, 0.08);
-      if (combo >= 3) this.voice(ctx, dest, base * 1.5, 'sine', now + 0.06, 0.003, 0.2, 0.08);
-      if (combo >= 5) this.voice(ctx, dest, base * 2, 'sine', now + 0.09, 0.003, 0.26, 0.09);
     });
   }
 
-  /** Power-up detonation: rocket whoosh + boom + rising sparkle. */
-  powerBlast(): void {
+  /** Crisp firework whistle + plasma laser swoosh for Row/Col rockets! */
+  rocketBlast(): void {
     this.withSfx((ctx, dest, now) => {
-      this.noise(ctx, dest, now, 0.34, 0.2, 'bandpass', 900, 0.6);
-      this.kick(ctx, dest, now, 0.3);
-      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, i) => {
-        this.voice(ctx, dest, freq, 'triangle', now + 0.03 + i * 0.045, 0.004, 0.3, 0.17);
+      this.sweep(ctx, dest, 480, 1950, 'sine', now, 0.18, 0.22);
+      this.sweep(ctx, dest, 1200, 320, 'triangle', now + 0.06, 0.24, 0.18);
+      this.noise(ctx, dest, now, 0.3, 0.24, 'bandpass', 2200, 0.7);
+      this.kick(ctx, dest, now, 0.25);
+    });
+  }
+
+  /** Deep explosive bass punch + crunchy wrapper crackle + sparkle burst for Wrapped Bomb! */
+  bombBlast(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.kick(ctx, dest, now, 0.44);
+      this.sweep(ctx, dest, 180, 42, 'sawtooth', now, 0.28, 0.22);
+      this.noise(ctx, dest, now, 0.38, 0.3, 'lowpass', 1900, 0.7);
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this.voice(ctx, dest, f, 'triangle', now + 0.04 + i * 0.04, 0.003, 0.3, 0.14);
       });
     });
   }
 
-  /** Level cleared fanfare with harmony and sparkle. */
+  /** Shimmering rainbow harp glissando + electric zap for Color Bomb! */
+  rainbowZap(): void {
+    this.withSfx((ctx, dest, now) => {
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98, 2093.0];
+      notes.forEach((f, i) => {
+        this.voice(ctx, dest, f, 'sine', now + i * 0.038, 0.002, 0.36, 0.15);
+        this.voice(ctx, dest, f * 1.5, 'triangle', now + i * 0.038 + 0.01, 0.002, 0.22, 0.06);
+      });
+      this.noise(ctx, dest, now, 0.45, 0.16, 'bandpass', 4200, 1.4);
+      this.kick(ctx, dest, now + 0.18, 0.32);
+    });
+  }
+
+  /** Glassy high-frequency crystal shatter clink when clearing Ice/Jelly! */
+  iceCrack(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.voice(ctx, dest, 2240, 'sine', now, 0.002, 0.12, 0.14);
+      this.voice(ctx, dest, 3180, 'triangle', now + 0.02, 0.002, 0.1, 0.1);
+      this.noise(ctx, dest, now, 0.07, 0.13, 'highpass', 5400);
+    });
+  }
+
+  /** Triumphant rising sparkle chime for big combo banners ("TASTY!" / "DELICIOUS!" / "DIVINE!") */
+  comboStinger(level: number): void {
+    this.withSfx((ctx, dest, now) => {
+      const chord = level >= 3 ? [659.25, 830.61, 987.77, 1318.51, 1661.22] : [523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((f, i) => {
+        this.voice(ctx, dest, f, 'triangle', now + i * 0.045, 0.004, 0.36, 0.16);
+      });
+    });
+  }
+
+  powerBlast(): void {
+    this.bombBlast();
+  }
+
+  /** Triumphant Candy-Crush Sugar Crush victory fanfare! */
   win(): void {
     this.withSfx((ctx, dest, now) => {
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
       notes.forEach((freq, i) => {
-        const t = now + i * 0.085;
-        this.voice(ctx, dest, freq, 'triangle', t, 0.005, 0.42, 0.2);
-        this.voice(ctx, dest, freq * 0.5, 'sine', t, 0.008, 0.4, 0.1);
+        const t = now + i * 0.08;
+        this.voice(ctx, dest, freq, 'triangle', t, 0.005, 0.45, 0.22);
+        this.voice(ctx, dest, freq * 0.5, 'sine', t, 0.008, 0.42, 0.11);
       });
       [1046.5, 1318.51, 1567.98, 2093.0].forEach((f, i) => {
-        this.voice(ctx, dest, f, 'sine', now + 0.55 + i * 0.06, 0.003, 0.5, 0.1);
+        this.voice(ctx, dest, f, 'sine', now + 0.52 + i * 0.055, 0.003, 0.55, 0.12);
       });
-      this.noise(ctx, dest, now + 0.5, 0.6, 0.05, 'highpass', 6000);
+      this.noise(ctx, dest, now + 0.48, 0.6, 0.06, 'highpass', 6200);
     });
   }
 
