@@ -124,7 +124,8 @@
 .pj-play {
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
   justify-content: space-between;
-  max-height: 740px;
+  max-width: 560px;
+  max-height: 820px;
   margin: auto;
   gap: 10px;
 }

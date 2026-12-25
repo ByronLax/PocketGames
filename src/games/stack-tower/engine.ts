@@ -1,5 +1,6 @@
-import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import type { GameSdk } from '../../sdk/gameSdk';
+import { StackTowerAudio } from './audio';
+import { StackTowerScene3D } from './scene3d';
 import './stack-tower.css';
 
 type ThemeId = 'pastel-sky' | 'neon-cyber' | 'sweet-cake';
@@ -28,9 +29,9 @@ const DIFFICULTIES: readonly DiffSpec[] = [
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; hueStart: number; swatches: string[] }[] = [
-  { id: 'pastel-sky', name: 'Candy Sky', palette: 'pastel', hueStart: 325, swatches: ['#bae6fd', '#ec4899', '#8b5cf6'] },
-  { id: 'neon-cyber', name: 'Neon Prism', palette: 'neon', hueStart: 195, swatches: ['#312e81', '#38bdf8', '#f43f5e'] },
-  { id: 'sweet-cake', name: 'Sugar Cake', palette: 'sunny', hueStart: 18, swatches: ['#fff5d6', '#f97316', '#ec4899'] },
+  { id: 'pastel-sky', name: 'Candy Pop', palette: 'pastel', hueStart: 335, swatches: ['#38bdf8', '#ec4899', '#f59e0b'] },
+  { id: 'neon-cyber', name: 'Neon Prism', palette: 'neon', hueStart: 190, swatches: ['#1e1b4b', '#06b6d4', '#f43f5e'] },
+  { id: 'sweet-cake', name: 'Sugar Cake', palette: 'sunny', hueStart: 14, swatches: ['#fb923c', '#ec4899', '#eab308'] },
 ];
 
 interface IsoSlab {
@@ -47,12 +48,13 @@ interface FallingChunk {
   z: number;
   w: number;
   d: number;
-  yOffset: number; // screen vertical drop offset
+  yOffset: number; // drop offset
   vx: number;
   vz: number;
   vy: number;
   rot: number;
   vRot: number;
+  axis: 'x' | 'z';
   hue: number;
   layer: number;
   alpha: number;
@@ -64,17 +66,6 @@ interface PerfectWave {
   w: number;
   d: number;
   layer: number;
-  life: number;
-  maxLife: number;
-}
-
-interface StarParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
-  size: number;
   life: number;
   maxLife: number;
 }
@@ -93,15 +84,11 @@ const SVG_BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 const SVG_HOME = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>`;
 const SVG_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 
-const ISO_X = 0.86;
-const ISO_Y = 0.44;
-const SLAB_H = 22;
-
 export class StackTowerEngine {
   private container: HTMLElement;
   private sdk: GameSdk;
   private rootEl: HTMLDivElement;
-  private audio: ArcadeAudio;
+  private audio: StackTowerAudio;
   private save: SaveData;
 
   private view: ViewMode = 'home';
@@ -109,7 +96,6 @@ export class StackTowerEngine {
   private stack: IsoSlab[] = [];
   private chunks: FallingChunk[] = [];
   private waves: PerfectWave[] = [];
-  private confetti: StarParticle[] = [];
 
   private activeAxis: 'x' | 'z' = 'x';
   private activeX = 0;
@@ -127,9 +113,10 @@ export class StackTowerEngine {
   private revived = false;
 
   private canvas: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
+  private scene3d: StackTowerScene3D | null = null;
   private scoreEl: HTMLElement | null = null;
   private bestHudEl: HTMLElement | null = null;
+  private perfectEl: HTMLElement | null = null;
   private resizeObs: ResizeObserver | null = null;
   private w = 320;
   private h = 420;
@@ -146,8 +133,7 @@ export class StackTowerEngine {
     this.container = container;
     this.sdk = sdk;
     this.save = this.loadSave();
-    const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'pastel';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'dreamy');
+    this.audio = new StackTowerAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, this.save.theme);
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'st-root';
@@ -273,10 +259,10 @@ export class StackTowerEngine {
     this.speed = diff.baseSpeed;
     this.chunks = [];
     this.waves = [];
-    this.confetti = [];
     this.activeW = diff.baseSize;
     this.activeD = diff.baseSize;
     this.stack = [{ x: 0, z: 0, w: diff.baseSize, d: diff.baseSize, hue: this.baseHue(), layer: 0 }];
+    this.audio.setTowerHeight(0);
     this.spawnNextGlider();
     this.render();
     this.startLoop();
@@ -296,32 +282,24 @@ export class StackTowerEngine {
     }
   }
 
-  private project(x: number, z: number, layer: number): { sx: number; sy: number } {
-    const settle = Math.sin(this.towerBounce * Math.PI) * 5;
-    const baseY = this.h * 0.67 + this.cameraLayer * SLAB_H + settle;
-    return {
-      sx: this.w / 2 + (x - z) * ISO_X,
-      sy: baseY + (x + z) * ISO_Y - layer * SLAB_H,
-    };
-  }
-
   private dropSlab(): void {
     if (this.modal !== 'none') return;
     const diff = this.getDiff();
     const prev = this.stack[this.stack.length - 1];
     const nextLayer = prev.layer + 1;
-    const hue = (this.baseHue() + nextLayer * 16) % 360;
+    const hue = (this.baseHue() + nextLayer * 22) % 360;
 
     const delta = this.activeAxis === 'x' ? this.activeX - prev.x : this.activeZ - prev.z;
     const prevSpan = this.activeAxis === 'x' ? prev.w : prev.d;
 
     if (Math.abs(delta) <= diff.perfectTol) {
-      // PERFECT ISOMETRIC SNAP!
+      // PERFECT 3D SNAP!
       this.perfectStreak += 1;
       this.perfectTextTimer = 1;
       let newW = prev.w;
       let newD = prev.d;
-      if (this.perfectStreak >= 4) {
+      const isGrowth = this.perfectStreak >= 4;
+      if (isGrowth) {
         if (this.activeAxis === 'x') newW = Math.min(diff.baseSize, prev.w + 8);
         else newD = Math.min(diff.baseSize, prev.d + 8);
       }
@@ -330,10 +308,10 @@ export class StackTowerEngine {
       this.activeW = newW;
       this.activeD = newD;
 
-      this.waves.push({ x: placed.x, z: placed.z, w: placed.w, d: placed.d, layer: nextLayer, life: 0, maxLife: 0.55 });
-      const pt = this.project(placed.x, placed.z, nextLayer);
-      this.spawnPerfectConfetti(pt.sx, pt.sy);
-      this.audio.noteStep(Math.min(9, this.perfectStreak));
+      this.waves.push({ x: placed.x, z: placed.z, w: placed.w, d: placed.d, layer: nextLayer, life: 0, maxLife: 0.58 });
+      this.scene3d?.triggerSlabPop(nextLayer, true, isGrowth);
+      this.scene3d?.spawnPerfectBurst(placed.x, placed.z, nextLayer, isGrowth);
+      this.audio.perfectSnap(this.perfectStreak, isGrowth);
       this.sdk.vibrate?.('medium');
     } else {
       const overlap = prevSpan - Math.abs(delta);
@@ -350,11 +328,12 @@ export class StackTowerEngine {
           vy: 25,
           rot: 0,
           vRot: Math.sign(delta || 1) * 2.5,
+          axis: this.activeAxis,
           hue,
           layer: nextLayer,
           alpha: 1,
         });
-        this.audio.fail();
+        this.audio.gameOver();
         this.sdk.vibrate?.('heavy');
         this.modal = 'gameover';
         this.renderModal();
@@ -370,7 +349,10 @@ export class StackTowerEngine {
         const newX = prev.x + delta / 2;
         this.stack.push({ x: newX, z: prev.z, w: overlap, d: prev.d, hue, layer: nextLayer });
         this.activeW = overlap;
+        const seamX = newX + dirSign * (overlap / 2);
         const chunkX = newX + dirSign * (overlap / 2 + cutSpan / 2);
+        this.scene3d?.triggerSlabPop(nextLayer, false);
+        this.scene3d?.triggerSliceImpact(seamX, prev.z, nextLayer, hue);
         this.chunks.push({
           x: chunkX,
           z: prev.z,
@@ -382,6 +364,7 @@ export class StackTowerEngine {
           vy: 10,
           rot: 0,
           vRot: dirSign * 2.4,
+          axis: 'x',
           hue,
           layer: nextLayer,
           alpha: 1,
@@ -390,7 +373,10 @@ export class StackTowerEngine {
         const newZ = prev.z + delta / 2;
         this.stack.push({ x: prev.x, z: newZ, w: prev.w, d: overlap, hue, layer: nextLayer });
         this.activeD = overlap;
+        const seamZ = newZ + dirSign * (overlap / 2);
         const chunkZ = newZ + dirSign * (overlap / 2 + cutSpan / 2);
+        this.scene3d?.triggerSlabPop(nextLayer, false);
+        this.scene3d?.triggerSliceImpact(prev.x, seamZ, nextLayer, hue);
         this.chunks.push({
           x: prev.x,
           z: chunkZ,
@@ -402,18 +388,20 @@ export class StackTowerEngine {
           vy: 10,
           rot: 0,
           vRot: -dirSign * 2.4,
+          axis: 'z',
           hue,
           layer: nextLayer,
           alpha: 1,
         });
       }
 
-      this.audio.tone(360 + this.score * 8, 440 + this.score * 8, 0.08, 'triangle', 0.2);
+      this.audio.placeSlice(this.score);
       this.sdk.vibrate?.('light');
     }
 
     this.towerBounce = 1;
     this.score += 1;
+    this.audio.setTowerHeight(this.score);
     this.speed = Math.min(diff.maxSpeed, diff.baseSpeed + this.score * diff.speedStep);
     if (this.score > (this.save.bestByDiff[diff.id] ?? 0)) {
       this.save.bestByDiff[diff.id] = this.score;
@@ -424,7 +412,12 @@ export class StackTowerEngine {
     this.persist();
     this.sdk.reportScore(this.save.bestScore);
 
-    if (this.scoreEl) this.scoreEl.textContent = String(this.score);
+    if (this.scoreEl) {
+      this.scoreEl.textContent = String(this.score);
+      this.scoreEl.classList.toggle('is-perfect', this.perfectStreak > 0);
+      this.scoreEl.classList.add('is-pop');
+      window.setTimeout(() => this.scoreEl?.classList.remove('is-pop'), 140);
+    }
     if (this.bestHudEl) this.bestHudEl.textContent = `Best ${this.save.bestByDiff[diff.id]}`;
     const hint = this.rootEl.querySelector<HTMLElement>('[data-ref="hint"]');
     if (hint && this.score >= 2) hint.style.opacity = '0';
@@ -436,6 +429,10 @@ export class StackTowerEngine {
     this.stopLoop();
     this.resizeObs?.disconnect();
     this.resizeObs = null;
+    this.scene3d?.dispose();
+    this.scene3d = null;
+    this.canvas = null;
+    this.perfectEl = null;
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
 
@@ -518,14 +515,15 @@ export class StackTowerEngine {
           </div>
         </div>
         <div class="st-score-hero" data-ref="score">${this.score}</div>
+        <div class="st-perfect-callout" data-ref="perfect"></div>
         <canvas class="st-canvas" data-ref="canvas"></canvas>
         <div class="st-tap-hint" data-ref="hint">Tap anywhere or press Space / A to drop 3D block</div>
       `;
       this.rootEl.appendChild(play);
       this.canvas = play.querySelector<HTMLCanvasElement>('[data-ref="canvas"]');
-      this.ctx = this.canvas?.getContext('2d') ?? null;
       this.scoreEl = play.querySelector('[data-ref="score"]');
       this.bestHudEl = play.querySelector('[data-ref="best"]');
+      this.perfectEl = play.querySelector('[data-ref="perfect"]');
 
       play.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -543,6 +541,7 @@ export class StackTowerEngine {
       });
 
       if (this.canvas) {
+        this.scene3d = new StackTowerScene3D(this.canvas, this.save.theme);
         this.canvas.addEventListener('pointerdown', () => {
           this.audio.unlock();
           this.dropSlab();
@@ -579,7 +578,11 @@ export class StackTowerEngine {
         if (!tid) return;
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
-        this.audio.setPalette(THEMES.find((t) => t.id === tid)?.palette ?? 'pastel');
+        const nextBase = this.baseHue();
+        for (const s of this.stack) {
+          s.hue = (nextBase + s.layer * 22) % 360;
+        }
+        this.audio.setTheme(tid);
         this.persist();
         this.renderModal();
       });
@@ -636,6 +639,7 @@ export class StackTowerEngine {
           void this.sdk.requestRewarded('stack_tower_revive').then((res) => {
             if (res !== 'dismissed') {
               this.revived = true;
+              this.audio.revive();
               this.activeW = diff.baseSize;
               this.activeD = diff.baseSize;
               const top = this.stack[this.stack.length - 1];
@@ -671,10 +675,7 @@ export class StackTowerEngine {
     const rect = this.canvas.getBoundingClientRect();
     this.w = Math.max(240, Math.floor(rect.width));
     this.h = Math.max(260, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(this.w * dpr);
-    this.canvas.height = Math.floor(this.h * dpr);
-    this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.scene3d?.resize(this.w, this.h);
   }
 
   private startLoop(): void {
@@ -686,7 +687,7 @@ export class StackTowerEngine {
       this.lastTs = now;
       if (!this.paused) {
         this.update(dt);
-        this.draw();
+        this.draw(dt);
       }
       this.rafId = window.requestAnimationFrame(tick);
     };
@@ -700,27 +701,9 @@ export class StackTowerEngine {
     }
   }
 
-  private spawnPerfectConfetti(cx: number, cy: number): void {
-    const colors = ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#ffffff', '#c084fc'];
-    for (let i = 0; i < 20; i++) {
-      const a = (Math.PI * 2 * i) / 20 + Math.random() * 0.25;
-      const spd = 80 + Math.random() * 155;
-      this.confetti.push({
-        x: cx,
-        y: cy,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 65,
-        color: colors[i % colors.length],
-        size: 3.5 + Math.random() * 3.5,
-        life: 0,
-        maxLife: 0.72 + Math.random() * 0.2,
-      });
-    }
-  }
-
   private update(dt: number): void {
     this.animTime += dt;
-    const targetCam = Math.max(0, this.stack.length - 5);
+    const targetCam = Math.max(0, this.stack.length - 4);
     this.cameraLayer += (targetCam - this.cameraLayer) * Math.min(1, dt * 6.5);
 
     if (this.modal === 'none') {
@@ -737,7 +720,7 @@ export class StackTowerEngine {
       }
     }
 
-    if (this.perfectTextTimer > 0) this.perfectTextTimer = Math.max(0, this.perfectTextTimer - dt * 1.6);
+    if (this.perfectTextTimer > 0) this.perfectTextTimer = Math.max(0, this.perfectTextTimer - dt * 1.45);
     if (this.towerBounce > 0) this.towerBounce = Math.max(0, this.towerBounce - dt * 7);
 
     for (let i = this.chunks.length - 1; i >= 0; i--) {
@@ -755,233 +738,60 @@ export class StackTowerEngine {
       this.waves[i].life += dt;
       if (this.waves[i].life >= this.waves[i].maxLife) this.waves.splice(i, 1);
     }
-
-    for (let i = this.confetti.length - 1; i >= 0; i--) {
-      const p = this.confetti[i];
-      p.life += dt;
-      p.vy += 290 * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      if (p.life >= p.maxLife) this.confetti.splice(i, 1);
-    }
   }
 
-  private drawIsoBlock(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    z: number,
-    w: number,
-    d: number,
-    layer: number,
-    hue: number,
-    heightPx = SLAB_H,
-    extraY = 0,
-    rot = 0,
-    alpha = 1,
-  ): void {
-    const hw = w / 2;
-    const hd = d / 2;
+  private draw(dt: number): void {
+    const diff = this.getDiff();
+    const nextLayer = this.stack.length;
+    const nextHue = (this.baseHue() + nextLayer * 22) % 360;
 
-    // 4 top corners in isometric screen space:
-    // N = (-hw, -hd), E = (+hw, -hd), S = (+hw, +hd), W = (-hw, +hd)
-    const pN = this.project(x - hw, z - hd, layer);
-    const pE = this.project(x + hw, z - hd, layer);
-    const pS = this.project(x + hw, z + hd, layer);
-    const pW = this.project(x - hw, z + hd, layer);
-    const center = this.project(x, z, layer);
+    this.scene3d?.render(
+      {
+        theme: this.save.theme,
+        baseSize: diff.baseSize,
+        baseHue: this.baseHue(),
+        score: this.score,
+        animTime: this.animTime,
+        cameraLayer: this.cameraLayer,
+        towerBounce: this.towerBounce,
+        stack: this.stack,
+        chunks: this.chunks,
+        waves: this.waves,
+        activeGlider: {
+          visible: this.modal === 'none',
+          x: this.activeX,
+          z: this.activeZ,
+          w: this.activeW,
+          d: this.activeD,
+          layer: nextLayer,
+          hue: nextHue,
+        },
+        perfectOverlay: {
+          timer: this.perfectTextTimer,
+          streak: this.perfectStreak,
+        },
+      },
+      dt,
+    );
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    if (extraY !== 0 || rot !== 0) {
-      ctx.translate(center.sx, center.sy + extraY);
-      if (rot !== 0) ctx.rotate(rot);
-      ctx.translate(-center.sx, -center.sy);
-    }
-
-    // 1. Left 3D Face (W -> S -> S+h -> W+h) — sunlit side!
-    const leftGrad = ctx.createLinearGradient(pW.sx, pW.sy, pS.sx, pS.sy + heightPx);
-    leftGrad.addColorStop(0, `hsl(${hue}, 82%, 58%)`);
-    leftGrad.addColorStop(1, `hsl(${hue}, 80%, 44%)`);
-    ctx.fillStyle = leftGrad;
-    ctx.beginPath();
-    ctx.moveTo(pW.sx, pW.sy);
-    ctx.lineTo(pS.sx, pS.sy);
-    ctx.lineTo(pS.sx, pS.sy + heightPx);
-    ctx.lineTo(pW.sx, pW.sy + heightPx);
-    ctx.closePath();
-    ctx.fill();
-
-    // 2. Right 3D Face (S -> E -> E+h -> S+h) — deeper shaded side!
-    const rightGrad = ctx.createLinearGradient(pS.sx, pS.sy, pE.sx, pE.sy + heightPx);
-    rightGrad.addColorStop(0, `hsl(${hue}, 82%, 44%)`);
-    rightGrad.addColorStop(1, `hsl(${hue}, 84%, 30%)`);
-    ctx.fillStyle = rightGrad;
-    ctx.beginPath();
-    ctx.moveTo(pS.sx, pS.sy);
-    ctx.lineTo(pE.sx, pE.sy);
-    ctx.lineTo(pE.sx, pE.sy + heightPx);
-    ctx.lineTo(pS.sx, pS.sy + heightPx);
-    ctx.closePath();
-    ctx.fill();
-
-    // 3. Top Glossy Candy Diamond Face (N -> E -> S -> W)
-    const topGrad = ctx.createLinearGradient(pN.sx, pN.sy, pS.sx, pS.sy);
-    topGrad.addColorStop(0, `hsl(${hue}, 96%, 84%)`);
-    topGrad.addColorStop(0.5, `hsl(${hue}, 88%, 70%)`);
-    topGrad.addColorStop(1, `hsl(${hue}, 84%, 60%)`);
-    ctx.fillStyle = topGrad;
-    ctx.beginPath();
-    ctx.moveTo(pN.sx, pN.sy);
-    ctx.lineTo(pE.sx, pE.sy);
-    ctx.lineTo(pS.sx, pS.sy);
-    ctx.lineTo(pW.sx, pW.sy);
-    ctx.closePath();
-    ctx.fill();
-
-    // Specular candy glaze sheen across upper half of top diamond!
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.beginPath();
-    ctx.moveTo(pN.sx, pN.sy + 1.5);
-    ctx.lineTo((pN.sx + pE.sx) * 0.52, (pN.sy + pE.sy) * 0.52);
-    ctx.lineTo(center.sx, center.sy - 1);
-    ctx.lineTo((pN.sx + pW.sx) * 0.52, (pN.sy + pW.sy) * 0.52);
-    ctx.closePath();
-    ctx.fill();
-
-    // Crisp glossy highlight edges along top ridge
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(pW.sx, pW.sy);
-    ctx.lineTo(pS.sx, pS.sy);
-    ctx.lineTo(pE.sx, pE.sy);
-    ctx.stroke();
-
-    // Center vertical corner sheen
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(pS.sx, pS.sy);
-    ctx.lineTo(pS.sx, pS.sy + heightPx);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  private draw(): void {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    ctx.clearRect(0, 0, this.w, this.h);
-
-    // 1. Dynamic scenic atmospheric shift + parallax clouds (fades smoothly at top edge so zero HUD seam!)
-    const alt = Math.min(1, this.cameraLayer / 35);
-    const skyHue = (this.baseHue() + this.score * 5) % 360;
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, this.h);
-    skyGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    skyGrad.addColorStop(0.24, `hsla(${skyHue}, 75%, ${55 - alt * 30}%, ${0.18 + alt * 0.28})`);
-    skyGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, this.w, this.h);
-
-    // Drifting soft 3D clouds
-    ctx.save();
-    for (let i = 0; i < 4; i++) {
-      const cx = ((this.animTime * (8 + i * 3) + i * 120) % (this.w + 140)) - 70;
-      const cy = ((i * 95 + this.cameraLayer * 8) % (this.h + 80)) - 30;
-      ctx.fillStyle = this.save.theme === 'neon-cyber' ? 'rgba(129, 140, 248, 0.08)' : 'rgba(255, 255, 255, 0.34)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
-      ctx.arc(cx + 22, cy - 6, 20, 0, Math.PI * 2);
-      ctx.arc(cx + 42, cy, 18, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 2. Tall 3D foundation pedestal under layer 0
-    const base = this.stack[0];
-    if (base) {
-      this.drawIsoBlock(ctx, base.x, base.z, base.w, base.d, 0, base.hue, 120);
-    }
-
-    // 3. Draw stacked 3D isometric tower slabs (bottom -> top)
-    const startIdx = Math.max(1, this.stack.length - 16);
-    for (let i = startIdx; i < this.stack.length; i++) {
-      const s = this.stack[i];
-      this.drawIsoBlock(ctx, s.x, s.z, s.w, s.d, s.layer, s.hue, SLAB_H);
-    }
-
-    // 4. Expanding Golden Isometric Perfect Aura Waves
-    for (const wv of this.waves) {
-      const t = wv.life / wv.maxLife;
-      const grow = 1 + t * 0.55;
-      const hw = (wv.w / 2) * grow;
-      const hd = (wv.d / 2) * grow;
-      const pN = this.project(wv.x - hw, wv.z - hd, wv.layer);
-      const pE = this.project(wv.x + hw, wv.z - hd, wv.layer);
-      const pS = this.project(wv.x + hw, wv.z + hd, wv.layer);
-      const pW = this.project(wv.x - hw, wv.z + hd, wv.layer);
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = Math.max(1.5, 5.5 * (1 - t));
-      ctx.shadowColor = '#facc15';
-      ctx.shadowBlur = 12;
-      ctx.beginPath();
-      ctx.moveTo(pN.sx, pN.sy);
-      ctx.lineTo(pE.sx, pE.sy);
-      ctx.lineTo(pS.sx, pS.sy);
-      ctx.lineTo(pW.sx, pW.sy);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 5. Tumbling 3D Isometric Sliced Chunks
-    for (const c of this.chunks) {
-      this.drawIsoBlock(ctx, c.x, c.z, c.w, c.d, c.layer, c.hue, SLAB_H, c.yOffset, c.rot, c.alpha);
-    }
-
-    // 6. Active Gliding 3D Isometric Block
-    if (this.modal === 'none') {
-      const nextLayer = this.stack.length;
-      const hue = (this.baseHue() + nextLayer * 16) % 360;
-      this.drawIsoBlock(ctx, this.activeX, this.activeZ, this.activeW, this.activeD, nextLayer, hue, SLAB_H);
-    }
-
-    // 7. Celebratory PERFECT Callout & Star Confetti!
-    if (this.perfectTextTimer > 0) {
-      const top = this.stack[this.stack.length - 1];
-      const pt = this.project(top.x, top.z, top.layer + 1.4);
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, this.perfectTextTimer * 1.4);
-      const popScale = 1 + Math.sin(this.perfectTextTimer * Math.PI) * 0.14;
-      ctx.translate(pt.sx, pt.sy - (1 - this.perfectTextTimer) * 28);
-      ctx.scale(popScale, popScale);
-      ctx.font = '800 22px Fredoka, Nunito, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 5.5;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.strokeText(`PERFECT ×${this.perfectStreak}!`, 0, 0);
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(`PERFECT ×${this.perfectStreak}!`, 0, 0);
-      ctx.restore();
-    }
-
-    for (const p of this.confetti) {
-      const alpha = Math.max(0, 1 - p.life / p.maxLife);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.life * 8);
-      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
-      ctx.restore();
+    if (this.perfectEl) {
+      if (this.perfectTextTimer > 0) {
+        const popScale = 1 + Math.sin(this.perfectTextTimer * Math.PI) * 0.18;
+        const lift = (1 - this.perfectTextTimer) * 24;
+        this.perfectEl.textContent = `PERFECT ×${this.perfectStreak}!`;
+        this.perfectEl.style.opacity = String(Math.min(1, this.perfectTextTimer * 1.6));
+        this.perfectEl.style.transform = `translate(-50%, ${-lift}px) scale(${popScale})`;
+      } else {
+        this.perfectEl.style.opacity = '0';
+      }
     }
   }
 
   destroy(): void {
     this.destroyed = true;
     this.stopLoop();
+    this.scene3d?.dispose();
+    this.scene3d = null;
     window.removeEventListener('keydown', this.onKey);
     this.resizeObs?.disconnect();
     this.rootEl.removeEventListener('pointerdown', this.onUnlock);
