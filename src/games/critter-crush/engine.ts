@@ -213,7 +213,6 @@ export class CritterCrushEngine {
   private zapArmed = false;
   private extraMovesUsed = false;
   private waveDamagedCrates = new Set<string>();
-  private crateVoicePlayedInWave = false;
 
   // Interaction & animation state
   private selected: { r: number; c: number } | null = null;
@@ -467,7 +466,6 @@ export class CritterCrushEngine {
     this.zapArmed = false;
     this.extraMovesUsed = false;
     this.waveDamagedCrates.clear();
-    this.crateVoicePlayedInWave = false;
     this.selected = null;
     this.dragStart = null;
     this.swapAnim = null;
@@ -1365,12 +1363,11 @@ export class CritterCrushEngine {
         // Rainbow + Propeller bonus: also launches 2 homing propellers!
         if (other.power === 'propeller') {
           const reserved = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
-          this.launchPropellerFrom(originR, originC, targetType, 'none', reserved, false);
-          this.launchPropellerFrom(originR, originC, targetType, 'none', reserved, false);
+          this.launchPropellerFrom(originR, originC, targetType, 'none', reserved);
+          this.launchPropellerFrom(originR, originC, targetType, 'none', reserved);
         }
         this.triggerBanner('SUGAR CRUSH!', '#fff799', '#ff2ba6');
         this.audio.rainbowZap();
-        this.audio.playVoice('sugar_crush', 0.04);
       } else if (isPropellerSwap) {
         // Magic Propeller solo swap OR Propeller + Propeller (x3!) OR Propeller + Rocket/Bomb carrier!
         const propR = a.power === 'propeller' ? r2 : r1;
@@ -1395,9 +1392,9 @@ export class CritterCrushEngine {
           toClear.add(`${r2},${c2}`);
           this.board[r1][c1]!.power = 'none';
           this.board[r2][c2]!.power = 'none';
-          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, true);
-          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, false);
-          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, false);
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved);
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved);
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved);
           this.triggerBanner('TRIPLE PROPELLER!', '#fff7aa', '#00aeff');
         } else if (partner.power === 'row' || partner.power === 'col' || partner.power === 'bomb') {
           // Propeller carries Rocket or Bomb straight onto the top priority goal!
@@ -1406,7 +1403,7 @@ export class CritterCrushEngine {
           toClear.add(`${r2},${c2}`);
           this.board[r1][c1]!.power = 'none';
           this.board[r2][c2]!.power = 'none';
-          this.launchPropellerFrom(propR, propC, propPiece.type, carry, reserved, true);
+          this.launchPropellerFrom(propR, propC, propPiece.type, carry, reserved);
           this.triggerBanner('SUPER PROPELLER!', '#fff7aa', '#ff9100');
         } else {
           // Single Propeller swapped with any unlocked piece (plus any match created by partner!)
@@ -1415,7 +1412,7 @@ export class CritterCrushEngine {
             for (const cell of g.cells) toClear.add(`${cell.r},${cell.c}`);
           }
           propPiece.power = 'none';
-          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, true);
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved);
           this.triggerBanner('MAGIC PROPELLER!', '#fff7aa', '#00c4ff');
         }
       } else {
@@ -1469,7 +1466,6 @@ export class CritterCrushEngine {
           this.audio.rocketBlast();
         }
         this.triggerBanner('MEGA BLAST!', '#fff799', '#ff5722');
-        this.audio.playVoice('mega_blast', 0.04);
       }
 
       this.sdk.vibrate?.('heavy');
@@ -1683,7 +1679,6 @@ export class CritterCrushEngine {
     customTimings?: Map<string, number>,
   ): void {
     this.waveDamagedCrates.clear();
-    this.crateVoicePlayedInWave = false;
 
     // Wave-Synchronized Candy Crush Destruction!
     // Keeps every target piece LIVE on the board until the EXACT millisecond its signature strike
@@ -1700,7 +1695,6 @@ export class CritterCrushEngine {
     let triggeredSignature = Boolean(customTimings && customTimings.size > 0);
     const activeTheme = getCrushTheme(this.save.theme);
     const reservedPropTargets = new Set<string>();
-    let propellerSpoke = false;
 
     while (queue.length > 0) {
       const key = queue.shift()!;
@@ -1732,8 +1726,7 @@ export class CritterCrushEngine {
           }
         }
         reservedPropTargets.add(key);
-        this.launchPropellerFrom(r, c, p.type, 'none', reservedPropTargets, !propellerSpoke);
-        propellerSpoke = true;
+        this.launchPropellerFrom(r, c, p.type, 'none', reservedPropTargets);
         this.triggerBanner('MAGIC PROPELLER!', '#fff7aa', '#00c4ff');
         continue;
       }
@@ -1764,7 +1757,7 @@ export class CritterCrushEngine {
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'h');
-        this.audio.playSignature(sig.soundKind, sig.voiceKey);
+        this.audio.playSignature(sig.soundKind);
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
         this.flashAlpha = Math.max(this.flashAlpha, 0.18);
@@ -1790,7 +1783,7 @@ export class CritterCrushEngine {
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'v');
-        this.audio.playSignature(sig.soundKind, sig.voiceKey);
+        this.audio.playSignature(sig.soundKind);
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
         this.flashAlpha = Math.max(this.flashAlpha, 0.18);
@@ -1821,7 +1814,7 @@ export class CritterCrushEngine {
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'area');
-        this.audio.playSignature(sig.soundKind, sig.voiceKey);
+        this.audio.playSignature(sig.soundKind);
         this.audio.bombBlast();
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 9.5);
@@ -1885,7 +1878,7 @@ export class CritterCrushEngine {
     }
   }
 
-  private hitCrateAt(r: number, c: number, direct: boolean, playVoiceIfClear = true): boolean {
+  private hitCrateAt(r: number, c: number, direct: boolean): boolean {
     if (!(this.crates[r]?.[c] > 0)) return false;
     const key = `${r},${c}`;
     if (!direct) {
@@ -1906,10 +1899,6 @@ export class CritterCrushEngine {
         if (g.kind === 'crate') g.current = Math.min(g.target, g.current + 1);
       }
       this.texts.push({ x: cx, y: cy, text: '+120', color: '#fde68a', life: 0, maxLife: 0.75 });
-      if (playVoiceIfClear && !this.crateVoicePlayedInWave && !this.activeWave?.triggeredSignature) {
-        this.crateVoicePlayedInWave = true;
-        this.audio.playVoice('crate_smash', 0.03);
-      }
     }
     return true;
   }
@@ -1986,7 +1975,6 @@ export class CritterCrushEngine {
     typeId: number,
     carryPower: 'none' | 'row' | 'col' | 'bomb',
     reserved: Set<string>,
-    playVoice: boolean,
   ): void {
     const target = this.pickBestPropellerTarget(reserved);
     if (!target) return;
@@ -2017,7 +2005,6 @@ export class CritterCrushEngine {
       duration: 0.80,
     });
     this.audio.propellerFly();
-    if (playVoice) this.audio.playVoice('propeller', 0.02);
   }
 
   private resolvePropellerHit(f: PropellerFlight): void {
@@ -2056,7 +2043,7 @@ export class CritterCrushEngine {
     for (const key of toHit) {
       const [hr, hc] = key.split(',').map(Number);
       if (this.crates[hr]?.[hc] > 0) {
-        this.hitCrateAt(hr, hc, true, false);
+        this.hitCrateAt(hr, hc, true);
         continue;
       }
       if (this.locks[hr]?.[hc]) {
@@ -2101,7 +2088,7 @@ export class CritterCrushEngine {
   private popSingleCell(r: number, c: number, wave: ActiveStrikeWave): void {
     // 1. Direct power-up / hammer hit on a Wooden Crate!
     if (this.crates[r]?.[c] > 0) {
-      this.hitCrateAt(r, c, true, true);
+      this.hitCrateAt(r, c, true);
       wave.clearedCount++;
       wave.sumX += (c + 0.5) * this.cellPx;
       wave.sumY += (r + 0.5) * this.cellPx;
@@ -2174,7 +2161,7 @@ export class CritterCrushEngine {
       const nr = r + dr;
       const nc = c + dc;
       if (nr >= 0 && nr < GRID && nc >= 0 && nc < GRID && this.crates[nr][nc] > 0) {
-        this.hitCrateAt(nr, nc, false, true);
+        this.hitCrateAt(nr, nc, false);
       }
     }
 
@@ -2235,14 +2222,14 @@ export class CritterCrushEngine {
         if (!wave.triggeredSignature) {
           if (this.combo >= 4) {
             this.triggerBanner('DIVINE!', '#fff799', '#a33bff');
-            this.audio.comboStinger(4, 'divine');
+            this.audio.comboStinger(4);
           } else if (this.combo === 3) {
             this.triggerBanner('DELICIOUS!', '#fff799', '#ff2ba6');
-            this.audio.comboStinger(3, 'delicious');
+            this.audio.comboStinger(3);
           } else if (this.combo === 2 || wave.clearedCount >= 5) {
             const isTasty = wave.clearedCount >= 5;
             this.triggerBanner(isTasty ? 'TASTY!' : 'SWEET!', '#fff799', '#ff9500');
-            this.audio.comboStinger(2, isTasty ? 'tasty' : 'sweet');
+            this.audio.comboStinger(2);
           }
         }
         const callout = wave.clearedCount >= 4 || this.combo >= 2 ? `+${gained}!` : `+${gained}`;
@@ -2289,7 +2276,6 @@ export class CritterCrushEngine {
       this.texts.push({ x: cx, y: cy - 8, text: '👑 +500!', color: '#fef08a', life: 0, maxLife: 1.0 });
       this.triggerBanner('CROWN COLLECTED!', '#fff9c4', '#f59e0b');
       this.audio.crownDrop();
-      this.audio.playVoice('crown_drop', 0.03);
       this.sdk.vibrate?.('success');
     }
     if (collected) {
@@ -2528,7 +2514,6 @@ export class CritterCrushEngine {
 
     this.triggerBanner('COLOR ZAP!', '#fff7aa', '#ff2ba6');
     this.audio.rainbowZap();
-    this.audio.playVoice('color_zap', 0.03);
     this.sdk.vibrate?.('heavy');
     this.syncHud();
     this.clearCellsAndCascade(toClear, null, customTimings);
