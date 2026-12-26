@@ -79,76 +79,77 @@ interface SigSpec {
   windup: WindupStyle;
   label: string;
   soundKind: string;
+  voiceKey: string;
 }
 
 /**
  * Resolves the bespoke 3-act borderless 3D signature attack, anticipation wind-up,
- * hype label, and synced sound profile for EVERY piece across ALL 6 themes (36 total!).
+ * hype label, synced sound profile, and spoken announcer voiceKey for EVERY piece across ALL 6 themes (36 total!).
  */
 export function resolveSignatureAttack(theme: CrushThemeId, typeId: number): SigSpec {
   const t = ((typeId % 6) + 6) % 6;
   if (theme === 'farm') {
     const map: SigSpec[] = [
-      { kind: 'fox_dash', windup: 'coil_dash', label: '🔥 FOX FIRE DASH!', soundKind: 'dash' },
-      { kind: 'bunny_carrot', windup: 'crouch_jump', label: '🥕 BUNNY CARROT BLAST!', soundKind: 'jump_carrot' },
-      { kind: 'chick_cyclone', windup: 'spin_up', label: '🌪️ CHICK FEATHER CYCLONE!', soundKind: 'cyclone' },
-      { kind: 'frog_tongue', windup: 'mouth_open', label: '🐸 TONGUE CHOMP!', soundKind: 'tongue' },
-      { kind: 'piggy_wreck', windup: 'inflate_slam', label: '💥 PIGGY BELLY SLAM!', soundKind: 'slam' },
-      { kind: 'owl_beams', windup: 'eye_charge', label: '👁️ OWL LUNAR BEAMS!', soundKind: 'laser' },
+      { kind: 'fox_dash', windup: 'coil_dash', label: '🔥 FOX FIRE DASH!', soundKind: 'dash', voiceKey: 'fox_dash' },
+      { kind: 'bunny_carrot', windup: 'crouch_jump', label: '🥕 BUNNY CARROT BLAST!', soundKind: 'jump_carrot', voiceKey: 'bunny_carrot' },
+      { kind: 'chick_cyclone', windup: 'spin_up', label: '🌪️ CHICK FEATHER CYCLONE!', soundKind: 'cyclone', voiceKey: 'chick_cyclone' },
+      { kind: 'frog_tongue', windup: 'mouth_open', label: '🐸 TONGUE CHOMP!', soundKind: 'tongue', voiceKey: 'frog_tongue' },
+      { kind: 'piggy_wreck', windup: 'inflate_slam', label: '💥 PIGGY BELLY SLAM!', soundKind: 'slam', voiceKey: 'piggy_wreck' },
+      { kind: 'owl_beams', windup: 'eye_charge', label: '👁️ OWL LUNAR BEAMS!', soundKind: 'laser', voiceKey: 'owl_beams' },
     ];
     return map[t];
   }
   if (theme === 'space') {
     const map: SigSpec[] = [
-      { kind: 'rocket_barrage', windup: 'coil_dash', label: '🚀 MISSILE SALVO!', soundKind: 'rocket' },
-      { kind: 'saturn_saw', windup: 'spin_up', label: '🪐 SATURN RING SAW!', soundKind: 'saw' },
-      { kind: 'supernova', windup: 'collapse_core', label: '☀️ SUPERNOVA FLARE!', soundKind: 'nova' },
-      { kind: 'tractor_beam', windup: 'hover_lock', label: '🛸 TRACTOR ABDUCTION!', soundKind: 'ufo' },
-      { kind: 'plasma_cannon', windup: 'eye_charge', label: '⚡ ORBITAL PLASMA!', soundKind: 'laser' },
-      { kind: 'meteor_shower', windup: 'hover_lock', label: '☄️ METEOR BARRAGE!', soundKind: 'meteor' },
+      { kind: 'rocket_barrage', windup: 'coil_dash', label: '🚀 MISSILE SALVO!', soundKind: 'rocket', voiceKey: 'rocket_barrage' },
+      { kind: 'saturn_saw', windup: 'spin_up', label: '🪐 SATURN RING SAW!', soundKind: 'saw', voiceKey: 'saturn_saw' },
+      { kind: 'supernova', windup: 'collapse_core', label: '☀️ SUPERNOVA FLARE!', soundKind: 'nova', voiceKey: 'supernova' },
+      { kind: 'tractor_beam', windup: 'hover_lock', label: '🛸 TRACTOR ABDUCTION!', soundKind: 'ufo', voiceKey: 'tractor_beam' },
+      { kind: 'plasma_cannon', windup: 'eye_charge', label: '⚡ ORBITAL PLASMA!', soundKind: 'laser', voiceKey: 'plasma_cannon' },
+      { kind: 'meteor_shower', windup: 'hover_lock', label: '☄️ METEOR BARRAGE!', soundKind: 'meteor', voiceKey: 'meteor_shower' },
     ];
     return map[t];
   }
   if (theme === 'ocean') {
     const map: SigSpec[] = [
-      { kind: 'crab_claws', windup: 'claw_clack', label: '🦀 MEGA PINCER SNAP!', soundKind: 'snap' },
-      { kind: 'whale_wave', windup: 'breach_spout', label: '🐋 TIDAL WAVE SURGE!', soundKind: 'wave' },
-      { kind: 'starfish_shuriken', windup: 'spin_up', label: '⭐ STAR SHURIKEN!', soundKind: 'saw' },
-      { kind: 'turtle_shell', windup: 'shell_tuck', label: '🐢 HYDRO SHELL SPIN!', soundKind: 'dash' },
-      { kind: 'jelly_lightning', windup: 'swell_plasma', label: '⚡ VOLT LIGHTNING!', soundKind: 'zap' },
-      { kind: 'octopus_whip', windup: 'swell_plasma', label: '🐙 TENTACLE INK WHIP!', soundKind: 'tongue' },
+      { kind: 'crab_claws', windup: 'claw_clack', label: '🦀 MEGA PINCER SNAP!', soundKind: 'snap', voiceKey: 'crab_claws' },
+      { kind: 'whale_wave', windup: 'breach_spout', label: '🐋 TIDAL WAVE SURGE!', soundKind: 'wave', voiceKey: 'whale_wave' },
+      { kind: 'starfish_shuriken', windup: 'spin_up', label: '⭐ STAR SHURIKEN!', soundKind: 'saw', voiceKey: 'starfish_shuriken' },
+      { kind: 'turtle_shell', windup: 'shell_tuck', label: '🐢 HYDRO SHELL SPIN!', soundKind: 'dash', voiceKey: 'turtle_shell' },
+      { kind: 'jelly_lightning', windup: 'swell_plasma', label: '⚡ VOLT LIGHTNING!', soundKind: 'zap', voiceKey: 'jelly_lightning' },
+      { kind: 'octopus_whip', windup: 'swell_plasma', label: '🐙 TENTACLE INK WHIP!', soundKind: 'tongue', voiceKey: 'octopus_whip' },
     ];
     return map[t];
   }
   if (theme === 'pets') {
     const map: SigSpec[] = [
-      { kind: 'kitty_slash', windup: 'coil_dash', label: '🐱 ROSE CLAW SLASH!', soundKind: 'snap' },
-      { kind: 'puppy_bone', windup: 'crouch_jump', label: '🦴 BONE BOOMERANG!', soundKind: 'jump_carrot' },
-      { kind: 'hamster_ball', windup: 'shell_tuck', label: '🐹 TURBO BALL ROLL!', soundKind: 'dash' },
-      { kind: 'dino_fire', windup: 'inhale_roar', label: '🦖 DINO FLAME BREATH!', soundKind: 'fire_breath' },
-      { kind: 'bunny_carrot', windup: 'crouch_jump', label: '🐰 HYPER CARROT HOP!', soundKind: 'jump_carrot' },
-      { kind: 'bear_honey', windup: 'inflate_slam', label: '🍯 GOLDEN HONEY SMASH!', soundKind: 'honey_splash' },
+      { kind: 'kitty_slash', windup: 'coil_dash', label: '🐱 ROSE CLAW SLASH!', soundKind: 'snap', voiceKey: 'kitty_slash' },
+      { kind: 'puppy_bone', windup: 'crouch_jump', label: '🦴 BONE BOOMERANG!', soundKind: 'jump_carrot', voiceKey: 'puppy_bone' },
+      { kind: 'hamster_ball', windup: 'shell_tuck', label: '🐹 TURBO BALL ROLL!', soundKind: 'dash', voiceKey: 'hamster_ball' },
+      { kind: 'dino_fire', windup: 'inhale_roar', label: '🦖 DINO FLAME BREATH!', soundKind: 'fire_breath', voiceKey: 'dino_fire' },
+      { kind: 'bunny_carrot', windup: 'crouch_jump', label: '🐰 HYPER CARROT HOP!', soundKind: 'jump_carrot', voiceKey: 'hyper_carrot' },
+      { kind: 'bear_honey', windup: 'inflate_slam', label: '🍯 GOLDEN HONEY SMASH!', soundKind: 'honey_splash', voiceKey: 'bear_honey' },
     ];
     return map[t];
   }
   if (theme === 'gems') {
     const map: SigSpec[] = [
-      { kind: 'ruby_laser', windup: 'eye_charge', label: '♦️ RUBY INFERNO BEAM!', soundKind: 'laser' },
-      { kind: 'sapphire_icicles', windup: 'hover_lock', label: '💎 GLACIAL ICICLE STORM!', soundKind: 'meteor' },
-      { kind: 'topaz_volt', windup: 'swell_plasma', label: '⚡ TOPAZ THUNDERBOLT!', soundKind: 'zap' },
-      { kind: 'emerald_vines', windup: 'swell_plasma', label: '💚 EMERALD CRYSTAL VINES!', soundKind: 'tongue' },
-      { kind: 'prism_refract', windup: 'spin_up', label: '✨ PRISM REFRACTION!', soundKind: 'nova' },
-      { kind: 'void_implode', windup: 'collapse_core', label: '🔮 VOID GRAVITY COLLAPSE!', soundKind: 'ufo' },
+      { kind: 'ruby_laser', windup: 'eye_charge', label: '♦️ RUBY INFERNO BEAM!', soundKind: 'laser', voiceKey: 'ruby_laser' },
+      { kind: 'sapphire_icicles', windup: 'hover_lock', label: '💎 GLACIAL ICICLE STORM!', soundKind: 'meteor', voiceKey: 'sapphire_icicles' },
+      { kind: 'topaz_volt', windup: 'swell_plasma', label: '⚡ TOPAZ THUNDERBOLT!', soundKind: 'zap', voiceKey: 'topaz_volt' },
+      { kind: 'emerald_vines', windup: 'swell_plasma', label: '💚 EMERALD CRYSTAL VINES!', soundKind: 'tongue', voiceKey: 'emerald_vines' },
+      { kind: 'prism_refract', windup: 'spin_up', label: '✨ PRISM REFRACTION!', soundKind: 'nova', voiceKey: 'prism_refract' },
+      { kind: 'void_implode', windup: 'collapse_core', label: '🔮 VOID GRAVITY COLLAPSE!', soundKind: 'ufo', voiceKey: 'void_implode' },
     ];
     return map[t];
   }
   const candyMap: SigSpec[] = [
-    { kind: 'soda_geyser', windup: 'breach_spout', label: '🍒 FIZZ SODA GEYSER!', soundKind: 'wave' },
-    { kind: 'sugar_tornado', windup: 'spin_up', label: '🌀 SUGAR TORNADO!', soundKind: 'cyclone' },
-    { kind: 'citrus_wheel', windup: 'spin_up', label: '🍋 CITRUS SLICE WHEEL!', soundKind: 'saw' },
-    { kind: 'mint_frost', windup: 'collapse_core', label: '❄️ MINT FROST SHATTER!', soundKind: 'meteor' },
-    { kind: 'heart_shower', windup: 'crouch_jump', label: '💖 3D HEART SHOWER!', soundKind: 'nova' },
-    { kind: 'pop_rocks', windup: 'swell_plasma', label: '🍇 POP-ROCKS VOLT!', soundKind: 'zap' },
+    { kind: 'soda_geyser', windup: 'breach_spout', label: '🍒 FIZZ SODA GEYSER!', soundKind: 'wave', voiceKey: 'soda_geyser' },
+    { kind: 'sugar_tornado', windup: 'spin_up', label: '🌀 SUGAR TORNADO!', soundKind: 'cyclone', voiceKey: 'sugar_tornado' },
+    { kind: 'citrus_wheel', windup: 'spin_up', label: '🍋 CITRUS SLICE WHEEL!', soundKind: 'saw', voiceKey: 'citrus_wheel' },
+    { kind: 'mint_frost', windup: 'collapse_core', label: '❄️ MINT FROST SHATTER!', soundKind: 'meteor', voiceKey: 'mint_frost' },
+    { kind: 'heart_shower', windup: 'crouch_jump', label: '💖 3D HEART SHOWER!', soundKind: 'nova', voiceKey: 'heart_shower' },
+    { kind: 'pop_rocks', windup: 'swell_plasma', label: '🍇 POP-ROCKS VOLT!', soundKind: 'zap', voiceKey: 'pop_rocks' },
   ];
   return candyMap[t];
 }
@@ -252,7 +253,7 @@ export class SignatureFxSystem {
     accent: string,
     targets: SignatureTarget[],
     dir: 'h' | 'v' | 'area',
-  ): { label: string; soundKind: string } {
+  ): { label: string; soundKind: string; voiceKey: string } {
     const info = resolveSignatureAttack(theme, typeId);
     // ~0.72s–0.80s total: 0.00..0.16s expressive anticipation wind-up, 0.16..0.76s synced 3D strike!
     const maxLife =
@@ -274,7 +275,7 @@ export class SignatureFxSystem {
       maxLife,
       label: info.label,
     });
-    return { label: info.label, soundKind: info.soundKind };
+    return { label: info.label, soundKind: info.soundKind, voiceKey: info.voiceKey };
   }
 
   update(dt: number): void {

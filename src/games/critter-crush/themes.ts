@@ -39,7 +39,7 @@ function bakeThemeSprite(themeId: CrushThemeId, idx: number, img: HTMLImageEleme
 
   // 1. Soft dark baked ambient contact shadow (replaces expensive per-frame ctx.shadowBlur!)
   const sh = octx.createRadialGradient(cx, cy + 16, 14, cx, cy + 16, 78);
-  sh.addColorStop(0, 'rgba(6, 10, 26, 0.52)');
+  sh.addColorStop(0, 'rgba(6, 10, 26, 0.56)');
   sh.addColorStop(0.68, 'rgba(6, 10, 26, 0.24)');
   sh.addColorStop(1, 'rgba(6, 10, 26, 0)');
   octx.fillStyle = sh;
@@ -47,35 +47,45 @@ function bakeThemeSprite(themeId: CrushThemeId, idx: number, img: HTMLImageEleme
   octx.arc(cx, cy + 16, 78, 0, Math.PI * 2);
   octx.fill();
 
-  // 2. Subtle color-coded 3D Candy-Jewel Halo / Silhouette Cushion behind each animal
-  // Gives instant 50ms peripheral-vision color recognition (red/blue/yellow/green/pink/purple)
-  // even on white-cheeked critters like Fox, Bunny & Owl!
-  const cushionR = themeId === 'gems' ? 68 : 74;
-  const halo = octx.createRadialGradient(cx - 14, cy - 16, 10, cx, cy + 2, cushionR);
-  halo.addColorStop(0, `${spec.accent}cc`);
-  halo.addColorStop(0.55, `${spec.color}b8`);
-  halo.addColorStop(0.86, `${spec.shade}9c`);
-  halo.addColorStop(1, `${spec.shade}00`);
+  // 2. Theme-tailored high-clarity color aura:
+  // - Bright/Farm critters get a vivid feathered color cushion so white cheeks pop cleanly off BOTH light & dark boards!
+  // - Dark-canvas themes (Ocean/Space/Gems) get a radiant luminous edge rim-glow (zero flat circle sticker!) so every planet, sea pal & gem gleams against deep black/indigo!
+  const isDarkTheme = themeId === 'ocean' || themeId === 'space' || themeId === 'gems';
+  const cushionR = isDarkTheme ? 76 : 74;
+  const halo = octx.createRadialGradient(cx - 12, cy - 14, 10, cx, cy + 2, cushionR);
+  if (isDarkTheme) {
+    halo.addColorStop(0, `${spec.accent}b0`);
+    halo.addColorStop(0.5, `${spec.color}78`);
+    halo.addColorStop(0.84, `${spec.color}28`);
+    halo.addColorStop(1, `${spec.color}00`);
+  } else {
+    halo.addColorStop(0, `${spec.accent}cc`);
+    halo.addColorStop(0.55, `${spec.color}b8`);
+    halo.addColorStop(0.86, `${spec.shade}92`);
+    halo.addColorStop(1, `${spec.shade}00`);
+  }
   octx.fillStyle = halo;
   octx.beginPath();
   octx.arc(cx, cy + 2, cushionR, 0, Math.PI * 2);
   octx.fill();
 
-  // Crisp subtle colored inner jewel rim ring (distinct silhouette anchor, NOT a harsh black border!)
-  octx.strokeStyle = `${spec.accent}88`;
-  octx.lineWidth = 4;
-  octx.beginPath();
-  octx.arc(cx, cy + 2, cushionR - 8, 0, Math.PI * 2);
-  octx.stroke();
+  if (!isDarkTheme) {
+    // Crisp subtle colored inner jewel cushion rim for Farm critters
+    octx.strokeStyle = `${spec.accent}78`;
+    octx.lineWidth = 3.5;
+    octx.beginPath();
+    octx.arc(cx, cy + 2, cushionR - 8, 0, Math.PI * 2);
+    octx.stroke();
+  }
 
-  // 3. Draw the Blender 3D sculpted sprite with subtle contrast/saturation pop baked ONCE
+  // 3. Draw the Blender 3D sculpted sprite with crisp pop baked ONCE (brighter on dark canvases!)
   octx.save();
   try {
-    octx.filter = 'contrast(1.07) saturate(1.22)';
+    octx.filter = isDarkTheme ? 'brightness(1.09) contrast(1.12) saturate(1.26)' : 'contrast(1.08) saturate(1.22)';
   } catch {
     // ignore unsupported filter
   }
-  const pad = themeId === 'gems' ? 20 : 12;
+  const pad = themeId === 'gems' ? 16 : 11;
   const drawW = size - pad * 2;
   octx.drawImage(img, pad, pad - 2, drawW, drawW);
   octx.restore();

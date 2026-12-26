@@ -1036,7 +1036,7 @@ export class CritterCrushEngine {
           const done = g.current >= g.target;
           const rem = Math.max(0, g.target - g.current);
           if (g.kind === 'jelly') {
-            return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><span class="cc-goal-dot" style="background:#38bdf8"></span>${done ? '✓' : `Ice ${rem}`}</span>`;
+            return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><span class="cc-goal-dot" style="width:18px;height:18px;border-radius:5px;background:linear-gradient(145deg,#e0f9ff 0%,#38bdf8 55%,#0369a1 100%);border:1.8px solid #0c4a6e;box-shadow:inset 0 1.5px 0 #ffffff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#082f49;">❄</span>${done ? '✓' : `Ice ${rem}`}</span>`;
           }
           const spec = theme.pieces[(g.typeId ?? 0) % theme.pieces.length];
           return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="64" height="64" data-goal-idx="${idx}"></canvas>${done ? '✓' : `${spec.name} ${rem}`}</span>`;
@@ -1225,6 +1225,7 @@ export class CritterCrushEngine {
         }
         this.triggerBanner('SUGAR CRUSH!', '#fff799', '#ff2ba6');
         this.audio.rainbowZap();
+        this.audio.playVoice('sugar_crush', 0.04);
       } else {
         // Double power-up mega combo!
         const cx = (c2 + 0.5) * this.cellPx;
@@ -1272,6 +1273,7 @@ export class CritterCrushEngine {
           this.audio.rocketBlast();
         }
         this.triggerBanner('MEGA BLAST!', '#fff799', '#ff5722');
+        this.audio.playVoice('mega_blast', 0.04);
       }
 
       this.sdk.vibrate?.('heavy');
@@ -1471,7 +1473,7 @@ export class CritterCrushEngine {
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'h');
-        this.audio.playSignature(sig.soundKind);
+        this.audio.playSignature(sig.soundKind, sig.voiceKey);
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
         this.flashAlpha = Math.max(this.flashAlpha, 0.18);
@@ -1497,7 +1499,7 @@ export class CritterCrushEngine {
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'v');
-        this.audio.playSignature(sig.soundKind);
+        this.audio.playSignature(sig.soundKind, sig.voiceKey);
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
         this.flashAlpha = Math.max(this.flashAlpha, 0.18);
@@ -1528,7 +1530,7 @@ export class CritterCrushEngine {
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'area');
-        this.audio.playSignature(sig.soundKind);
+        this.audio.playSignature(sig.soundKind, sig.voiceKey);
         this.audio.bombBlast();
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 9.5);
@@ -1680,13 +1682,14 @@ export class CritterCrushEngine {
         if (!wave.triggeredSignature) {
           if (this.combo >= 4) {
             this.triggerBanner('DIVINE!', '#fff799', '#a33bff');
-            this.audio.comboStinger(4);
+            this.audio.comboStinger(4, 'divine');
           } else if (this.combo === 3) {
             this.triggerBanner('DELICIOUS!', '#fff799', '#ff2ba6');
-            this.audio.comboStinger(3);
+            this.audio.comboStinger(3, 'delicious');
           } else if (this.combo === 2 || wave.clearedCount >= 5) {
-            this.triggerBanner(wave.clearedCount >= 5 ? 'TASTY!' : 'SWEET!', '#fff799', '#ff9500');
-            this.audio.comboStinger(2);
+            const isTasty = wave.clearedCount >= 5;
+            this.triggerBanner(isTasty ? 'TASTY!' : 'SWEET!', '#fff799', '#ff9500');
+            this.audio.comboStinger(2, isTasty ? 'tasty' : 'sweet');
           }
         }
         const callout = wave.clearedCount >= 4 || this.combo >= 2 ? `+${gained}!` : `+${gained}`;
@@ -2092,16 +2095,23 @@ export class CritterCrushEngine {
   }
 
   private draw(): void {
-    // Animate Home live character showcase!
+    // Animate Home live character showcase (with crisp jewel contact pads so items pop on white OR dark cards!)
     if (this.view === 'home' && this.previewCanvas) {
       const pctx = this.previewCanvas.getContext('2d');
       if (pctx) {
+        const homeTheme = getCrushTheme(this.save.theme);
         pctx.save();
         pctx.setTransform(2, 0, 0, 2, 0, 0);
         pctx.clearRect(0, 0, 420, 128);
         for (let i = 0; i < 6; i++) {
+          const px = 42 + i * 67;
           const bounce = Math.sin(this.timeSec * 3.2 + i * 0.95) * 4.5;
-          drawCrushPiece(pctx, this.save.theme, i, 'none', 42 + i * 67, 68 + bounce, 28, this.timeSec, i * 1.4, 1, false);
+          // Crisp soft ground contact oval under each floating showcase toy
+          pctx.fillStyle = homeTheme.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(15, 38, 66, 0.16)';
+          pctx.beginPath();
+          pctx.ellipse(px, 104, 22 - bounce * 0.4, 6.5, 0, 0, Math.PI * 2);
+          pctx.fill();
+          drawCrushPiece(pctx, this.save.theme, i, 'none', px, 64 + bounce, 28, this.timeSec, i * 1.4, 1, false);
         }
         pctx.restore();
       }
@@ -2203,7 +2213,7 @@ export class CritterCrushEngine {
       ctx.drawImage(this.boardCache, 0, 0, this.boardPx, this.boardPx);
     }
 
-    // Dynamic Shimmering Glacier Ice overlay (only drawn on active jelly cells!)
+    // Pass 1 (Behind pieces): High-contrast Arctic Ice backplate — pops cleanly on BOTH bright & dark boards!
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const jLvl = this.jelly[r][c];
@@ -2213,30 +2223,23 @@ export class CritterCrushEngine {
         const s = cs - 4;
         const jGrad = ctx.createLinearGradient(x, y, x + s, y + s);
         if (jLvl >= 2) {
-          jGrad.addColorStop(0, 'rgba(224, 248, 255, 0.92)');
-          jGrad.addColorStop(0.5, 'rgba(56, 200, 255, 0.78)');
-          jGrad.addColorStop(1, 'rgba(2, 132, 199, 0.85)');
+          jGrad.addColorStop(0, '#ecfeff');
+          jGrad.addColorStop(0.45, '#67e8f9');
+          jGrad.addColorStop(1, '#0284c7');
         } else {
-          jGrad.addColorStop(0, 'rgba(224, 248, 255, 0.68)');
-          jGrad.addColorStop(0.5, 'rgba(56, 200, 255, 0.45)');
-          jGrad.addColorStop(1, 'rgba(14, 165, 233, 0.52)');
+          jGrad.addColorStop(0, 'rgba(207, 250, 254, 0.88)');
+          jGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.72)');
+          jGrad.addColorStop(1, 'rgba(3, 105, 161, 0.80)');
         }
         ctx.fillStyle = jGrad;
         ctx.beginPath();
-        ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 9);
+        ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 10);
         ctx.fill();
-        ctx.strokeStyle = jLvl >= 2 ? '#ffffff' : '#bae6fd';
+
+        // Dark-sapphire outer contrast border so ice reads sharply even on bright white/pastel canvases!
+        ctx.strokeStyle = theme.isDark ? 'rgba(186, 244, 255, 0.92)' : 'rgba(7, 46, 84, 0.85)';
         ctx.lineWidth = jLvl >= 2 ? 2.8 : 2.0;
         ctx.stroke();
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-        ctx.beginPath();
-        ctx.moveTo(x + 6, y + 3);
-        ctx.lineTo(x + s * 0.56, y + 3);
-        ctx.lineTo(x + 3, y + s * 0.56);
-        ctx.lineTo(x + 3, y + 8);
-        ctx.closePath();
-        ctx.fill();
       }
     }
 
@@ -2333,6 +2336,117 @@ export class CritterCrushEngine {
       }
     }
     ctx.restore();
+
+    // Pass 2 (OVER pieces): Translucent 3D Frosted Ice Casing, Corner Icicles & Double-Glacier ×2 Crystal Badge!
+    // Keeps the critter/item in the center 100% visible while making 1-layer vs 2-layer Ice unmistakable on BOTH bright & dark canvases!
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const jLvl = this.jelly[r][c];
+        if (!this.mask[r]?.[c] || jLvl <= 0) continue;
+        const x = c * cs + 2;
+        const y = r * cs + 2;
+        const s = cs - 4;
+
+        ctx.save();
+        // 1. Translucent frosty ice-glass glaze (very light on Layer 1, rich frosted glacier on Layer 2)
+        if (jLvl >= 2) {
+          ctx.fillStyle = 'rgba(186, 244, 255, 0.24)';
+          ctx.beginPath();
+          ctx.roundRect(x + 1.5, y + 1.5, s - 3, s - 3, 10);
+          ctx.fill();
+        }
+
+        // 2. Crisp dual-tone 3D Ice Rim (dark sapphire contrast edge + luminous snow-white crystal bevel!)
+        ctx.strokeStyle = 'rgba(7, 46, 84, 0.85)';
+        ctx.lineWidth = jLvl >= 2 ? 4.4 : 2.8;
+        ctx.beginPath();
+        ctx.roundRect(x + 2, y + 2, s - 4, s - 4, 10);
+        ctx.stroke();
+
+        ctx.strokeStyle = jLvl >= 2 ? '#ffffff' : '#cffafe';
+        ctx.lineWidth = jLvl >= 2 ? 2.4 : 1.6;
+        ctx.beginPath();
+        ctx.roundRect(x + 2.5, y + 2.5, s - 5, s - 5, 9.5);
+        ctx.stroke();
+
+        // 3. Sculpted Frosted Ice Corner Brackets hugging the 4 edges OVER the piece
+        const brk = s * (jLvl >= 2 ? 0.30 : 0.22);
+        ctx.fillStyle = jLvl >= 2 ? 'rgba(240, 253, 255, 0.84)' : 'rgba(224, 249, 255, 0.62)';
+        // Top-left crystal corner facet
+        ctx.beginPath();
+        ctx.moveTo(x + 3, y + 3 + brk);
+        ctx.lineTo(x + 3, y + 8);
+        ctx.quadraticCurveTo(x + 3, y + 3, x + 8, y + 3);
+        ctx.lineTo(x + 3 + brk, y + 3);
+        ctx.closePath();
+        ctx.fill();
+        // Bottom-right crystal corner facet
+        ctx.beginPath();
+        ctx.moveTo(x + s - 3, y + s - 3 - brk);
+        ctx.lineTo(x + s - 3, y + s - 8);
+        ctx.quadraticCurveTo(x + s - 3, y + s - 3, x + s - 8, y + s - 3);
+        ctx.lineTo(x + s - 3 - brk, y + s - 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Diagonal glossy glass ice-glare streak across upper-left corner
+        ctx.fillStyle = jLvl >= 2 ? 'rgba(255, 255, 255, 0.56)' : 'rgba(255, 255, 255, 0.36)';
+        ctx.beginPath();
+        ctx.moveTo(x + s * 0.16, y + 3.5);
+        ctx.lineTo(x + s * 0.44, y + 3.5);
+        ctx.lineTo(x + 3.5, y + s * 0.44);
+        ctx.lineTo(x + 3.5, y + s * 0.16);
+        ctx.closePath();
+        ctx.fill();
+
+        if (jLvl >= 2) {
+          // Crystalline double-ice fracture lines + second lower-right sheen!
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x + s * 0.72, y + 4);
+          ctx.lineTo(x + s * 0.82, y + s * 0.18);
+          ctx.lineTo(x + s - 4, y + s * 0.26);
+          ctx.moveTo(x + 4, y + s * 0.74);
+          ctx.lineTo(x + s * 0.18, y + s * 0.82);
+          ctx.lineTo(x + s * 0.28, y + s - 4);
+          ctx.stroke();
+
+          // Unmistakable sapphire-white "2" thick-glacier pip in bottom-right corner!
+          const pr = Math.max(6.5, s * 0.16);
+          const px = x + s - pr - 2.5;
+          const py = y + s - pr - 2.5;
+          ctx.fillStyle = '#082f49';
+          ctx.beginPath();
+          ctx.arc(px, py, pr + 1.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = '#e0f9ff';
+          ctx.font = `900 ${Math.round(pr * 1.45)}px Fredoka, Nunito, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('2', px, py + 0.5);
+        } else {
+          // Tiny sparkling 4-point frost glint in top-right corner for 1-layer Ice!
+          const gx = x + s - s * 0.18;
+          const gy = y + s * 0.18;
+          const gr = s * 0.11;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            const rad = k % 2 === 0 ? gr : gr * 0.34;
+            if (k === 0) ctx.moveTo(gx + Math.cos(a) * rad, gy + Math.sin(a) * rad);
+            else ctx.lineTo(gx + Math.cos(a) * rad, gy + Math.sin(a) * rad);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
 
     // Bloat-Pop & White-Flash Piece Destruction Layer (Candy Crush Pop!)
     for (const pp of this.poppingPieces) {

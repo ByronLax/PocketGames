@@ -1,5 +1,5 @@
 /* PocketGames Offline-First Service Worker (PWA / TWA Play Store ready) */
-const CACHE_NAME = 'pocketgames-v17';
+const CACHE_NAME = 'pocketgames-v18';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -56,8 +56,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3D models, sprites & backdrops: instant cache-first (versioned via CACHE_NAME!) for 0ms PWA loads
-  if (url.pathname.startsWith('/models/')) {
+  // 3D models, sprites, backdrops & voice clips: instant cache-first (versioned via CACHE_NAME!)
+  if (url.pathname.startsWith('/models/') || url.pathname.startsWith('/audio/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

@@ -1,4 +1,5 @@
 import type { CrushThemeId } from './themes';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import {
   clashMortarBlast,
   clashVictoryFanfare,
@@ -6,6 +7,16 @@ import {
   clashWoodblock,
   clashWoodenClick,
 } from '../../sdk/clashSfx';
+
+const CORE_VOICE_KEYS = ['sweet', 'tasty', 'delicious', 'divine', 'sugar_crush', 'mega_blast', 'sweet_victory'] as const;
+const THEME_VOICE_KEYS: Record<CrushThemeId, readonly string[]> = {
+  farm: ['fox_dash', 'bunny_carrot', 'chick_cyclone', 'frog_tongue', 'piggy_wreck', 'owl_beams'],
+  space: ['rocket_barrage', 'saturn_saw', 'supernova', 'tractor_beam', 'plasma_cannon', 'meteor_shower'],
+  ocean: ['crab_claws', 'whale_wave', 'starfish_shuriken', 'turtle_shell', 'jelly_lightning', 'octopus_whip'],
+  pets: ['kitty_slash', 'puppy_bone', 'hamster_ball', 'dino_fire', 'hyper_carrot', 'bear_honey'],
+  gems: ['ruby_laser', 'sapphire_icicles', 'topaz_volt', 'emerald_vines', 'prism_refract', 'void_implode'],
+  candy: ['soda_geyser', 'sugar_tornado', 'citrus_wheel', 'mint_frost', 'heart_shower', 'pop_rocks'],
+};
 
 interface Groove {
   stepMs: number;
@@ -146,6 +157,10 @@ export class CritterCrushAudio {
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private disposed = false;
+  private voiceCache = new Map<string, AudioBuffer>();
+  private voiceLoading = new Map<string, Promise<AudioBuffer | null>>();
+  private activeVoiceNode: AudioBufferSourceNode | null = null;
+  private activeVoiceGain: GainNode | null = null;
 
   constructor(muted: boolean, sfxVolume: number, bgmVolume: number, themeId: CrushThemeId) {
     this.muted = muted;
@@ -206,16 +221,97 @@ export class CritterCrushAudio {
     if (!ctx) return;
     if (ctx.state === 'suspended') void ctx.resume();
     this.startBgm();
+    this.preloadThemeVoices(this.themeId);
   }
 
   setTheme(themeId: CrushThemeId): void {
     if (this.themeId === themeId) return;
     this.themeId = themeId;
     this.bgmStep = 0;
+    if (this.ctx) this.preloadThemeVoices(themeId);
     if (this.bgmTimer !== null) {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
       this.startBgm();
+    }
+  }
+
+  private loadVoiceBuffer(key: string): Promise<AudioBuffer | null> {
+    if (this.voiceCache.has(key)) return Promise.resolve(this.voiceCache.get(key)!);
+    const pending = this.voiceLoading.get(key);
+    if (pending) return pending;
+    const ctx = this.ensureContext();
+    if (!ctx) return Promise.resolve(null);
+
+    const url = publicAssetUrl(`audio/critter-crush/${key}.mp3`);
+    const p = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((arr) => (arr && !this.disposed ? ctx.decodeAudioData(arr) : null))
+      .then((buf) => {
+        if (buf) this.voiceCache.set(key, buf);
+        this.voiceLoading.delete(key);
+        return buf;
+      })
+      .catch(() => {
+        this.voiceLoading.delete(key);
+        return null;
+      });
+    this.voiceLoading.set(key, p);
+    return p;
+  }
+
+  preloadThemeVoices(themeId: CrushThemeId): void {
+    for (const k of CORE_VOICE_KEYS) void this.loadVoiceBuffer(k);
+    for (const k of THEME_VOICE_KEYS[themeId] ?? []) void this.loadVoiceBuffer(k);
+  }
+
+  /**
+   * Plays a studio-mastered Candy-Crush-style spoken voice announcer clip
+   * ("Divine!", "Bunny Carrot Blast!", "Saturn Ring Saw!", "Tongue Chomp!", etc.)
+   * with smooth anti-overlap fading and brief BGM ducking for crystal clarity!
+   */
+  playVoice(voiceKey: string, delaySec = 0): void {
+    if (this.muted || this.sfxVolume <= 0.001 || this.disposed || !voiceKey) return;
+    const playBuf = (buf: AudioBuffer) => {
+      this.withSfx((ctx, dest, now) => {
+        const startAt = now + Math.max(0, delaySec);
+        // Cleanly fade out any previous announcer voice so rapid cascades never sound garbled!
+        if (this.activeVoiceNode && this.activeVoiceGain) {
+          try {
+            this.activeVoiceGain.gain.cancelScheduledValues(now);
+            this.activeVoiceGain.gain.setTargetAtTime(0.0001, now, 0.012);
+            this.activeVoiceNode.stop(now + 0.04);
+          } catch {
+            // ignore already stopped
+          }
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const vg = ctx.createGain();
+        vg.gain.setValueAtTime(1.18, startAt);
+        src.connect(vg);
+        vg.connect(dest);
+        src.start(startAt);
+        this.activeVoiceNode = src;
+        this.activeVoiceGain = vg;
+
+        // Subtle BGM ducking so the spoken callout punches right through the music!
+        if (this.bgmGain && !this.muted && this.bgmVolume > 0.001) {
+          const baseBgm = this.bgmVolume * 0.34;
+          this.bgmGain.gain.setTargetAtTime(baseBgm * 0.48, startAt, 0.03);
+          this.bgmGain.gain.setTargetAtTime(baseBgm, startAt + Math.min(1.15, buf.duration + 0.12), 0.12);
+        }
+      });
+    };
+
+    const cached = this.voiceCache.get(voiceKey);
+    if (cached) {
+      playBuf(cached);
+    } else {
+      void this.loadVoiceBuffer(voiceKey).then((buf) => {
+        if (buf && !this.disposed) playBuf(buf);
+      });
     }
   }
 
@@ -436,14 +532,16 @@ export class CritterCrushAudio {
   }
 
   /**
-   * Staged 2-phase bespoke signature sound effect (250ms character anticipation wind-up -> impactful 3D strike)!
+   * Staged 2-phase bespoke signature sound effect (160ms character anticipation wind-up -> synced 3D strike)
+   * paired with its spoken announcer voice clip ("Bunny Carrot Blast!", "Saturn Ring Saw!", "Tongue Chomp!", etc.)!
    */
-  playSignature(soundKind: string): void {
+  playSignature(soundKind: string, voiceKey?: string): void {
+    if (voiceKey) this.playVoice(voiceKey, 0.02);
     this.withSfx((ctx, dest, now) => {
-      // Phase 1 (0..0.25s): Musical power-up swell synced to hero jump / puff / mouth-open wind-up!
-      this.sweep(ctx, dest, 260, 720, 'sine', now, 0.22, 0.14);
-      this.voice(ctx, dest, 523.25, 'triangle', now + 0.04, 0.01, 0.18, 0.09);
-      const hit = now + 0.25;
+      // Phase 1 (0..0.16s): Snappy musical power-up swell synced to hero wind-up!
+      this.sweep(ctx, dest, 260, 760, 'sine', now, 0.15, 0.15);
+      this.voice(ctx, dest, 523.25, 'triangle', now + 0.02, 0.01, 0.14, 0.09);
+      const hit = now + 0.16;
 
       switch (soundKind) {
         case 'tongue': {
@@ -626,12 +724,18 @@ export class CritterCrushAudio {
     });
   }
 
-  /** Triumphant rising sparkle chime for big combo banners ("TASTY!" / "DELICIOUS!" / "DIVINE!") */
-  comboStinger(level: number): void {
+  /** Triumphant rising sparkle chime + Candy Crush announcer voice for combo banners ("SWEET!", "TASTY!", "DELICIOUS!", "DIVINE!") */
+  comboStinger(level: number, voiceKey?: string): void {
+    if (voiceKey) this.playVoice(voiceKey, 0.03);
     this.withSfx((ctx, dest, now) => {
-      const chord = level >= 3 ? [659.25, 830.61, 987.77, 1318.51, 1661.22] : [523.25, 659.25, 783.99, 1046.5];
+      const chord =
+        level >= 4
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0]
+          : level >= 3
+            ? [659.25, 830.61, 987.77, 1318.51, 1661.22]
+            : [523.25, 659.25, 783.99, 1046.5];
       chord.forEach((f, i) => {
-        this.voice(ctx, dest, f, 'triangle', now + i * 0.045, 0.004, 0.36, 0.16);
+        this.voice(ctx, dest, f, level >= 4 ? 'sine' : 'triangle', now + i * 0.038, 0.004, 0.42, 0.16);
       });
     });
   }
@@ -640,8 +744,9 @@ export class CritterCrushAudio {
     this.bombBlast();
   }
 
-  /** Heroic Clash of Clans Brass & Harp Victory Fanfare! */
+  /** Heroic Clash of Clans Brass & Harp Victory Fanfare + "Sweet Victory!" announcer call! */
   win(): void {
+    this.playVoice('sweet_victory', 0.12);
     this.withSfx((ctx, dest, now) => {
       clashVictoryFanfare(ctx, dest, now, this.noiseBuf);
     });
