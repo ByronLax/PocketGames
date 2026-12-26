@@ -41,21 +41,21 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
   if (game.slug === 'parking-jam') {
     return (
       <div className="pg-tile-art" style={{ background: 'linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #34d399 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        <img src={publicAssetUrl('models/parking-jam/hero.png')} alt="" style={{ height: '108%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.3))' }} />
+        <img loading="lazy" decoding="async" src={publicAssetUrl('models/parking-jam/hero.png')} alt="" style={{ height: '108%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.3))' }} />
       </div>
     );
   }
   if (game.slug === 'stack-tower') {
     return (
       <div className="pg-tile-art" style={{ background: 'linear-gradient(180deg, #38bdf8 0%, #818cf8 55%, #f472b6 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        <img src={publicAssetUrl('models/stack-tower/hero.png')} alt="" style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.28))' }} />
+        <img loading="lazy" decoding="async" src={publicAssetUrl('models/stack-tower/hero.png')} alt="" style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.28))' }} />
       </div>
     );
   }
   if (game.slug === 'brick-breaker') {
     return (
       <div className="pg-tile-art" style={{ background: `url('${publicAssetUrl('models/brick-breaker/bg_neon.jpg')}') center/cover`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        <img src={publicAssetUrl('models/brick-breaker/hero.png')} alt="" style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.5))' }} />
+        <img loading="lazy" decoding="async" src={publicAssetUrl('models/brick-breaker/hero.png')} alt="" style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.5))' }} />
       </div>
     );
   }
@@ -63,7 +63,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     return (
       <div className="pg-tile-art" style={{ background: `url('${publicAssetUrl('models/critter-crush/bg_farm.jpg')}') center/cover`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 8px', overflow: 'hidden' }}>
         {['fox', 'bunny', 'chick', 'frog', 'piggy'].map((name, i) => (
-          <img key={name} src={publicAssetUrl(`models/critter-crush/critters/${name}.png`)} alt="" style={{ width: i === 2 ? 46 : 38, height: i === 2 ? 46 : 38, objectFit: 'contain', transform: `translateY(${i % 2 === 0 ? -4 : 4}px)`, filter: 'drop-shadow(0 5px 8px rgba(0,0,0,0.34))' }} />
+          <img loading="lazy" decoding="async" key={name} src={publicAssetUrl(`models/critter-crush/critters/${name}.png`)} alt="" style={{ width: i === 2 ? 46 : 38, height: i === 2 ? 46 : 38, objectFit: 'contain', transform: `translateY(${i % 2 === 0 ? -4 : 4}px)`, filter: 'drop-shadow(0 5px 8px rgba(0,0,0,0.34))' }} />
         ))}
       </div>
     );
@@ -72,7 +72,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     return (
       <div className="pg-tile-art" style={{ background: `url('${publicAssetUrl('models/fruit-merge/bg.jpg')}') center/cover`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '0 8px', overflow: 'hidden' }}>
         {[1, 3, 7, 9, 2].map((id, i) => (
-          <img key={id} src={publicAssetUrl(`models/fruit-merge/fruits/${id}.png`)} alt="" style={{ width: i === 2 ? 48 : 38, height: i === 2 ? 48 : 38, objectFit: 'contain', transform: `translateY(${i % 2 === 0 ? 4 : -4}px)`, filter: 'drop-shadow(0 5px 8px rgba(0,0,0,0.32))' }} />
+          <img loading="lazy" decoding="async" key={id} src={publicAssetUrl(`models/fruit-merge/fruits/${id}.png`)} alt="" style={{ width: i === 2 ? 48 : 38, height: i === 2 ? 48 : 38, objectFit: 'contain', transform: `translateY(${i % 2 === 0 ? 4 : -4}px)`, filter: 'drop-shadow(0 5px 8px rgba(0,0,0,0.32))' }} />
         ))}
       </div>
     );
@@ -82,7 +82,7 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
       <div className="pg-tile-art" style={{ background: `url('${publicAssetUrl('models/critter-crush/bg_farm.jpg')}') center/cover`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, overflow: 'hidden' }}>
         {[0, 8, 11].map((id, i) => (
           <div key={id} style={{ width: 50, height: 58, borderRadius: 12, background: 'linear-gradient(180deg, #ffffff 0%, #f1e5cd 100%)', boxShadow: '0 5px 0 #9e8868, 0 10px 16px rgba(0,0,0,0.3)', display: 'grid', placeItems: 'center', transform: `translateY(${i === 1 ? -4 : 4}px)` }}>
-            <img src={publicAssetUrl(`models/tile-match/icons/${id}.png`)} alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
+            <img loading="lazy" decoding="async" src={publicAssetUrl(`models/tile-match/icons/${id}.png`)} alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
           </div>
         ))}
       </div>
@@ -120,61 +120,6 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
-  if (game.slug === 'tile-match') {
-    return (
-      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="tm-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#dcfce7" />
-            <stop offset="55%" stopColor="#fef9c3" />
-            <stop offset="100%" stopColor="#fce7f3" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="140" fill="url(#tm-bg)" />
-        <rect x="44" y="34" width="44" height="50" rx="11" fill="#cbd5e1" />
-        <rect x="44" y="28" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
-        <circle cx="66" cy="53" r="11" fill="#fb7185" />
-        <rect x="152" y="34" width="44" height="50" rx="11" fill="#cbd5e1" />
-        <rect x="152" y="28" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
-        <polygon points="174,41 185,62 163,62" fill="#38bdf8" />
-        <rect x="76" y="48" width="48" height="54" rx="12" fill="#d97706" />
-        <rect x="76" y="42" width="48" height="54" rx="12" fill="#fffbeb" stroke="#f59e0b" strokeWidth="2.5" />
-        <circle cx="100" cy="69" r="12" fill="#f59e0b" />
-        <rect x="116" y="40" width="48" height="54" rx="12" fill="#16a34a" />
-        <rect x="116" y="34" width="48" height="54" rx="12" fill="#ffffff" stroke="#22c55e" strokeWidth="2.5" />
-        <circle cx="140" cy="61" r="12" fill="#22c55e" />
-        <path d="M135 61l4 4 7-8" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </svg>
-    );
-  }
-
-  if (game.slug === 'fruit-merge') {
-    return (
-      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="fm-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#fff5d6" />
-            <stop offset="55%" stopColor="#ffd8a8" />
-            <stop offset="100%" stopColor="#ffc2b4" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="140" fill="url(#fm-bg)" />
-        <rect x="52" y="20" width="136" height="102" rx="16" fill="rgba(255,255,255,0.52)" stroke="#ffffff" strokeWidth="3" />
-        <circle cx="116" cy="84" r="30" fill="#22c55e" stroke="#15803d" strokeWidth="2.5" />
-        <circle cx="108" cy="81" r="2.5" fill="#1e293b" />
-        <circle cx="124" cy="81" r="2.5" fill="#1e293b" />
-        <path d="M112 88c2 2.5 6 2.5 8 0" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-        <circle cx="158" cy="94" r="19" fill="#ff9f1c" stroke="#ea580c" strokeWidth="2" />
-        <circle cx="153" cy="92" r="2" fill="#1e293b" />
-        <circle cx="163" cy="92" r="2" fill="#1e293b" />
-        <circle cx="78" cy="96" r="17" fill="#a855f7" stroke="#7e22ce" strokeWidth="2" />
-        <circle cx="74" cy="94" r="1.8" fill="#1e293b" />
-        <circle cx="82" cy="94" r="1.8" fill="#1e293b" />
-        <circle cx="120" cy="34" r="11" fill="#ff4d6d" stroke="#fff" strokeWidth="2" />
-      </svg>
-    );
-  }
-
   if (game.slug === 'flow-connect') {
     return (
       <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
@@ -203,41 +148,6 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         <circle cx="56" cy="102" r="9" fill="#ff4d6d" />
         <circle cx="184" cy="36" r="9" fill="#ff4d6d" />
         <circle cx="148" cy="36" r="9" fill="#4ade80" />
-      </svg>
-    );
-  }
-
-  if (game.slug === 'critter-crush') {
-    return (
-      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="cc-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#dff6ff" />
-            <stop offset="52%" stopColor="#fef9c3" />
-            <stop offset="100%" stopColor="#fce7f3" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="140" fill="url(#cc-bg)" />
-        <polygon points="44,48 48,26 62,40" fill="#fb923c" />
-        <polygon points="88,48 84,26 70,40" fill="#fb923c" />
-        <circle cx="66" cy="60" r="24" fill="#fb923c" stroke="#fff" strokeWidth="2.5" />
-        <circle cx="58" cy="57" r="3" fill="#1e293b" />
-        <circle cx="74" cy="57" r="3" fill="#1e293b" />
-        <circle cx="66" cy="63" r="2.5" fill="#f43f5e" />
-        <circle cx="120" cy="52" r="14" fill="#fff" />
-        <circle cx="136" cy="60" r="14" fill="#fff" />
-        <circle cx="104" cy="60" r="14" fill="#fff" />
-        <circle cx="120" cy="74" r="14" fill="#fff" />
-        <circle cx="120" cy="62" r="17" fill="#fde68a" />
-        <circle cx="114" cy="60" r="2.6" fill="#1e293b" />
-        <circle cx="126" cy="60" r="2.6" fill="#1e293b" />
-        <circle cx="156" cy="44" r="9" fill="#db2777" />
-        <circle cx="192" cy="44" r="9" fill="#db2777" />
-        <circle cx="174" cy="62" r="24" fill="#f9a8d4" stroke="#fff" strokeWidth="2.5" />
-        <circle cx="166" cy="58" r="3" fill="#1e293b" />
-        <circle cx="182" cy="58" r="3" fill="#1e293b" />
-        <ellipse cx="174" cy="68" rx="8" ry="5" fill="#f472b6" />
-        <polygon points="120,94 124,105 136,105 126,112 130,123 120,116 110,123 114,112 104,105 116,105" fill="#facc15" stroke="#fff" strokeWidth="2" />
       </svg>
     );
   }
@@ -316,130 +226,6 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         <rect x="124" y="28" width="46" height="40" rx="9" fill="#881337" /><rect x="124" y="24" width="46" height="40" rx="9" fill="#f43f5e" stroke="#fda4af" /><text x="147" y="49" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="900">512</text>
         <rect x="70" y="78" width="46" height="40" rx="9" fill="#0c4a6e" /><rect x="70" y="74" width="46" height="40" rx="9" fill="#38bdf8" stroke="#bae6fd" /><text x="93" y="99" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="900">1024</text>
         <rect x="124" y="78" width="46" height="40" rx="9" fill="#78350f" /><rect x="124" y="74" width="46" height="40" rx="9" fill="#facc15" stroke="#fef9c3" /><text x="147" y="99" textAnchor="middle" fill="#713f12" fontSize="13" fontWeight="900">2048</text>
-      </svg>
-    );
-  }
-  if (game.slug === 'brick-breaker') {
-    return (
-      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="app-brk-bg" x1="0" y1="0" x2="0.4" y2="1">
-            <stop offset="0%" stopColor="#090d1e" />
-            <stop offset="55%" stopColor="#161f42" />
-            <stop offset="100%" stopColor="#0b1024" />
-          </linearGradient>
-          <radialGradient id="app-brk-ball" cx="35%" cy="32%" r="65%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="45%" stopColor="#bae6fd" />
-            <stop offset="100%" stopColor="#0284c7" />
-          </radialGradient>
-        </defs>
-        <rect width="240" height="140" fill="url(#app-brk-bg)" />
-        {[
-          { x: 28, y: 20, top: '#fda4af', mid: '#f43f5e', bot: '#9f1239', hp: '12' },
-          { x: 94, y: 20, top: '#fde047', mid: '#eab308', bot: '#854d0e', hp: '18' },
-          { x: 160, y: 20, top: '#7dd3fc', mid: '#0ea5e9', bot: '#075985', hp: '9' },
-          { x: 61, y: 52, top: '#d8b4fe', mid: '#a855f7', bot: '#581c87', hp: '15' },
-          { x: 127, y: 52, top: '#86efac', mid: '#22c55e', bot: '#14532d', hp: '7' },
-        ].map((b, i) => (
-          <g key={i}>
-            <rect x={b.x} y={b.y + 4} width="52" height="22" rx="6" fill={b.bot} />
-            <rect x={b.x} y={b.y} width="52" height="21" rx="6" fill={b.mid} stroke={b.top} strokeWidth="1.2" />
-            <rect x={b.x + 4} y={b.y + 2.5} width="44" height="5" rx="2.5" fill="rgba(255,255,255,0.38)" />
-            <rect x={b.x + 15} y={b.y + 5} width="22" height="11" rx="5.5" fill="rgba(15,23,42,0.42)" />
-            <text x={b.x + 26} y={b.y + 13.5} textAnchor="middle" fill="#fff" fontSize="8.5" fontWeight="900">{b.hp}</text>
-          </g>
-        ))}
-        <path d="M120 124 L154 80" stroke="rgba(56,189,248,0.32)" strokeWidth="10" strokeLinecap="round" />
-        <path d="M128 114 L154 80" stroke="rgba(186,230,253,0.75)" strokeWidth="4.5" strokeLinecap="round" />
-        <circle cx="154" cy="80" r="9.5" fill="rgba(56,189,248,0.28)" />
-        <circle cx="154" cy="80" r="6.2" fill="url(#app-brk-ball)" />
-        <circle cx="137" cy="102" r="5" fill="url(#app-brk-ball)" opacity="0.9" />
-        <rect x="114" y="114" width="12" height="14" rx="4" transform="rotate(34 120 126)" fill="#64748b" stroke="#bae6fd" strokeWidth="1.2" />
-        <ellipse cx="120" cy="130" rx="18" ry="7" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
-        <circle cx="120" cy="128" r="5.5" fill="#38bdf8" />
-      </svg>
-    );
-  }
-  if (game.slug === 'stack-tower') {
-    return (
-      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <defs><linearGradient id="app-st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#93c5fd" /><stop offset="55%" stopColor="#fce7f3" /><stop offset="100%" stopColor="#fef08a" /></linearGradient></defs>
-        <rect width="240" height="140" fill="url(#app-st-bg)" />
-        <polygon points="120,110 176,86 176,104 120,128" fill="#0284c7" />
-        <polygon points="120,110 64,86 64,104 120,128" fill="#38bdf8" />
-        <polygon points="120,62 176,86 120,110 64,86" fill="#bae6fd" />
-        <polygon points="120,90 166,70 166,86 120,106" fill="#9d174d" />
-        <polygon points="120,90 74,70 74,86 120,106" fill="#ec4899" />
-        <polygon points="120,50 166,70 120,90 74,70" fill="#fbcfe8" />
-        <polygon points="120,70 156,54 156,69 120,85" fill="#6b21a8" />
-        <polygon points="120,70 84,54 84,69 120,85" fill="#a855f7" />
-        <polygon points="120,38 156,54 120,70 84,54" fill="#e9d5ff" />
-        <polygon points="120,51 148,39 148,52 120,64" fill="#b45309" />
-        <polygon points="120,51 92,39 92,52 120,64" fill="#facc15" />
-        <polygon points="120,26 148,39 120,51 92,39" fill="#fef08a" />
-      </svg>
-    );
-  }
-  if (game.slug === 'parking-jam') {
-    return (
-      <svg viewBox="0 0 240 140" className="pg-tile-art" aria-hidden="true">
-        <rect width="240" height="140" fill="#64748b" />
-        <rect x="12" y="12" width="214" height="116" rx="12" fill="#334155" stroke="#94a3b8" strokeWidth="3" />
-        <g stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeDasharray="5 4">
-          <line x1="82" y1="16" x2="82" y2="124" />
-          <line x1="132" y1="16" x2="132" y2="124" />
-          <line x1="182" y1="16" x2="182" y2="124" />
-        </g>
-        <rect x="220" y="50" width="20" height="40" fill="#334155" />
-        <path d="M225 64 L232 70 L225 76" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        {/* 3D Red Sports Coupe */}
-        <g transform="translate(26, 53)">
-          <rect x="2" y="6" width="76" height="30" rx="9" fill="rgba(15,23,42,0.45)" />
-          <rect x="11" y="-2" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="53" y="-2" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="11" y="29" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="53" y="29" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="0" y="4" width="76" height="28" rx="9" fill="#9f1239" />
-          <rect x="0" y="0" width="76" height="27" rx="9" fill="#f43f5e" stroke="#fda4af" strokeWidth="1" />
-          <rect x="6" y="10" width="64" height="3" fill="rgba(255,255,255,0.85)" />
-          <rect x="6" y="15" width="64" height="3" fill="rgba(255,255,255,0.85)" />
-          <rect x="18" y="4" width="40" height="19" rx="6" fill="#0f172a" />
-          <rect x="23" y="5.5" width="24" height="16" rx="4" fill="#fb7185" />
-          <text x="35" y="16.5" textAnchor="middle" fill="#fef08a" fontSize="9.5" fontWeight="900">★</text>
-        </g>
-        {/* 3D Blue City Tour Bus */}
-        <g transform="translate(114, 22)">
-          <rect x="3" y="5" width="34" height="86" rx="8" fill="rgba(15,23,42,0.45)" />
-          <rect x="-2" y="12" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="31" y="12" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="-2" y="63" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="31" y="63" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="0" y="4" width="34" height="84" rx="7" fill="#0369a1" />
-          <rect x="0" y="0" width="34" height="82" rx="7" fill="#38bdf8" stroke="#bae6fd" strokeWidth="1" />
-          <rect x="4" y="4" width="26" height="11" rx="4" fill="#0f172a" />
-          {[19, 33, 47, 61].map((wy) => (
-            <g key={wy}>
-              <rect x="2.5" y={wy} width="4" height="10" rx="1.5" fill="#0f172a" />
-              <rect x="27.5" y={wy} width="4" height="10" rx="1.5" fill="#0f172a" />
-            </g>
-          ))}
-          <rect x="10" y="23" width="14" height="16" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
-          <rect x="10" y="47" width="14" height="16" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
-        </g>
-        {/* 3D Yellow NYC Taxi */}
-        <g transform="translate(164, 48)">
-          <rect x="3" y="5" width="32" height="62" rx="8" fill="rgba(15,23,42,0.45)" />
-          <rect x="-2" y="9" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="29" y="9" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="-2" y="43" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="29" y="43" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="0" y="4" width="32" height="60" rx="8" fill="#b45309" />
-          <rect x="0" y="0" width="32" height="58" rx="8" fill="#facc15" stroke="#fef08a" strokeWidth="1" />
-          <rect x="5" y="13" width="22" height="34" rx="5" fill="#0f172a" />
-          <rect x="7" y="21" width="18" height="20" rx="3.5" fill="#fde047" />
-          <rect x="10" y="28" width="12" height="6" rx="2" fill="#1e293b" stroke="#fff" strokeWidth="0.8" />
-        </g>
       </svg>
     );
   }

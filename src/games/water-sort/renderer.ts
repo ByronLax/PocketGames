@@ -32,6 +32,7 @@ export interface RenderState {
   bgTheme: BgThemeId;
   colorblind: boolean;
   revealedFrom: readonly number[] | null; // per-tube lowest revealed index for Mystery levels
+  lockedTubeIndex?: number | null; // Padlocked bonus tube unlocked by sealing first bottle!
 }
 
 interface AmbientMote {
@@ -1060,6 +1061,35 @@ export function renderWaterSortScene(
   for (let i = 0; i < state.tubes.length; i++) {
     if (state.pourAnim && state.pourAnim.fromIndex === i) continue;
     drawStaticBottle(ctx, state, i);
+    // Golden Padlock overlay on locked bonus tubes!
+    if (state.lockedTubeIndex === i && state.tubeRects[i]) {
+      const r = state.tubeRects[i];
+      const cx = r.x + r.w / 2;
+      const cy = r.y + r.h * 0.52;
+      const lw = Math.min(28, r.w * 0.54);
+      const lh = lw * 0.82;
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      traceBottlePath(ctx, state.bottleShape, r.x, r.y, r.w, r.h, 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy - lh * 0.45, lw * 0.3, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cx - lw / 2, cy - lh * 0.45, lw, lh, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.arc(cx, cy - lh * 0.04, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // 2b. Animated Hint arc arrow between recommended source & target bottles

@@ -445,6 +445,8 @@ export class ParkingJamScene3D {
   private pointerNdc = new THREE.Vector2();
 
   private currentTheme: ParkingThemeId = 'toy-city';
+  private texturesTheme: ParkingThemeId | null = null;
+  private renderPaused = false;
   private lastSnapshot: ParkingRenderSnapshot | null = null;
   private animRaf: number | null = null;
   private lastTime = 0;
@@ -464,6 +466,8 @@ export class ParkingJamScene3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     // Khronos PBR Neutral preserves bold, juicy toy-city colors without ACES washout!
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 0.98;
@@ -508,6 +512,7 @@ export class ParkingJamScene3D {
     this.beamTex = createHeadlightBeamTexture();
     this.asphaltTex = createAsphaltTexture(initialTheme);
     this.outerWorldTex = createOuterWorldTexture(initialTheme);
+    this.texturesTheme = initialTheme;
 
     // 1. Rich textured outer diorama world (38x38 seamless edge-to-edge full-bleed)
     const outerGeo = new THREE.PlaneGeometry(38, 38);
@@ -739,6 +744,7 @@ export class ParkingJamScene3D {
       });
 
       this.syncThemeProps(this.currentTheme);
+      this.renderer.shadowMap.needsUpdate = true;
     } catch (err) {
       console.warn('[ParkingJam3D] Diorama prop load warning:', err);
     }
@@ -768,20 +774,24 @@ export class ParkingJamScene3D {
     const isNight = theme === 'night-drive';
     const isHarbor = theme === 'harbor';
 
-    this.asphaltTex.dispose();
-    this.asphaltTex = createAsphaltTexture(theme);
-    const aMat = this.asphaltMesh.material as THREE.MeshStandardMaterial;
-    aMat.map = this.asphaltTex;
-    aMat.needsUpdate = true;
+    if (this.texturesTheme !== theme) {
+      this.asphaltTex.dispose();
+      this.asphaltTex = createAsphaltTexture(theme);
+      const aMat = this.asphaltMesh.material as THREE.MeshStandardMaterial;
+      aMat.map = this.asphaltTex;
+      aMat.needsUpdate = true;
 
-    this.outerWorldTex.dispose();
-    this.outerWorldTex = createOuterWorldTexture(theme);
+      this.outerWorldTex.dispose();
+      this.outerWorldTex = createOuterWorldTexture(theme);
+      this.texturesTheme = theme;
+    }
     const gMat = this.outerGroundMesh.material as THREE.MeshStandardMaterial;
     gMat.map = this.outerWorldTex;
     gMat.color.set(0xffffff);
     gMat.roughness = isHarbor ? 0.28 : isNight ? 0.78 : 0.85;
     gMat.metalness = isHarbor ? 0.14 : isNight ? 0.08 : 0.02;
     gMat.needsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = true;
 
     (this.exitApronMesh.material as THREE.MeshStandardMaterial).color.set(
       isNight ? 0x0b1120 : isHarbor ? 0x132840 : 0x243040,
@@ -949,6 +959,7 @@ export class ParkingJamScene3D {
         bounceT: 0.35, // playful pop-in settle when level starts!
         wasSelected: false,
       });
+      this.renderer.shadowMap.needsUpdate = true;
     } catch (err) {
       this.loadingIds.delete(id);
       console.warn('[ParkingJam3D] Vehicle GLB error:', modelKey, err);
@@ -1130,18 +1141,21 @@ export class ParkingJamScene3D {
     return true;
   }
 
-  public pickCarAtClientPoint(clientX: number, clientY: number): number | null {
-    if (!this.setPointerNdc(clientX, clientY)) return null;
-    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+  public setRenderPaused(paused: boolean): void {
+    this.renderPaused = paused;
+  }
 
-    const hits = this.raycaster.intersectObjects(this.carsGroup.children, true);
-    for (const h of hits) {
-      let cur: THREE.Object3D | null = h.object;
-      while (cur) {
-        if (typeof cur.userData.carId === 'number') {
-          return cur.userData.carId as number;
-        }
-        cur = cur.parent;
+  public pickCarAtClientPoint(clientX: number, clientY: number): number | null {
+    // O(cars) analytical plane intersection instead of recursive GLB mesh triangle raycast!
+    const pt = this.clientToBoardCoords(clientX, clientY);
+    if (!pt || !this.lastSnapshot) return null;
+    for (const info of this.lastSnapshot.cars) {
+      const cMin = info.drawC - 0.12;
+      const cMax = info.drawC + (info.car.dir === 'h' ? info.car.len : 1) + 0.12;
+      const rMin = info.drawR - 0.12;
+      const rMax = info.drawR + (info.car.dir === 'v' ? info.car.len : 1) + 0.12;
+      if (pt.col >= cMin && pt.col <= cMax && pt.row >= rMin && pt.row <= rMax) {
+        return info.car.id;
       }
     }
     return null;
@@ -1189,8 +1203,10 @@ export class ParkingJamScene3D {
   }
 
   private stepAndRender(dt: number): void {
+    if (this.renderPaused) return;
     const snap = this.lastSnapshot;
     const isNight = this.currentTheme === 'night-drive';
+    let anyCarMoved = false;
 
     // Gentle living breeze swaying trees + bobbing harbor sailboats!
     for (const tr of this.treeRoots) {
@@ -1222,8 +1238,13 @@ export class ParkingJamScene3D {
         v.wasSelected = info.selected;
 
         const lerpRate = Math.min(1, dt * 26);
-        v.root.position.x += (cx - v.root.position.x) * lerpRate;
-        v.root.position.z += (cz - v.root.position.z) * lerpRate;
+        const dx = (cx - v.root.position.x) * lerpRate;
+        const dz = (cz - v.root.position.z) * lerpRate;
+        v.root.position.x += dx;
+        v.root.position.z += dz;
+        if (Math.abs(dx) > 0.002 || Math.abs(dz) > 0.002 || info.selected) {
+          anyCarMoved = true;
+        }
 
         // Pickup rev-lift & playful engine purr vibration when dragged
         const targetLift = info.selected ? 0.055 : 0;
@@ -1309,6 +1330,9 @@ export class ParkingJamScene3D {
       (p.mesh.material as THREE.MeshStandardMaterial).opacity = Math.max(0, (1 - t) * p.baseOpacity);
     }
 
+    if (anyCarMoved) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

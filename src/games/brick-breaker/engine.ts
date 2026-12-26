@@ -6,10 +6,17 @@ import './brick-breaker.css';
 
 type ThemeId = 'neon-arcade' | 'candy-blocks' | 'ocean-glow';
 type DifficultyId = 'chill' | 'arcade' | 'extreme';
+type LoadoutId = 'classic' | 'scatter' | 'plasma';
 type ViewMode = 'home' | 'play';
 type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'gameover';
 type BrickKind = 'normal' | 'bomb' | 'laser-h' | 'laser-v' | 'split' | 'boss';
 type OrbKind = 'ball' | 'zap-h' | 'zap-v' | 'fire';
+
+const LOADOUTS: readonly { id: LoadoutId; label: string; desc: string }[] = [
+  { id: 'classic', label: '🎯 Classic', desc: 'Precision pinpoint laser stream' },
+  { id: 'scatter', label: '🔱 Twin Scatter', desc: 'Wide ±3.5° alternating spread volley' },
+  { id: 'plasma', label: '🔥 Plasma Core', desc: 'Every 5th ball is a 2× Fireball!' },
+];
 
 interface DiffSpec {
   id: DifficultyId;
@@ -130,9 +137,17 @@ interface Brick {
   hp: number;
   maxHp: number;
   kind: BrickKind;
+  shield?: boolean;
   hitFlash?: number;
   spawnPop?: number;
   splitHits?: number;
+}
+
+interface FallingCoin {
+  x: number;
+  y: number;
+  vy: number;
+  spin: number;
 }
 
 interface BonusOrb {
@@ -221,6 +236,7 @@ interface SaveData {
   bestScore: number;
   bestByDiff: Record<DifficultyId, number>;
   difficulty: DifficultyId;
+  loadout: LoadoutId;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -267,6 +283,7 @@ export class BrickBreakerEngine {
   private bricks: Brick[] = [];
   private orbs: BonusOrb[] = [];
   private balls: Ball[] = [];
+  private coins: FallingCoin[] = [];
   private poppingBricks: PoppingBrick[] = [];
   private lasers: LaserBeam[] = [];
   private shards: Shard[] = [];
@@ -280,6 +297,17 @@ export class BrickBreakerEngine {
   private shake = 0;
   private combo = 0;
   private hitPitch = 0;
+  private volleyShotIdx = 0;
+  private catcherX = 160;
+  private draggingCatcher = false;
+
+  // Offscreen ball sprites & aim raycast cache (zero per-frame gradient bloat!)
+  private ballSpriteNormal: HTMLCanvasElement | null = null;
+  private ballSpriteFire: HTMLCanvasElement | null = null;
+  private aimCacheKey = '';
+  private aimCachePath: Path2D | null = null;
+  private aimCacheEnd = { x: 160, y: 100 };
+  private boardVersion = 0;
 
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -393,6 +421,10 @@ export class BrickBreakerEngine {
           p.difficulty === 'chill' || p.difficulty === 'arcade' || p.difficulty === 'extreme'
             ? p.difficulty
             : 'arcade';
+        const loadout: LoadoutId =
+          p.loadout === 'classic' || p.loadout === 'scatter' || p.loadout === 'plasma'
+            ? p.loadout
+            : 'classic';
         const bestByDiff: Record<DifficultyId, number> = {
           chill: p.bestByDiff?.chill ?? 0,
           arcade: p.bestByDiff?.arcade ?? best,
@@ -403,6 +435,7 @@ export class BrickBreakerEngine {
           bestScore,
           bestByDiff,
           difficulty: diff,
+          loadout,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'neon-arcade',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -417,6 +450,7 @@ export class BrickBreakerEngine {
       bestScore: 0,
       bestByDiff: { chill: 0, arcade: 0, extreme: 0 },
       difficulty: 'arcade',
+      loadout: 'classic',
       theme: 'neon-arcade',
       muted: false,
       sfxVolume: 0.85,
@@ -452,6 +486,7 @@ export class BrickBreakerEngine {
     this.bricks = [];
     this.orbs = [];
     this.balls = [];
+    this.coins = [];
     this.poppingBricks = [];
     this.lasers = [];
     this.shards = [];
@@ -465,7 +500,10 @@ export class BrickBreakerEngine {
     this.runStartBest = this.save.bestByDiff[diff.id] ?? 0;
     this.shake = 0;
     this.combo = 0;
+    this.volleyShotIdx = 0;
+    this.draggingCatcher = false;
     this.aimAngle = -Math.PI / 2;
+    this.boardVersion++;
 
     // Seed TWO exciting opening rows on Wave 1 (with Bomb + Laser + Zapper Orb right away!)
     this.spawnWaveRow(false, true);
@@ -473,6 +511,7 @@ export class BrickBreakerEngine {
 
     this.render();
     this.launchX = this.w / 2;
+    this.catcherX = this.w / 2;
     this.startLoop();
   }
 
@@ -544,6 +583,8 @@ export class BrickBreakerEngine {
         const kind: BrickKind = isSpecial ? specialKind : 'normal';
         const mult = kind === 'boss' ? 2.6 : pat[c] === 3 ? 2.1 : pat[c] === 2 ? 1.55 : 1;
         const bHp = Math.max(1, Math.round(baseHp * mult));
+        // Armored Metallic Shield Bricks starting Wave 2 (cracks on hit 1, drops Gold Coin on shatter!)
+        const shielded = !isOpeningPreRow && this.wave >= 2 && kind === 'normal' && pat[c] >= 2 && (c + this.wave) % 2 === 0;
         this.bricks.push({
           id: this.nextEntityId++,
           r: 0,
@@ -551,11 +592,13 @@ export class BrickBreakerEngine {
           hp: bHp,
           maxHp: bHp,
           kind,
+          shield: shielded,
           spawnPop: 1,
           splitHits: 0,
         });
       }
     }
+    this.boardVersion++;
 
     if (!isOpeningPreRow) {
       if (this.wave > (this.save.bestByDiff[diff.id] ?? 0)) {
@@ -583,6 +626,8 @@ export class BrickBreakerEngine {
     if (this.firing || this.modal !== 'none') return;
     this.firing = true;
     this.volleyElapsed = 0;
+    this.volleyShotIdx = 0;
+    this.catcherX = this.launchX;
     this.syncDockState();
     this.toSpawn = this.ballCount;
     this.spawnTimer = 0;
@@ -605,6 +650,8 @@ export class BrickBreakerEngine {
     this.ballCount += this.pendingExtraBalls;
     this.pendingExtraBalls = 0;
     if (this.nextLaunchX !== null) this.launchX = this.nextLaunchX;
+    this.catcherX = this.launchX;
+    this.draggingCatcher = false;
 
     // Reset single-turn overdrive / fire boost after volley completes
     if (this.overdriveActive) {
@@ -715,14 +762,26 @@ export class BrickBreakerEngine {
   /**
    * Central damage pipeline supporting Bomb 3×3 chain reactions, Laser row/col blasts, Splitter cloning & Boss jackpots!
    */
-  private damageBrick(br: Brick, dmg: number, depth = 0): void {
+  private damageBrick(br: Brick, dmg: number, depth = 0, piercing = false): void {
     if (br.hp <= 0) return;
+    const rc = this.brickRect(br);
+    // Armored Shield absorbs 1 normal hit and shatters with metallic sparks (Fireballs & blasts pierce straight through!)
+    if (br.shield && !piercing && depth === 0) {
+      br.shield = false;
+      br.hitFlash = 1;
+      this.audio.wallBounce();
+      this.rings.push({ x: rc.cx, y: rc.cy, maxR: this.cellW * 0.9, color: '#cbd5e1', life: 0, maxLife: 0.28 });
+      this.popups.push({ x: rc.cx, y: rc.cy - 8, text: '🛡️ CRACKED!', color: '#e2e8f0', life: 0.72 });
+      this.clashVfx.spawnHit(rc.cx, rc.cy, '#cbd5e1', 0.9);
+      return;
+    }
+    const hadShield = br.shield;
+    br.shield = false;
     br.hp -= dmg;
     br.hitFlash = 1;
     this.score += dmg * 10 * (this.overdriveActive ? 2 : 1);
     this.addFever(dmg * 1.45);
 
-    const rc = this.brickRect(br);
     // Splitter Prism spawns bonus golden fireball mid-volley every 2 hits!
     if (br.kind === 'split' && this.balls.length < 75) {
       br.splitHits = (br.splitHits ?? 0) + 1;
@@ -750,7 +809,15 @@ export class BrickBreakerEngine {
 
     // Remove dead brick first to prevent infinite recursion during chain blasts
     const idx = this.bricks.indexOf(br);
-    if (idx >= 0) this.bricks.splice(idx, 1);
+    if (idx >= 0) {
+      this.bricks.splice(idx, 1);
+      this.boardVersion++;
+    }
+
+    // Drop a catchable spinning Gold Coin from special or armored bricks!
+    if (br.kind !== 'normal' || hadShield || Math.random() < 0.14) {
+      this.coins.push({ x: rc.cx, y: rc.cy, vy: 115 + Math.random() * 45, spin: Math.random() * 6 });
+    }
 
     this.score += br.kind === 'boss' ? 500 : br.kind !== 'normal' ? 150 : 50;
     this.spawnBrickShatter(br, br.kind === 'boss' || br.kind === 'bomb' ? 24 : 15);
@@ -895,7 +962,10 @@ export class BrickBreakerEngine {
           <div class="br-diff-bar" role="group" aria-label="Difficulty">
             ${DIFFICULTIES.map((d) => `<button class="br-diff-pill is-${d.id} ${d.id === this.save.difficulty ? 'is-active' : ''}" data-diff="${d.id}"><strong>${d.label}</strong><span>Wave ${this.save.bestByDiff[d.id] ?? 0}</span></button>`).join('')}
           </div>
-          <div class="br-diff-desc">${this.getDiff().desc}</div>
+          <div class="br-diff-bar" role="group" aria-label="Turret Loadout" style="margin-top:4px;">
+            ${LOADOUTS.map((l) => `<button class="br-diff-pill ${l.id === this.save.loadout ? 'is-active' : ''}" data-loadout="${l.id}"><strong>${l.label}</strong><span>${l.id === 'classic' ? 'Pinpoint' : l.id === 'scatter' ? 'Wide' : 'Fire 5th'}</span></button>`).join('')}
+          </div>
+          <div class="br-diff-desc">${this.getDiff().desc} • ${(LOADOUTS.find((l) => l.id === this.save.loadout) ?? LOADOUTS[0]).desc}</div>
         </div>
         <div class="br-actions">
           <button class="br-play-cta" data-act="play"><span>▶</span><span>PLAY ${this.getDiff().label.toUpperCase()}</span></button>
@@ -912,6 +982,15 @@ export class BrickBreakerEngine {
           this.audio.unlock();
           this.audio.click();
           this.save.difficulty = diffBtn.dataset.diff as DifficultyId;
+          this.persist();
+          this.render();
+          return;
+        }
+        const loBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-loadout]');
+        if (loBtn?.dataset.loadout) {
+          this.audio.unlock();
+          this.audio.click();
+          this.save.loadout = loBtn.dataset.loadout as LoadoutId;
           this.persist();
           this.render();
           return;
@@ -995,19 +1074,38 @@ export class BrickBreakerEngine {
 
       if (this.canvas) {
         this.canvas.addEventListener('pointerdown', (e) => {
-          if (this.firing || this.modal !== 'none') return;
+          if (this.modal !== 'none') return;
           this.audio.unlock();
+          if (this.firing) {
+            this.draggingCatcher = true;
+            const rect = this.canvas!.getBoundingClientRect();
+            this.catcherX = Math.max(28, Math.min(this.w - 28, e.clientX - rect.left));
+            return;
+          }
           this.aiming = true;
           this.updateAim(e);
         });
         this.canvas.addEventListener('pointermove', (e) => {
-          if (this.aiming) this.updateAim(e);
+          if (this.aiming) {
+            this.updateAim(e);
+          } else if (this.firing && this.draggingCatcher && this.canvas) {
+            const rect = this.canvas.getBoundingClientRect();
+            this.catcherX = Math.max(28, Math.min(this.w - 28, e.clientX - rect.left));
+          }
         });
         this.canvas.addEventListener('pointerup', (e) => {
+          if (this.draggingCatcher) {
+            this.draggingCatcher = false;
+            return;
+          }
           if (!this.aiming) return;
           this.aiming = false;
           this.updateAim(e);
           this.launchVolley();
+        });
+        this.canvas.addEventListener('pointercancel', () => {
+          this.aiming = false;
+          this.draggingCatcher = false;
         });
         const stage = this.canvas.parentElement;
         if (stage) {
@@ -1087,9 +1185,9 @@ export class BrickBreakerEngine {
         <div class="br-modal-head"><h2 class="br-modal-title">How to Play</h2><button class="br-close" data-close="1">✕</button></div>
         <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:0.86rem;line-height:1.4;">
           <li>Drag to aim the laser sight &amp; release to fire plasma orbs!</li>
-          <li><strong>💣 Bomb Bricks</strong> detonate 3×3 chain explosions; <strong>⚡ Laser Bricks</strong> fry whole rows/columns!</li>
-          <li>Shoot through <strong>⚡ Zapper Orbs</strong> to fire beams on every pass, and <strong>🔥 Fire Orbs</strong> for 2× Super Fireballs!</li>
-          <li>Fill the <strong>Fever Bar</strong> to ignite <strong>OVERDRIVE 2× DMG!</strong></li>
+          <li><strong>🛡️ Armored Bricks</strong> crack on hit 1 (Fireballs pierce!) and drop spinning <strong>🪙 Gold Coins</strong> — slide the cannon during a volley to catch them for <strong>+150 Score &amp; +14% Fever!</strong></li>
+          <li>Choose your <strong>Turret Loadout</strong> (Classic, Twin Scatter, or Plasma Core) on Home!</li>
+          <li><strong>💣 Bomb Bricks</strong> detonate 3×3 chains &amp; fill the <strong>Fever Bar</strong> for <strong>OVERDRIVE 2× DMG!</strong></li>
         </ul>
         <button class="br-btn-primary" data-close="1">Let's Blast!</button>
       `;
@@ -1171,6 +1269,64 @@ export class BrickBreakerEngine {
     this.cellH = Math.max(30, Math.min(Math.round(this.cellW * 0.74), (this.h - 68) / (MAX_ROWS + 1)));
     this.maxRows = Math.max(MAX_ROWS, Math.min(13, Math.floor((this.h - 70) / this.cellH)));
     this.launchX = Math.max(26, Math.min(this.w - 26, this.launchX));
+    this.catcherX = Math.max(28, Math.min(this.w - 28, this.catcherX));
+    this.aimCacheKey = '';
+    this.bakeBallSprites(dpr);
+  }
+
+  private bakeBallSprites(dpr: number): void {
+    const makeSprite = (fire: boolean): HTMLCanvasElement => {
+      const r = fire ? 7.6 : 6.8;
+      const radOut = Math.ceil(r * (fire ? 2.5 : 2.1));
+      const dim = radOut * 2;
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(dim * dpr);
+      c.height = Math.ceil(dim * dpr);
+      const bctx = c.getContext('2d');
+      if (bctx) {
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const cx = radOut;
+        const cy = radOut;
+        const aura = bctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r * (fire ? 2.4 : 2.0));
+        if (fire) {
+          aura.addColorStop(0, 'rgba(255, 230, 80, 0.92)');
+          aura.addColorStop(0.5, 'rgba(255, 81, 0, 0.55)');
+          aura.addColorStop(1, 'rgba(255, 36, 66, 0)');
+        } else {
+          aura.addColorStop(0, 'rgba(150, 240, 255, 0.85)');
+          aura.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        }
+        bctx.fillStyle = aura;
+        bctx.beginPath();
+        bctx.arc(cx, cy, r * (fire ? 2.4 : 2.0), 0, Math.PI * 2);
+        bctx.fill();
+
+        const sphere = bctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
+        if (fire) {
+          sphere.addColorStop(0, '#ffffff');
+          sphere.addColorStop(0.35, '#fff04d');
+          sphere.addColorStop(0.75, '#ff6d00');
+          sphere.addColorStop(1, '#b8001f');
+        } else {
+          sphere.addColorStop(0, '#ffffff');
+          sphere.addColorStop(0.42, '#b8f7ff');
+          sphere.addColorStop(0.82, '#00b4ff');
+          sphere.addColorStop(1, '#0049cc');
+        }
+        bctx.fillStyle = sphere;
+        bctx.beginPath();
+        bctx.arc(cx, cy, r, 0, Math.PI * 2);
+        bctx.fill();
+
+        bctx.fillStyle = '#ffffff';
+        bctx.beginPath();
+        bctx.arc(cx - r * 0.3, cy - r * 0.32, r * 0.28, 0, Math.PI * 2);
+        bctx.fill();
+      }
+      return c;
+    };
+    this.ballSpriteNormal = makeSprite(false);
+    this.ballSpriteFire = makeSprite(true);
   }
 
   private updateAim(e: PointerEvent): void {
@@ -1188,7 +1344,7 @@ export class BrickBreakerEngine {
       if (this.destroyed) return;
       const dt = Math.min(0.03, Math.max(0.001, (now - this.lastTs) / 1000));
       this.lastTs = now;
-      if (!this.paused) {
+      if (!this.paused && this.modal === 'none') {
         this.update(dt);
         this.draw();
       }
@@ -1225,8 +1381,33 @@ export class BrickBreakerEngine {
     }
 
     const gp = this.sdk.getGamepadState?.();
-    if (gp?.connected && Math.abs(gp.stickX) > 0.16 && !this.firing && this.modal === 'none') {
-      this.aimAngle = Math.max(-Math.PI + 0.16, Math.min(-0.16, this.aimAngle + gp.stickX * 2.2 * dt));
+    if (gp?.connected && Math.abs(gp.stickX) > 0.16 && this.modal === 'none') {
+      if (!this.firing) {
+        this.aimAngle = Math.max(-Math.PI + 0.16, Math.min(-0.16, this.aimAngle + gp.stickX * 2.2 * dt));
+      } else {
+        this.catcherX = Math.max(28, Math.min(this.w - 28, this.catcherX + gp.stickX * 320 * dt));
+      }
+    }
+
+    // Update falling Gold Coins (slide cannon during volley to catch for +150 Score & +14% Fever!)
+    const turretY = this.h - 24;
+    for (let i = this.coins.length - 1; i >= 0; i--) {
+      const cn = this.coins[i];
+      cn.y += cn.vy * dt;
+      cn.vy = Math.min(260, cn.vy + 140 * dt);
+      cn.spin += dt * 8.5;
+      const catchX = this.firing ? this.catcherX : this.launchX;
+      if (Math.abs(cn.y - turretY) < 22 && Math.abs(cn.x - catchX) < 38) {
+        this.coins.splice(i, 1);
+        this.score += 150;
+        this.addFever(14);
+        this.audio.orb();
+        this.rings.push({ x: cn.x, y: turretY - 6, maxR: 26, color: '#ffd400', life: 0, maxLife: 0.28 });
+        this.popups.push({ x: cn.x, y: turretY - 18, text: '🪙 +150!', color: '#fde047', life: 0.85 });
+        this.syncHud();
+        continue;
+      }
+      if (cn.y > this.h + 18) this.coins.splice(i, 1);
     }
 
     if (this.firing) {
@@ -1240,16 +1421,23 @@ export class BrickBreakerEngine {
         if (this.spawnTimer <= 0) {
           this.spawnTimer = 0.055;
           this.toSpawn -= 1;
+          this.volleyShotIdx += 1;
           this.turretKick = 1;
           this.muzzleFlash = 1;
-          const isFire = this.fireVolleyArmed || this.overdriveActive;
+          const isPlasmaFire = this.save.loadout === 'plasma' && this.volleyShotIdx % 5 === 0;
+          const isFire = this.fireVolleyArmed || this.overdriveActive || isPlasmaFire;
           if (this.toSpawn % 2 === 0) this.audio.launch(isFire);
           const spd = this.getDiff().ballSpeed;
+          const spread =
+            this.save.loadout === 'scatter'
+              ? (this.volleyShotIdx % 2 === 0 ? 0.062 : -0.062)
+              : 0;
+          const fireAng = Math.max(-Math.PI + 0.14, Math.min(-0.14, this.aimAngle + spread));
           this.balls.push({
-            x: this.launchX + Math.cos(this.aimAngle) * 16,
-            y: this.h - 24 + Math.sin(this.aimAngle) * 16,
-            vx: Math.cos(this.aimAngle) * spd,
-            vy: Math.sin(this.aimAngle) * spd,
+            x: this.launchX + Math.cos(fireAng) * 16,
+            y: this.h - 24 + Math.sin(fireAng) * 16,
+            vx: Math.cos(fireAng) * spd,
+            vy: Math.sin(fireAng) * spd,
             fire: isFire,
             trail: [],
           });
@@ -1324,12 +1512,17 @@ export class BrickBreakerEngine {
             }
           }
 
-          // Brick collisions
+          // Brick collisions (inlined AABB bounds — zero per-iteration brickRect allocations!)
+          const cw = this.cellW;
+          const ch = this.cellH;
+          const bwIn = cw - 6;
+          const bhIn = ch - 6;
           for (let bi = this.bricks.length - 1; bi >= 0; bi--) {
             const br = this.bricks[bi];
-            const rc = this.brickRect(br);
-            const cx = Math.max(rc.x, Math.min(rc.x + rc.w, b.x));
-            const cy = Math.max(rc.y, Math.min(rc.y + rc.h, b.y));
+            const rx = br.c * cw + 3;
+            const ry = br.r * ch + 10;
+            const cx = b.x < rx ? rx : b.x > rx + bwIn ? rx + bwIn : b.x;
+            const cy = b.y < ry ? ry : b.y > ry + bhIn ? ry + bhIn : b.y;
             const dx = b.x - cx;
             const dy = b.y - cy;
             if (dx * dx + dy * dy <= r * r) {
@@ -1341,7 +1534,7 @@ export class BrickBreakerEngine {
               const dmg = b.fire || this.overdriveActive ? 2 : 1;
               this.hitPitch = (this.hitPitch + 1) % 10;
               this.combo += 1;
-              if (br.hp > dmg) this.audio.ricochet(this.hitPitch, b.fire);
+              if (br.hp > dmg && !br.shield) this.audio.ricochet(this.hitPitch, b.fire);
 
               // Bright spark splash on impact
               for (let sp = 0; sp < (b.fire ? 4 : 2); sp++) {
@@ -1360,7 +1553,7 @@ export class BrickBreakerEngine {
                 });
               }
 
-              this.damageBrick(br, dmg, 0);
+              this.damageBrick(br, dmg, 0, b.fire || this.overdriveActive);
               this.syncHud();
 
               if (this.combo > 0 && this.combo % 15 === 0) {
@@ -1542,12 +1735,8 @@ export class BrickBreakerEngine {
     this.traceBrickShape(ctx, shape, x + 1, y + depth + 3, bw, bh);
     ctx.fill();
 
-    // 2. TRUE 3D EXTRUDED BOTTOM & SIDE DEPTH WALL (2 fast passes instead of 6-step loop!)
-    const sideGrad = ctx.createLinearGradient(x, y + bh * 0.4, x + bw, y + bh + depth);
-    sideGrad.addColorStop(0, pal.side);
-    sideGrad.addColorStop(0.5, pal.base);
-    sideGrad.addColorStop(1, pal.outline);
-    ctx.fillStyle = sideGrad;
+    // 2. TRUE 3D EXTRUDED BOTTOM & SIDE DEPTH WALL (flat rich shade — zero gradient allocation!)
+    ctx.fillStyle = pal.side;
     this.traceBrickShape(ctx, shape, x, y + depth, bw, bh);
     ctx.fill();
     this.traceBrickShape(ctx, shape, x, y + depth * 0.5, bw, bh);
@@ -1668,11 +1857,24 @@ export class BrickBreakerEngine {
     }
     ctx.restore();
 
-    // Crisp top deck outline
-    ctx.strokeStyle = br.kind === 'boss' ? '#ffd400' : br.kind === 'bomb' ? '#ffd400' : pal.outline;
-    ctx.lineWidth = br.kind === 'boss' || br.kind === 'bomb' ? 2.1 : 1.5;
+    // Crisp top deck outline (metallic silver-steel bezel for Armored Shield bricks!)
+    ctx.strokeStyle = br.shield ? '#e2e8f0' : br.kind === 'boss' || br.kind === 'bomb' ? '#ffd400' : pal.outline;
+    ctx.lineWidth = br.shield ? 3.2 : br.kind === 'boss' || br.kind === 'bomb' ? 2.1 : 1.5;
     this.traceBrickShape(ctx, shape, x, y, bw, bh);
     ctx.stroke();
+
+    if (br.shield) {
+      // Riveted steel armor band + tiny shield pip in upper-left corner
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.1;
+      for (const [rx, ry] of [[x + 5, y + 5], [x + bw - 5, y + 5], [x + 5, y + bh - 5], [x + bw - 5, y + bh - 5]]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
 
     // 5. PERIMETER 3D SPECIAL DETAILS (Center stays 100% clear for the bold 3D number!)
     if (br.kind === 'bomb') {
@@ -1814,14 +2016,10 @@ export class BrickBreakerEngine {
     const fontSize = hpStr.length >= 3 ? 13 : hpStr.length === 2 ? 15 : 16.5;
     const numY = y + bh * 0.5 + 0.5;
 
-    // Soft dark crystal-well halo behind centered digits so even bright gold bricks read razor-sharp!
-    const well = ctx.createRadialGradient(0, numY, 1, 0, numY, 15);
-    well.addColorStop(0, 'rgba(8, 3, 24, 0.54)');
-    well.addColorStop(0.7, 'rgba(8, 3, 24, 0.22)');
-    well.addColorStop(1, 'rgba(8, 3, 24, 0)');
-    ctx.fillStyle = well;
+    // Soft dark crystal-well halo behind centered digits (fast flat ellipse — zero radial gradient!)
+    ctx.fillStyle = 'rgba(8, 3, 24, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(0, numY, 15, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, numY, 13, 8.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.font = `900 ${fontSize}px Fredoka, Nunito, sans-serif`;
@@ -1842,18 +2040,7 @@ export class BrickBreakerEngine {
     ctx.strokeStyle = pal.outline;
     ctx.strokeText(hpStr, 0, numY);
 
-    // Metallic/Glossy 3D vertical numeral gradient!
-    const numGrad = ctx.createLinearGradient(0, numY - fontSize * 0.5, 0, numY + fontSize * 0.5);
-    if (br.kind === 'boss') {
-      numGrad.addColorStop(0, '#ffffff');
-      numGrad.addColorStop(0.45, '#fff59d');
-      numGrad.addColorStop(1, '#ffb300');
-    } else {
-      numGrad.addColorStop(0, '#ffffff');
-      numGrad.addColorStop(0.58, '#f8fbff');
-      numGrad.addColorStop(1, '#cbeeff');
-    }
-    ctx.fillStyle = numGrad;
+    ctx.fillStyle = br.kind === 'boss' ? '#fff59d' : '#ffffff';
     ctx.fillText(hpStr, 0, numY);
 
     ctx.restore();
@@ -2111,6 +2298,14 @@ export class BrickBreakerEngine {
   }
 
   private draw3DPlasmaBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fire: boolean): void {
+    const sprite = fire ? this.ballSpriteFire : this.ballSpriteNormal;
+    if (sprite && r <= 8.2) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dw = sprite.width / dpr;
+      const dh = sprite.height / dpr;
+      ctx.drawImage(sprite, x - dw / 2, y - dh / 2, dw, dh);
+      return;
+    }
     ctx.save();
     const aura = ctx.createRadialGradient(x, y, r * 0.25, x, y, r * (fire ? 2.4 : 2.0));
     if (fire) {
@@ -2275,48 +2470,59 @@ export class BrickBreakerEngine {
     ctx.stroke();
     ctx.restore();
 
-    // 5. Smart Multi-Bounce Laser Sight + Impact Reticle
+    // 5. Smart Multi-Bounce Laser Sight + Impact Reticle (cached on aimAngle & boardVersion!)
     const turretY = this.h - 24;
     if (!this.firing && this.modal === 'none') {
       ctx.save();
-      let ax = this.launchX;
-      let ay = turretY;
-      let vx = Math.cos(this.aimAngle);
-      let vy = Math.sin(this.aimAngle);
-      const aimPath = new Path2D();
-      aimPath.moveTo(ax, ay);
-      for (let step = 0; step < 115; step++) {
-        ax += vx * 8;
-        ay += vy * 8;
-        if (ax < 7) {
-          ax = 7;
-          vx = -vx;
-        } else if (ax > this.w - 7) {
-          ax = this.w - 7;
-          vx = -vx;
-        }
-        aimPath.lineTo(ax, ay);
-        let hit = ay < 10;
-        if (!hit) {
-          for (const br of this.bricks) {
-            const rc = this.brickRect(br);
-            if (ax >= rc.x - 6 && ax <= rc.x + rc.w + 6 && ay >= rc.y - 6 && ay <= rc.y + rc.h + 6) {
-              hit = true;
-              break;
+      const cacheKey = `${Math.round(this.aimAngle * 500)}|${Math.round(this.launchX)}|${this.boardVersion}|${this.w}|${this.h}`;
+      if (this.aimCacheKey !== cacheKey || !this.aimCachePath) {
+        let ax = this.launchX;
+        let ay = turretY;
+        let vx = Math.cos(this.aimAngle);
+        let vy = Math.sin(this.aimAngle);
+        const aimPath = new Path2D();
+        aimPath.moveTo(ax, ay);
+        const cw = this.cellW;
+        const ch = this.cellH;
+        const bwIn = cw - 6;
+        const bhIn = ch - 6;
+        for (let step = 0; step < 115; step++) {
+          ax += vx * 8;
+          ay += vy * 8;
+          if (ax < 7) {
+            ax = 7;
+            vx = -vx;
+          } else if (ax > this.w - 7) {
+            ax = this.w - 7;
+            vx = -vx;
+          }
+          aimPath.lineTo(ax, ay);
+          let hit = ay < 10;
+          if (!hit) {
+            for (const br of this.bricks) {
+              const rx = br.c * cw + 3;
+              const ry = br.r * ch + 10;
+              if (ax >= rx - 6 && ax <= rx + bwIn + 6 && ay >= ry - 6 && ay <= ry + bhIn + 6) {
+                hit = true;
+                break;
+              }
             }
           }
+          if (hit) break;
         }
-        if (hit) break;
+        this.aimCachePath = aimPath;
+        this.aimCacheEnd = { x: ax, y: ay };
+        this.aimCacheKey = cacheKey;
       }
       const laserCol = this.fireVolleyArmed || this.overdriveActive ? '#ffd400' : '#00f5ff';
       ctx.setLineDash([7, 7]);
       ctx.lineDashOffset = -this.animTime * 48;
       ctx.strokeStyle = `${laserCol}44`;
       ctx.lineWidth = 6.5;
-      ctx.stroke(aimPath);
+      ctx.stroke(this.aimCachePath);
       ctx.strokeStyle = laserCol;
       ctx.lineWidth = 2.8;
-      ctx.stroke(aimPath);
+      ctx.stroke(this.aimCachePath);
       ctx.setLineDash([]);
 
       // Glowing lock-on crosshair at impact point!
@@ -2324,44 +2530,64 @@ export class BrickBreakerEngine {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(ax, ay, retR, 0, Math.PI * 2);
+      ctx.arc(this.aimCacheEnd.x, this.aimCacheEnd.y, retR, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = laserCol;
       ctx.beginPath();
-      ctx.arc(ax, ay, 3.2, 0, Math.PI * 2);
+      ctx.arc(this.aimCacheEnd.x, this.aimCacheEnd.y, 3.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 6. Sculpted Borderless 3D Clash Armored Plasma Cannon Turret!
+    // 5.5 Spinning Falling Gold Coins!
+    for (const cn of this.coins) {
+      const rx = Math.max(3, Math.abs(Math.cos(cn.spin)) * 10);
+      ctx.save();
+      ctx.translate(cn.x, cn.y);
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, rx + 1.2, 10.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd400';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff9c4';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. Sculpted Borderless 3D Clash Armored Plasma Cannon Turret (slides during volley to catch Gold Coins!)
     ctx.save();
     const isHot = this.fireVolleyArmed || this.overdriveActive;
+    const drawTurretX = this.firing ? this.catcherX : this.launchX;
     // Turret drop shadow
     ctx.fillStyle = 'rgba(6, 4, 22, 0.55)';
     ctx.beginPath();
-    ctx.roundRect(this.launchX - 33, this.h - 12, 66, 12, 6);
+    ctx.roundRect(drawTurretX - 33, this.h - 12, 66, 12, 6);
     ctx.fill();
 
     // Chunky sculpted armored base chassis
-    const baseGrad = ctx.createLinearGradient(this.launchX - 32, this.h - 17, this.launchX + 32, this.h - 3);
+    const baseGrad = ctx.createLinearGradient(drawTurretX - 32, this.h - 17, drawTurretX + 32, this.h - 3);
     baseGrad.addColorStop(0, '#1e293b');
     baseGrad.addColorStop(0.35, '#64748b');
     baseGrad.addColorStop(0.55, '#cbd5e1');
     baseGrad.addColorStop(1, '#0f172a');
     ctx.fillStyle = baseGrad;
     ctx.beginPath();
-    ctx.roundRect(this.launchX - 32, this.h - 16, 64, 13, 6.5);
+    ctx.roundRect(drawTurretX - 32, this.h - 16, 64, 13, 6.5);
     ctx.fill();
 
     // Accent trim band across base (no harsh thin outline)
     ctx.fillStyle = isHot ? '#ff9d00' : '#00d8ff';
     ctx.beginPath();
-    ctx.roundRect(this.launchX - 24, this.h - 11.5, 48, 4, 2);
+    ctx.roundRect(drawTurretX - 24, this.h - 11.5, 48, 4, 2);
     ctx.fill();
 
     // Rotating 3D railgun barrel with metallic bands & recoil pistons!
     ctx.save();
-    ctx.translate(this.launchX, turretY);
+    ctx.translate(drawTurretX, turretY);
     ctx.rotate(this.aimAngle + Math.PI / 2);
     ctx.translate(0, this.turretKick * 6);
     const barrelGrad = ctx.createLinearGradient(-11, 0, 11, 0);
@@ -2390,14 +2616,14 @@ export class BrickBreakerEngine {
     }
     ctx.restore();
 
-    this.draw3DPlasmaBall(ctx, this.launchX, turretY, 9, isHot);
+    this.draw3DPlasmaBall(ctx, drawTurretX, turretY, 9, isHot);
 
     if (this.toSpawn > 0 || !this.firing) {
       const rem = this.firing ? this.toSpawn : this.ballCount;
       const label = `×${rem}`;
       ctx.font = '900 12px Fredoka, Nunito, sans-serif';
       const pillW = Math.max(32, ctx.measureText(label).width + 14);
-      const pillX = this.launchX + 34 + pillW > this.w - 6 ? this.launchX - 22 - pillW : this.launchX + 22;
+      const pillX = drawTurretX + 34 + pillW > this.w - 6 ? drawTurretX - 22 - pillW : drawTurretX + 22;
       const pillY = turretY - 16;
       // Sculpted borderless Clash ivory-gold count badge!
       ctx.fillStyle = isHot ? '#b45309' : '#0c4a6e';

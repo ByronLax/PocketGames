@@ -16,6 +16,8 @@ export interface FlowLevel {
   level: number;
   size: number;
   pairs: FlowPair[];
+  /** Golden Energy Star bonus waypoints placed on non-endpoint solution cells! */
+  bonusStars: GridPos[];
 }
 
 export const TOTAL_FLOW_LEVELS = 120;
@@ -53,10 +55,20 @@ function keyOf(p: GridPos): number {
  * Scales smoothly from 5x5 -> 6x6 -> 7x7 -> 8x8 -> 9x9 Master Grids!
  * Every cell belongs to exactly one solution path, and every path has length >= 3.
  */
-export function generateFlowLevel(level: number): FlowLevel {
+export function generateFlowLevel(level: number, forcedSize?: number): FlowLevel {
   const safe = Math.max(1, Math.floor(level));
   const size =
-    safe <= 3 ? 5 : safe <= 10 ? 6 : safe <= 24 ? 7 : safe <= 48 ? 8 : 9;
+    forcedSize && forcedSize >= 5 && forcedSize <= 9
+      ? forcedSize
+      : safe <= 3
+        ? 5
+        : safe <= 10
+          ? 6
+          : safe <= 24
+            ? 7
+            : safe <= 48
+              ? 8
+              : 9;
   const pairCount =
     size === 5 ? 5 : size === 6 ? 6 : size === 7 ? 7 : size === 8 ? 8 : 9;
   const rng = mulberry32(safe * 7919 + size * 104729 + 1337);
@@ -156,5 +168,21 @@ export function generateFlowLevel(level: number): FlowLevel {
     });
   }
 
-  return { level: safe, size, pairs };
+  // Pick 1-2 Golden Star Waypoints on interior solution cells (never endpoints!)
+  const bonusStars: GridPos[] = [];
+  if (safe >= 2) {
+    const wantStars = size >= 7 ? 2 : 1;
+    const candidates: GridPos[] = [];
+    for (const pair of pairs) {
+      for (let k = 1; k < pair.solution.length - 1; k++) {
+        candidates.push(pair.solution[k]);
+      }
+    }
+    for (let i = 0; i < wantStars && candidates.length > 0; i++) {
+      const idx = Math.floor(rng() * candidates.length);
+      bonusStars.push(candidates.splice(idx, 1)[0]);
+    }
+  }
+
+  return { level: safe, size, pairs, bonusStars };
 }

@@ -48,6 +48,8 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         }}
       >
         <img
+          loading="lazy"
+          decoding="async"
           src={publicAssetUrl('models/parking-jam/hero.png')}
           alt=""
           style={{ height: '108%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.3))' }}
@@ -68,6 +70,8 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         }}
       >
         <img
+          loading="lazy"
+          decoding="async"
           src={publicAssetUrl('models/stack-tower/hero.png')}
           alt=""
           style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.28))' }}
@@ -88,6 +92,8 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         }}
       >
         <img
+          loading="lazy"
+          decoding="async"
           src={publicAssetUrl('models/brick-breaker/hero.png')}
           alt=""
           style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.5))' }}
@@ -112,6 +118,8 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         {['fox', 'bunny', 'chick', 'frog', 'piggy'].map((name, i) => (
           <img
             key={name}
+            loading="lazy"
+            decoding="async"
             src={publicAssetUrl(`models/critter-crush/critters/${name}.png`)}
             alt=""
             style={{
@@ -143,6 +151,8 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         {[1, 3, 7, 9, 2].map((id, i) => (
           <img
             key={id}
+            loading="lazy"
+            decoding="async"
             src={publicAssetUrl(`models/fruit-merge/fruits/${id}.png`)}
             alt=""
             style={{
@@ -185,6 +195,8 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
             }}
           >
             <img
+              loading="lazy"
+              decoding="async"
               src={publicAssetUrl(`models/tile-match/icons/${id}.png`)}
               alt=""
               style={{ width: 46, height: 46, objectFit: 'contain', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.22))' }}
@@ -239,62 +251,6 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
     );
   }
 
-  if (game.slug === 'tile-match') {
-    return (
-      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="tm-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#dcfce7" />
-            <stop offset="55%" stopColor="#fef9c3" />
-            <stop offset="100%" stopColor="#fce7f3" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="128" rx="0" fill="url(#tm-bg)" />
-        <rect x="44" y="28" width="44" height="50" rx="11" fill="#cbd5e1" />
-        <rect x="44" y="22" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
-        <circle cx="66" cy="47" r="11" fill="#fb7185" />
-        <rect x="152" y="28" width="44" height="50" rx="11" fill="#cbd5e1" />
-        <rect x="152" y="22" width="44" height="50" rx="11" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
-        <polygon points="174,35 185,56 163,56" fill="#38bdf8" />
-        <rect x="76" y="42" width="48" height="54" rx="12" fill="#d97706" />
-        <rect x="76" y="36" width="48" height="54" rx="12" fill="#fffbeb" stroke="#f59e0b" strokeWidth="2.5" />
-        <circle cx="100" cy="63" r="12" fill="#f59e0b" />
-        <circle cx="96" cy="59" r="3.5" fill="#fef3c7" />
-        <rect x="116" y="34" width="48" height="54" rx="12" fill="#16a34a" />
-        <rect x="116" y="28" width="48" height="54" rx="12" fill="#ffffff" stroke="#22c55e" strokeWidth="2.5" />
-        <circle cx="140" cy="55" r="12" fill="#22c55e" />
-        <path d="M135 55l4 4 7-8" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </svg>
-    );
-  }
-
-  if (game.slug === 'fruit-merge') {
-    return (
-      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="fm-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#fff5d6" />
-            <stop offset="55%" stopColor="#ffd8a8" />
-            <stop offset="100%" stopColor="#ffc2b4" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="128" rx="0" fill="url(#fm-bg)" />
-        <rect x="52" y="16" width="136" height="98" rx="16" fill="rgba(255,255,255,0.52)" stroke="#ffffff" strokeWidth="3" />
-        <circle cx="116" cy="78" r="30" fill="#22c55e" stroke="#15803d" strokeWidth="2.5" />
-        <circle cx="108" cy="75" r="2.5" fill="#1e293b" />
-        <circle cx="124" cy="75" r="2.5" fill="#1e293b" />
-        <path d="M112 82c2 2.5 6 2.5 8 0" stroke="#1e293b" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-        <circle cx="158" cy="88" r="19" fill="#ff9f1c" stroke="#ea580c" strokeWidth="2" />
-        <circle cx="153" cy="86" r="2" fill="#1e293b" />
-        <circle cx="163" cy="86" r="2" fill="#1e293b" />
-        <circle cx="78" cy="90" r="17" fill="#a855f7" stroke="#7e22ce" strokeWidth="2" />
-        <circle cx="74" cy="88" r="1.8" fill="#1e293b" />
-        <circle cx="82" cy="88" r="1.8" fill="#1e293b" />
-        <circle cx="120" cy="30" r="11" fill="#ff4d6d" stroke="#fff" strokeWidth="2" />
-      </svg>
-    );
-  }
-
   if (game.slug === 'flow-connect') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
@@ -323,45 +279,6 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
         <circle cx="56" cy="96" r="9" fill="#ff4d6d" />
         <circle cx="184" cy="32" r="9" fill="#ff4d6d" />
         <circle cx="148" cy="32" r="9" fill="#4ade80" />
-      </svg>
-    );
-  }
-
-  if (game.slug === 'critter-crush') {
-    return (
-      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="cc-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#dff6ff" />
-            <stop offset="52%" stopColor="#fef9c3" />
-            <stop offset="100%" stopColor="#fce7f3" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="128" rx="0" fill="url(#cc-bg)" />
-        {/* Cute Cat */}
-        <polygon points="44,44 48,22 62,36" fill="#fb923c" />
-        <polygon points="88,44 84,22 70,36" fill="#fb923c" />
-        <circle cx="66" cy="56" r="24" fill="#fb923c" stroke="#fff" strokeWidth="2.5" />
-        <circle cx="58" cy="53" r="3" fill="#1e293b" />
-        <circle cx="74" cy="53" r="3" fill="#1e293b" />
-        <circle cx="66" cy="59" r="2.5" fill="#f43f5e" />
-        {/* Cute Sheep */}
-        <circle cx="120" cy="48" r="14" fill="#fff" />
-        <circle cx="136" cy="56" r="14" fill="#fff" />
-        <circle cx="104" cy="56" r="14" fill="#fff" />
-        <circle cx="120" cy="70" r="14" fill="#fff" />
-        <circle cx="120" cy="58" r="17" fill="#fde68a" />
-        <circle cx="114" cy="56" r="2.6" fill="#1e293b" />
-        <circle cx="126" cy="56" r="2.6" fill="#1e293b" />
-        {/* Cute Piggy */}
-        <circle cx="156" cy="40" r="9" fill="#db2777" />
-        <circle cx="192" cy="40" r="9" fill="#db2777" />
-        <circle cx="174" cy="58" r="24" fill="#f9a8d4" stroke="#fff" strokeWidth="2.5" />
-        <circle cx="166" cy="54" r="3" fill="#1e293b" />
-        <circle cx="182" cy="54" r="3" fill="#1e293b" />
-        <ellipse cx="174" cy="64" rx="8" ry="5" fill="#f472b6" />
-        {/* Rainbow Star */}
-        <polygon points="120,88 124,99 136,99 126,106 130,117 120,110 110,117 114,106 104,99 116,99" fill="#facc15" stroke="#fff" strokeWidth="2" />
       </svg>
     );
   }
@@ -473,148 +390,6 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
       </svg>
     );
   }
-  if (game.slug === 'brick-breaker') {
-    return (
-      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs>
-          <linearGradient id="brk-bg" x1="0" y1="0" x2="0.4" y2="1">
-            <stop offset="0%" stopColor="#090d1e" />
-            <stop offset="55%" stopColor="#161f42" />
-            <stop offset="100%" stopColor="#0b1024" />
-          </linearGradient>
-          <radialGradient id="brk-ball" cx="35%" cy="32%" r="65%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="45%" stopColor="#bae6fd" />
-            <stop offset="100%" stopColor="#0284c7" />
-          </radialGradient>
-        </defs>
-        <rect width="240" height="128" rx="0" fill="url(#brk-bg)" />
-        {/* 3D Faceted Crystal Bricks */}
-        {[
-          { x: 28, y: 16, top: '#fda4af', mid: '#f43f5e', bot: '#9f1239', hp: '12' },
-          { x: 94, y: 16, top: '#fde047', mid: '#eab308', bot: '#854d0e', hp: '18' },
-          { x: 160, y: 16, top: '#7dd3fc', mid: '#0ea5e9', bot: '#075985', hp: '9' },
-          { x: 61, y: 46, top: '#d8b4fe', mid: '#a855f7', bot: '#581c87', hp: '15' },
-          { x: 127, y: 46, top: '#86efac', mid: '#22c55e', bot: '#14532d', hp: '7' },
-        ].map((b, i) => (
-          <g key={i}>
-            <rect x={b.x} y={b.y + 4} width="52" height="22" rx="6" fill={b.bot} />
-            <rect x={b.x} y={b.y} width="52" height="21" rx="6" fill={b.mid} stroke={b.top} strokeWidth="1.2" />
-            <rect x={b.x + 4} y={b.y + 2.5} width="44" height="5" rx="2.5" fill="rgba(255,255,255,0.38)" />
-            <rect x={b.x + 15} y={b.y + 5} width="22" height="11" rx="5.5" fill="rgba(15,23,42,0.42)" />
-            <text x={b.x + 26} y={b.y + 13.5} textAnchor="middle" fill="#fff" fontSize="8.5" fontWeight="900">{b.hp}</text>
-          </g>
-        ))}
-        {/* Tapered Plasma Comet Trail & 3D Energy Balls */}
-        <path d="M120 116 L154 74" stroke="rgba(56,189,248,0.32)" strokeWidth="10" strokeLinecap="round" />
-        <path d="M128 106 L154 74" stroke="rgba(186,230,253,0.75)" strokeWidth="4.5" strokeLinecap="round" />
-        <circle cx="154" cy="74" r="9.5" fill="rgba(56,189,248,0.28)" />
-        <circle cx="154" cy="74" r="6.2" fill="url(#brk-ball)" />
-        <circle cx="137" cy="95" r="5" fill="url(#brk-ball)" opacity="0.9" />
-        {/* 3D Sci-Fi Turret Cannon */}
-        <rect x="114" y="106" width="12" height="14" rx="4" transform="rotate(34 120 118)" fill="#64748b" stroke="#bae6fd" strokeWidth="1.2" />
-        <ellipse cx="120" cy="121" rx="18" ry="7" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
-        <circle cx="120" cy="119" r="5.5" fill="#38bdf8" />
-      </svg>
-    );
-  }
-  if (game.slug === 'stack-tower') {
-    return (
-      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        <defs><linearGradient id="st-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#93c5fd" /><stop offset="55%" stopColor="#fce7f3" /><stop offset="100%" stopColor="#fef08a" /></linearGradient></defs>
-        <rect width="240" height="128" rx="0" fill="url(#st-bg)" />
-        {/* True Isometric 3D Candy Tower */}
-        <polygon points="120,104 176,80 176,98 120,122" fill="#0284c7" />
-        <polygon points="120,104 64,80 64,98 120,122" fill="#38bdf8" />
-        <polygon points="120,56 176,80 120,104 64,80" fill="#bae6fd" />
-        <polygon points="120,84 166,64 166,80 120,100" fill="#9d174d" />
-        <polygon points="120,84 74,64 74,80 120,100" fill="#ec4899" />
-        <polygon points="120,44 166,64 120,84 74,64" fill="#fbcfe8" />
-        <polygon points="120,64 156,48 156,63 120,79" fill="#6b21a8" />
-        <polygon points="120,64 84,48 84,63 120,79" fill="#a855f7" />
-        <polygon points="120,32 156,48 120,64 84,48" fill="#e9d5ff" />
-        <polygon points="120,45 148,33 148,46 120,58" fill="#b45309" />
-        <polygon points="120,45 92,33 92,46 120,58" fill="#facc15" />
-        <polygon points="120,20 148,33 120,45 92,33" fill="#fef08a" />
-      </svg>
-    );
-  }
-  if (game.slug === 'parking-jam') {
-    return (
-      <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
-        {/* 3D Sidewalk Curb & Asphalt Lot */}
-        <rect width="240" height="128" rx="0" fill="#64748b" />
-        <rect x="12" y="10" width="214" height="108" rx="12" fill="#334155" stroke="#94a3b8" strokeWidth="3" />
-        {/* Parking Bay Lines */}
-        <g stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeDasharray="5 4">
-          <line x1="82" y1="14" x2="82" y2="114" />
-          <line x1="132" y1="14" x2="132" y2="114" />
-          <line x1="182" y1="14" x2="182" y2="114" />
-        </g>
-        {/* EXIT road & boom gate */}
-        <rect x="220" y="44" width="20" height="40" fill="#334155" />
-        <path d="M225 58 L232 64 L225 70" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="223" y="40" width="5" height="10" rx="2" fill="#ef4444" stroke="#fff" strokeWidth="1" />
-
-        {/* 3D Red Hero Sports Coupe (Horizontal) */}
-        <g transform="translate(26, 47)">
-          <rect x="2" y="6" width="76" height="30" rx="9" fill="rgba(15,23,42,0.45)" />
-          <rect x="11" y="-2" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="53" y="-2" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="11" y="29" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="53" y="29" width="12" height="5" rx="2" fill="#0f172a" />
-          <rect x="0" y="4" width="76" height="28" rx="9" fill="#9f1239" />
-          <rect x="0" y="0" width="76" height="27" rx="9" fill="#f43f5e" stroke="#fda4af" strokeWidth="1" />
-          <rect x="6" y="10" width="64" height="3" fill="rgba(255,255,255,0.85)" />
-          <rect x="6" y="15" width="64" height="3" fill="rgba(255,255,255,0.85)" />
-          <rect x="4" y="4" width="5" height="19" rx="2" fill="#881337" />
-          <rect x="18" y="4" width="40" height="19" rx="6" fill="#0f172a" />
-          <polygon points="48,5 56,7 56,20 48,22" fill="#38bdf8" opacity="0.45" />
-          <rect x="23" y="5.5" width="24" height="16" rx="4" fill="#fb7185" />
-          <text x="35" y="16.5" textAnchor="middle" fill="#fef08a" fontSize="9.5" fontWeight="900">★</text>
-          <rect x="73" y="4" width="3.5" height="5" rx="1.5" fill="#fef08a" />
-          <rect x="73" y="18" width="3.5" height="5" rx="1.5" fill="#fef08a" />
-        </g>
-
-        {/* 3D Blue City Tour Bus (Vertical, 3-cell) */}
-        <g transform="translate(114, 16)">
-          <rect x="3" y="5" width="34" height="86" rx="8" fill="rgba(15,23,42,0.45)" />
-          <rect x="-2" y="12" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="31" y="12" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="-2" y="63" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="31" y="63" width="5" height="11" rx="2" fill="#0f172a" />
-          <rect x="0" y="4" width="34" height="84" rx="7" fill="#0369a1" />
-          <rect x="0" y="0" width="34" height="82" rx="7" fill="#38bdf8" stroke="#bae6fd" strokeWidth="1" />
-          <rect x="4" y="4" width="26" height="11" rx="4" fill="#0f172a" />
-          <rect x="6" y="5" width="22" height="3" rx="1.5" fill="#facc15" opacity="0.9" />
-          {/* Segmented bus windows & rooftop AC units */}
-          {[19, 33, 47, 61].map((wy) => (
-            <g key={wy}>
-              <rect x="2.5" y={wy} width="4" height="10" rx="1.5" fill="#0f172a" />
-              <rect x="27.5" y={wy} width="4" height="10" rx="1.5" fill="#0f172a" />
-            </g>
-          ))}
-          <rect x="7" y="17" width="20" height="58" rx="4" fill="#7dd3fc" opacity="0.55" />
-          <rect x="10" y="23" width="14" height="16" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
-          <rect x="10" y="47" width="14" height="16" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
-        </g>
-
-        {/* 3D Yellow NYC Taxi (Vertical, 2-cell) */}
-        <g transform="translate(164, 42)">
-          <rect x="3" y="5" width="32" height="62" rx="8" fill="rgba(15,23,42,0.45)" />
-          <rect x="-2" y="9" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="29" y="9" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="-2" y="43" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="29" y="43" width="5" height="10" rx="2" fill="#0f172a" />
-          <rect x="0" y="4" width="32" height="60" rx="8" fill="#b45309" />
-          <rect x="0" y="0" width="32" height="58" rx="8" fill="#facc15" stroke="#fef08a" strokeWidth="1" />
-          <rect x="5" y="13" width="22" height="34" rx="5" fill="#0f172a" />
-          <rect x="7" y="21" width="18" height="20" rx="3.5" fill="#fde047" />
-          <rect x="10" y="28" width="12" height="6" rx="2" fill="#1e293b" stroke="#fff" strokeWidth="0.8" />
-        </g>
-      </svg>
-    );
-  }
   if (game.slug === 'word-swipe') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">
@@ -665,18 +440,18 @@ function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
 }
 
 const GAME_HIGHLIGHTS: Record<string, string[]> = {
-  'water-sort': ['Playful Themes', 'Hint & Undo', 'Mystery Levels'],
-  'block-blast': ['5 Block Styles', 'Combo Streaks', 'Board Themes'],
-  'tile-match': ['3D Layered Tiles', '7-Slot Tray', 'Zen Themes'],
-  'fruit-merge': ['Kawaii Physics', '11 Fruit Tiers', 'Juicy Combos'],
-  'flow-connect': ['Neon Pipes', '100% Solvable', 'Colorblind Assist'],
-  'critter-crush': ['6 Animated Themes', 'Theme Sounds', 'Power-Up Combos'],
-  'bubble-pop': ['Bank Shots', 'Fireball Booster', 'Avalanches'],
-  'merge-2048': ['Smooth Swipes', 'Undo & Clear', '3 Themes'],
-  'brick-breaker': ['Ball Streams', '+1 Orbs', 'Neon Waves'],
-  'stack-tower': ['One-Tap Timing', 'Perfect Combos', '3D Slabs'],
-  'parking-jam': ['Sliding Logic', 'Undo Moves', '3 Themes'],
-  'word-swipe': ['Letter Wheel', 'Cozy Themes', 'Hints'],
+  'water-sort': ['Padlock Tubes', 'Daily Challenge', 'Coin Boosters'],
+  'block-blast': ['Gem Quest Mode', '3×3 Bomb', '5 Block Styles'],
+  'tile-match': ['Mystery Tiles', 'Temp Stash', '3-Star Rating'],
+  'fruit-merge': ['Juicy Fever 2×', 'Evolve +1', 'Wild Star Fruit'],
+  'flow-connect': ['90s Flow Rush', 'Star Waypoints', 'Size Packs'],
+  'critter-crush': ['Crates & Locks', 'Magic Propeller', 'Voice Announcer'],
+  'bubble-pop': ['Endless Mode', 'Bomb & Zap Orbs', 'Wild Booster'],
+  'merge-2048': ['Blitz 2m Race', 'Swap Booster', '10-Step Undo'],
+  'brick-breaker': ['3 Loadouts', 'Shield & Coins', 'Overdrive 2×'],
+  'stack-tower': ['Rainbow Fever', '3D Bonus Gems', 'Slow-Mo Focus'],
+  'parking-jam': ['Optimal Hint', 'Tow Booster', '3-Star Campaign'],
+  'word-swipe': ['60s Word Blitz', '180 Puzzles', 'Star Jar Bonus'],
 };
 
 export function WebsiteHomeView({ onSelectGame }: WebsiteHomeViewProps) {

@@ -668,15 +668,15 @@
 
 .ws-dock-badge {
   position: absolute;
-  top: -6px;
-  right: -5px;
+  top: -9px;
+  right: -7px;
   min-width: 21px;
-  height: 21px;
+  height: 20px;
   padding: 0 5px;
   border-radius: 999px;
   background: linear-gradient(135deg, #38bdf8, #0284c7);
   color: #ffffff;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
   display: grid;
   place-items: center;

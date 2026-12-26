@@ -1133,7 +1133,7 @@
   background: linear-gradient(180deg, rgba(28, 18, 86, 0.88), rgba(14, 9, 52, 0.92));
   border: 2.5px solid #ffd43b;
   border-radius: 18px;
-  padding: 5px 18px 6px;
+  padding: 4px 12px 5px;
   box-shadow: 0 5px 0 rgba(10, 6, 36, 0.75), 0 10px 22px rgba(0, 0, 0, 0.36), inset 0 2px 0 rgba(255, 255, 255, 0.25);
 }
 
@@ -1148,9 +1148,9 @@
 }
 
 .bb-icon-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, 0.55);
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
   color: #ffffff;
@@ -1170,6 +1170,36 @@
 .bb-icon-btn.bb-btn-reroll {
   background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
   box-shadow: 0 4px 0 #9a3412, 0 8px 16px rgba(0, 0, 0, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.bb-icon-btn.bb-btn-bomb {
+  background: linear-gradient(180deg, #fb7185 0%, #ea580c 100%);
+  box-shadow: 0 4px 0 #9a3412, 0 8px 16px rgba(0, 0, 0, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.bb-icon-btn.bb-btn-bomb.is-armed {
+  background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
+  color: #3b0d00;
+  border-color: #ffffff;
+  transform: scale(1.08);
+  box-shadow: 0 4px 0 #9a3412, 0 0 0 3px rgba(253, 224, 71, 0.55);
+}
+
+.bb-bomb-badge {
+  background: #fde047;
+  color: #451a03;
+}
+
+.bb-quest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
 }
 
 .bb-icon-btn.bb-btn-sound {
@@ -1238,10 +1268,10 @@
 
 .bb-diff-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
   width: 100%;
-  max-width: 320px;
+  max-width: 356px;
   margin-top: 6px;
 }
 

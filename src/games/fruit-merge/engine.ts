@@ -107,6 +107,7 @@ interface FruitBody {
   bornAt: number;
   happyUntil: number;
   aboveTime: number;
+  isWild?: boolean;
 }
 
 interface MergeFusionAnim {
@@ -215,7 +216,10 @@ export class FruitMergeEngine {
   private scoreValEl: HTMLElement | null = null;
   private bestValEl: HTMLElement | null = null;
   private popBtnEl: HTMLButtonElement | null = null;
+  private upgradeBtnEl: HTMLButtonElement | null = null;
   private shakeBtnEl: HTMLButtonElement | null = null;
+  private feverFillEl: HTMLElement | null = null;
+  private orderTextEl: HTMLElement | null = null;
   private resizeObs: ResizeObserver | null = null;
 
   // World geometry (logical pixels)
@@ -244,6 +248,13 @@ export class FruitMergeEngine {
   private dropCooldown = 0;
   private shakeCooldown = 0;
   private freePopsLeft = 1;
+  private freeUpgradesLeft = 1;
+  private upgradeMode = false;
+  private fever = 0; // 0..100
+  private feverTimer = 0; // >0 => 10s 2× Juicy Fever!
+  private nextDropIsWild = false;
+  private orderTier = 3; // Starts at Tangerine -> Apple -> Pear -> Peach -> Pineapple -> Melon
+  private ordersCompleted = 0;
   private revivedThisRun = false;
   private gameOverTriggered = false;
   private comboCount = 0;
@@ -438,6 +449,13 @@ export class FruitMergeEngine {
     this.dropCooldown = 0;
     this.shakeCooldown = 0;
     this.freePopsLeft = this.getDiff().freePops;
+    this.freeUpgradesLeft = 1;
+    this.upgradeMode = false;
+    this.fever = 0;
+    this.feverTimer = 0;
+    this.nextDropIsWild = false;
+    this.orderTier = 3;
+    this.ordersCompleted = 0;
     this.revivedThisRun = false;
     this.gameOverTriggered = false;
     this.comboCount = 0;
@@ -464,7 +482,10 @@ export class FruitMergeEngine {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
     const tDef = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-    this.rootEl.style.setProperty('--fm-bg-img', `url('${publicAssetUrl(tDef.bgImage)}')`);
+    this.rootEl.style.setProperty(
+      '--fm-bg-img',
+      tDef.bgImage ? `url('${publicAssetUrl(tDef.bgImage)}')` : 'none',
+    );
 
     if (this.view === 'home') {
       this.renderHome();
@@ -586,6 +607,14 @@ export class FruitMergeEngine {
         <button class="fm-icon-btn fm-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
       </div>
 
+      <div class="fm-order-strip">
+        <span class="fm-order-pill" data-ref="order">🎯 Merge ${FRUITS[this.orderTier].name} → +${this.getOrderReward()}</span>
+        <div class="fm-fever-wrap">
+          <span class="fm-fever-ic">🔥</span>
+          <div class="fm-fever-track"><div class="fm-fever-fill" data-ref="fever" style="width:${Math.round(this.fever)}%"></div></div>
+        </div>
+      </div>
+
       <button class="fm-evo-bar" data-act="evo" aria-label="View fruit evolution chart" title="Tap for Fruit Chart">
         <canvas class="fm-evo-canvas" width="760" height="64" data-ref="evo-bar"></canvas>
       </button>
@@ -596,8 +625,9 @@ export class FruitMergeEngine {
 
       <div class="fm-dock">
         <button class="fm-dock-btn fm-dock-shake" data-act="shake" data-ref="shake">${SVG_SHAKE}<span>Shake</span></button>
+        <button class="fm-dock-btn fm-dock-pop" data-act="upgrade" data-ref="upgrade"><span>✨</span><span>Evolve +1</span><span class="fm-corner-badge is-free">${this.freeUpgradesLeft > 0 ? 'FREE' : 'AD'}</span></button>
         <button class="fm-dock-btn fm-dock-pop" data-act="pop" data-ref="pop">${SVG_POP}<span>Pop Small</span><span class="fm-corner-badge is-free">${this.freePopsLeft > 0 ? 'FREE' : 'AD'}</span></button>
-        <button class="fm-dock-btn fm-dock-restart" data-act="restart">${SVG_RESTART}<span>Restart</span></button>
+        <button class="fm-dock-btn fm-dock-restart" data-act="restart">${SVG_RESTART}</button>
       </div>
     `;
 
@@ -608,7 +638,10 @@ export class FruitMergeEngine {
     this.scoreValEl = play.querySelector<HTMLElement>('[data-ref="score"]');
     this.bestValEl = play.querySelector<HTMLElement>('[data-ref="best"]');
     this.popBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="pop"]');
+    this.upgradeBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="upgrade"]');
     this.shakeBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="shake"]');
+    this.feverFillEl = play.querySelector<HTMLElement>('[data-ref="fever"]');
+    this.orderTextEl = play.querySelector<HTMLElement>('[data-ref="order"]');
 
     play.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -624,6 +657,8 @@ export class FruitMergeEngine {
         this.renderModalOnly();
       } else if (act === 'shake') {
         this.triggerShake();
+      } else if (act === 'upgrade') {
+        void this.armUpgradeBooster();
       } else if (act === 'pop') {
         void this.triggerPopSmallest();
       } else if (act === 'restart') {
@@ -730,7 +765,10 @@ export class FruitMergeEngine {
           this.audio.setTheme(this.save.theme);
           this.rootEl.dataset.theme = this.save.theme;
           const chosen = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-          this.rootEl.style.setProperty('--fm-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+          this.rootEl.style.setProperty(
+            '--fm-bg-img',
+            chosen.bgImage ? `url('${publicAssetUrl(chosen.bgImage)}')` : 'none',
+          );
           this.persistSave();
           this.renderModalOnly();
         }
@@ -820,9 +858,8 @@ export class FruitMergeEngine {
         <ul class="fm-rules-list">
           <li>Slide your finger or tap anywhere to aim and drop the fruit into the jar.</li>
           <li>When two identical fruits touch, they merge into the next bigger fruit!</li>
-          <li>Chain quick merges for juicy Combo bonuses and reach the Giant Watermelon.</li>
-          <li>Don't let fruits stay above the dashed red line at the top of the jar.</li>
-          <li>Use <strong>Shake</strong> to settle gaps or <strong>Pop Small</strong> to clear tight spots!</li>
+          <li>Complete <strong>🎯 Fruit Orders</strong> and fill the <strong>🔥 Juicy Fever Bar</strong> for <strong>10s 2× Score + a Golden Wild Fruit</strong> that merges with ANY fruit!</li>
+          <li>Use <strong>✨ Evolve +1</strong> to tap &amp; upgrade any fruit, <strong>Shake</strong> to settle gaps, or <strong>Pop Small</strong> to clear space!</li>
         </ul>
         <button class="fm-btn-primary" data-close="1">Got It!</button>
       `;
@@ -949,6 +986,44 @@ export class FruitMergeEngine {
   private onPointerDown = (e: PointerEvent): void => {
     if (this.modal !== 'none' || this.gameOverTriggered) return;
     this.audio.unlock();
+    if (this.upgradeMode && this.canvas) {
+      const rect = this.canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      let hit: FruitBody | null = null;
+      let bestD = Infinity;
+      for (const b of this.bodies) {
+        if (b.tier >= FRUITS.length - 1) continue;
+        const d = Math.hypot(b.x - px, b.y - py);
+        if (d <= b.r + 14 && d < bestD) {
+          bestD = d;
+          hit = b;
+        }
+      }
+      if (hit) {
+        this.upgradeMode = false;
+        this.upgradeBtnEl?.classList.remove('is-armed');
+        hit.tier = Math.min(FRUITS.length - 1, hit.tier + 1);
+        hit.r = this.fruitR(hit.tier);
+        hit.popT = 0;
+        hit.scale = 0.4;
+        hit.squash = 0.25;
+        hit.happyUntil = performance.now() + 900;
+        const spec = FRUITS[hit.tier];
+        this.spawnBurst(hit.x, hit.y, '#ffd400', 18, hit.r * 2.2);
+        this.audio.merge(hit.tier, 2);
+        this.sdk.vibrate?.('heavy');
+        this.addScore(spec.points * 2, hit.x, hit.y - hit.r * 0.5, '✨ EVOLVED!', true);
+        this.checkOrderAndFever(hit.tier, hit.x, hit.y);
+      } else {
+        this.upgradeMode = false;
+        this.upgradeBtnEl?.classList.remove('is-armed');
+        this.freeUpgradesLeft += 1;
+        this.syncUpgradeBadge();
+        this.showToast('Upgrade cancelled');
+      }
+      return;
+    }
     this.isDragging = true;
     this.aimX = this.getCanvasX(e);
     this.canvas?.setPointerCapture?.(e.pointerId);
@@ -970,13 +1045,90 @@ export class FruitMergeEngine {
     this.isDragging = false;
   };
 
+  private getOrderReward(): number {
+    return 150 + this.ordersCompleted * 75 + this.orderTier * 30;
+  }
+
+  private syncOrderAndFeverUi(): void {
+    if (this.feverFillEl) {
+      const pct = this.feverTimer > 0 ? Math.round((this.feverTimer / 10) * 100) : Math.round(this.fever);
+      this.feverFillEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      this.feverFillEl.classList.toggle('is-fever', this.feverTimer > 0);
+    }
+    if (this.orderTextEl) {
+      this.orderTextEl.textContent =
+        this.feverTimer > 0
+          ? `🔥 FEVER 2× (${Math.ceil(this.feverTimer)}s)${this.nextDropIsWild ? ' • ⭐ WILD!' : ''}`
+          : `🎯 Merge ${FRUITS[this.orderTier].name} → +${this.getOrderReward()}`;
+    }
+  }
+
+  private checkOrderAndFever(mergedTier: number, x: number, y: number): void {
+    if (mergedTier >= this.orderTier) {
+      const rew = this.getOrderReward();
+      this.ordersCompleted += 1;
+      this.orderTier = Math.min(9, 3 + (this.ordersCompleted % 6));
+      this.addScore(rew, x, y - 34, '🎯 ORDER!', true);
+      this.fever = Math.min(100, this.fever + 25);
+    }
+    if (this.feverTimer <= 0) {
+      this.fever = Math.min(100, this.fever + 12 + mergedTier * 4);
+      if (this.fever >= 100) {
+        this.fever = 100;
+        this.feverTimer = 10;
+        this.nextDropIsWild = true;
+        this.showToast('🔥 JUICY FEVER 2× + ⭐ GOLDEN WILD READY!');
+        this.audio.merge(8, 3);
+      }
+    }
+    this.syncOrderAndFeverUi();
+  }
+
+  private syncUpgradeBadge(): void {
+    if (!this.upgradeBtnEl) return;
+    const tag = this.upgradeBtnEl.querySelector('.fm-corner-badge');
+    if (tag) {
+      tag.textContent = this.freeUpgradesLeft > 0 ? 'FREE' : 'AD';
+      tag.className = `fm-corner-badge ${this.freeUpgradesLeft > 0 ? 'is-free' : 'is-ad'}`;
+    }
+  }
+
+  private async armUpgradeBooster(): Promise<void> {
+    if (this.gameOverTriggered || this.bodies.length === 0) {
+      this.showToast('Drop a fruit first!');
+      return;
+    }
+    if (this.upgradeMode) {
+      this.upgradeMode = false;
+      this.upgradeBtnEl?.classList.remove('is-armed');
+      this.freeUpgradesLeft += 1;
+      this.syncUpgradeBadge();
+      return;
+    }
+    if (this.freeUpgradesLeft <= 0) {
+      const res = await this.sdk.requestRewarded?.('fruit_merge_upgrade');
+      if (res === 'dismissed') return;
+    } else {
+      this.freeUpgradesLeft -= 1;
+    }
+    this.upgradeMode = true;
+    this.upgradeBtnEl?.classList.add('is-armed');
+    this.syncUpgradeBadge();
+    this.showToast('✨ Tap any fruit in the jar to Evolve +1!');
+  }
+
   private tryDropFruit(): void {
     if (this.dropCooldown > 0 || this.gameOverTriggered || this.modal !== 'none') return;
-    const rad = this.fruitR(this.currentTier);
+    const isWild = this.nextDropIsWild;
+    if (isWild) {
+      this.nextDropIsWild = false;
+      this.syncOrderAndFeverUi();
+    }
+    const rad = isWild ? this.fruitR(2) : this.fruitR(this.currentTier);
     const x = Math.max(this.jarLeft + rad + 2, Math.min(this.jarRight - rad - 2, this.aimX));
     this.bodies.push({
       id: this.nextId++,
-      tier: this.currentTier,
+      tier: isWild ? 2 : this.currentTier,
       x,
       y: this.jarTop - 16,
       vx: (Math.random() - 0.5) * 10,
@@ -990,13 +1142,16 @@ export class FruitMergeEngine {
       bornAt: performance.now(),
       happyUntil: 0,
       aboveTime: 0,
+      isWild,
     });
-    this.audio.drop(this.currentTier);
+    this.audio.drop(isWild ? 4 : this.currentTier);
     this.sdk.vibrate?.('light');
     this.dropCooldown = 0.40;
-    this.currentTier = this.nextTier;
-    this.nextTier = this.pickSpawnTier();
-    this.drawNextPreview();
+    if (!isWild) {
+      this.currentTier = this.nextTier;
+      this.nextTier = this.pickSpawnTier();
+      this.drawNextPreview();
+    }
   }
 
   private triggerShake(): void {
@@ -1128,7 +1283,7 @@ export class FruitMergeEngine {
       if (this.destroyed) return;
       const dt = Math.min(0.033, Math.max(0.001, (now - this.lastTime) / 1000));
       this.lastTime = now;
-      if (!this.paused) {
+      if (!this.paused && this.modal === 'none') {
         this.update(dt, now);
         this.draw(now);
       }
@@ -1155,6 +1310,11 @@ export class FruitMergeEngine {
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
+    }
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      if (this.feverTimer === 0) this.fever = 0;
+      this.syncOrderAndFeverUi();
     }
     if (this.jarShakeAmt > 0) {
       this.jarShakeAmt = Math.max(0, this.jarShakeAmt - dt * 28);
@@ -1208,8 +1368,14 @@ export class FruitMergeEngine {
       );
     }
 
-    // 8-substep weighty Suika 2D circle physics with rolling friction & snug positional relaxation
-    const substeps = 8;
+    // Adaptive substep physics: drops to 3 fast substeps + 1 pass when the jar pile is peacefully settled!
+    let totalSpeedSq = 0;
+    for (const b of this.bodies) {
+      totalSpeedSq += b.vx * b.vx + b.vy * b.vy;
+    }
+    const isCalm = this.bodies.length > 4 && totalSpeedSq < 1800 && this.fusions.length === 0 && this.dropCooldown <= 0;
+    const substeps = isCalm ? 3 : 8;
+    const solverPasses = isCalm ? 1 : 2;
     const sdt = dt / substeps;
     const gravity = 1340;
     const mergedIds = new Set<number>();
@@ -1282,8 +1448,8 @@ export class FruitMergeEngine {
         }
       }
 
-      // Circle-circle collisions (2 solver passes for rock-solid zero-gap snug stacking!)
-      for (let pass = 0; pass < 2; pass++) {
+      // Circle-circle collisions (adaptive 1-2 solver passes for rock-solid snug stacking & high FPS!)
+      for (let pass = 0; pass < solverPasses; pass++) {
         for (let i = 0; i < this.bodies.length; i++) {
           const a = this.bodies[i];
           if (mergedIds.has(a.id)) continue;
@@ -1297,14 +1463,21 @@ export class FruitMergeEngine {
             const distSq = dx * dx + dy * dy;
 
             if (distSq < minDist * minDist) {
-              // Trigger 2-Act Magnetic Merge Fusion when two matching fruits kiss!
-              if (a.tier === b.tier && a.tier < FRUITS.length - 1) {
+              // Trigger 2-Act Magnetic Merge Fusion when two matching fruits OR a Golden Wild Fruit touch!
+              const wildMerge = Boolean(a.isWild || b.isWild);
+              const baseTier = wildMerge
+                ? Math.max(a.isWild ? -1 : a.tier, b.isWild ? -1 : b.tier)
+                : a.tier;
+              if (
+                ((wildMerge && baseTier >= 0) || a.tier === b.tier) &&
+                baseTier < FRUITS.length - 1
+              ) {
                 mergedIds.add(a.id);
                 mergedIds.add(b.id);
                 const mx = (a.x + b.x) * 0.5;
                 const my = (a.y + b.y) * 0.5;
                 this.fusions.push({
-                  tier: a.tier,
+                  tier: baseTier,
                   ax: a.x,
                   ay: a.y,
                   aAngle: a.angle,
@@ -1315,11 +1488,11 @@ export class FruitMergeEngine {
                   my,
                   vx: (a.vx + b.vx) * 0.35,
                   vy: Math.min(0, (a.vy + b.vy) * 0.35) - 95,
-                  r: a.r,
+                  r: Math.max(a.r, b.r),
                   life: 0,
                   maxLife: 0.115,
                 });
-                this.audio.mergeZip(a.tier);
+                this.audio.mergeZip(baseTier);
                 break;
               }
 
@@ -1447,8 +1620,9 @@ export class FruitMergeEngine {
     });
 
     const basePts = this.comboCount > 1 ? Math.round(spec.points * (1 + (this.comboCount - 1) * 0.35)) : spec.points;
-    const bonus = Math.round(basePts * this.getDiff().scoreMult);
-    const bigMerge = this.comboCount >= 2 || nextTier >= 5;
+    const feverMult = this.feverTimer > 0 ? 2 : 1;
+    const bonus = Math.round(basePts * this.getDiff().scoreMult * feverMult);
+    const bigMerge = this.comboCount >= 2 || nextTier >= 5 || feverMult > 1;
     const bannerText =
       nextTier >= 9
         ? `${spec.name.toUpperCase()}!`
@@ -1458,6 +1632,7 @@ export class FruitMergeEngine {
             ? `${spec.name.toUpperCase()}!`
             : undefined;
     this.addScore(bonus, clampedX, clampedY - mRad * 0.55, bannerText, bigMerge);
+    this.checkOrderAndFever(nextTier, clampedX, clampedY);
 
     const diffId = this.getDiff().id;
     if (this.score > (this.save.bestByDiff[diffId] ?? 0)) {
@@ -1591,10 +1766,11 @@ export class FruitMergeEngine {
     ctx.stroke();
     ctx.restore();
 
-    // Aim guide, precision ghost landing ring & current fruit waiting to drop
+    // Aim guide, precision ghost landing ring & current fruit (or Golden Wild Star!) waiting to drop
     if (!this.gameOverTriggered && this.dropCooldown <= 0.12) {
-      const spec = FRUITS[this.currentTier];
-      const aimRad = this.fruitR(this.currentTier);
+      const isWildDrop = this.nextDropIsWild;
+      const spec = isWildDrop ? FRUITS[10] : FRUITS[this.currentTier];
+      const aimRad = isWildDrop ? this.fruitR(2) : this.fruitR(this.currentTier);
       const clampedAim = Math.max(this.jarLeft + aimRad + 2, Math.min(this.jarRight - aimRad - 2, this.aimX));
 
       // Compute exact landing Y by checking highest resting body in the drop column
@@ -1636,15 +1812,32 @@ export class FruitMergeEngine {
       ctx.stroke();
       ctx.restore();
 
-      this.drawFruit(ctx, clampedAim, this.jarTop - 22, aimRad, spec, 0, 1);
+      if (isWildDrop) {
+        this.drawWildStarFruit(ctx, clampedAim, this.jarTop - 22, aimRad, now);
+      } else {
+        this.drawFruit(ctx, clampedAim, this.jarTop - 22, aimRad, spec, 0, 1);
+      }
     }
 
     // Active fruits with jelly squash-and-stretch + danger & fresh-merge happy expressions!
     for (const b of this.bodies) {
-      const isNervous = now - b.bornAt > 950 && b.y - b.r < this.dangerY + 24;
-      const isHappy = !isNervous && now < b.happyUntil;
-      const isBlinking = !isNervous && !isHappy && ((Math.floor(now / 140) + b.id * 7) % 29 === 0);
-      this.drawFruit(ctx, b.x, b.y, b.r, FRUITS[b.tier], b.angle, b.scale, b.squash, isNervous, isBlinking, isHappy);
+      if (b.isWild) {
+        this.drawWildStarFruit(ctx, b.x, b.y, b.r, now);
+      } else {
+        const isNervous = now - b.bornAt > 950 && b.y - b.r < this.dangerY + 24;
+        const isHappy = !isNervous && now < b.happyUntil;
+        const isBlinking = !isNervous && !isHappy && ((Math.floor(now / 140) + b.id * 7) % 29 === 0);
+        this.drawFruit(ctx, b.x, b.y, b.r, FRUITS[b.tier], b.angle, b.scale, b.squash, isNervous, isBlinking, isHappy);
+      }
+      if (this.upgradeMode && b.tier < FRUITS.length - 1) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.65 + 0.35 * Math.sin(now * 0.012)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (b.aboveTime > 0.35) {
         const ratio = Math.min(1, b.aboveTime / 2.2);
         ctx.save();
@@ -2469,6 +2662,34 @@ export class FruitMergeEngine {
     ctx.restore();
   }
 
+  private drawWildStarFruit(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, now: number): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(now * 0.0022);
+    ctx.fillStyle = 'rgba(255, 212, 0, 0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd400';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k * Math.PI) / 5 - Math.PI / 2;
+      const rad = k % 2 === 0 ? r * 1.05 : r * 0.56;
+      if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-r * 0.2, -r * 0.22, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private drawFruitFace(
     ctx: CanvasRenderingContext2D,
     r: number,
@@ -2481,15 +2702,12 @@ export class FruitMergeEngine {
     const eyeY = r * (yOff - 0.04);
     const eyeR = Math.max(2.0, r * 0.115);
 
-    // Feathered 3D rosy cheeks
+    // Fast translucent rosy cheeks (ZERO per-fruit createRadialGradient allocations!)
+    ctx.fillStyle = happy ? 'rgba(255, 62, 130, 0.54)' : 'rgba(255, 82, 138, 0.36)';
     for (const sx of [-eyeX * 1.42, eyeX * 1.42]) {
       const cy = eyeY + r * 0.18;
-      const cg = ctx.createRadialGradient(sx, cy, r * 0.01, sx, cy, r * 0.17);
-      cg.addColorStop(0, happy ? 'rgba(255, 62, 130, 0.78)' : 'rgba(255, 82, 138, 0.56)');
-      cg.addColorStop(1, 'rgba(255, 82, 138, 0)');
-      ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(sx, cy, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, cy, r * 0.16, r * 0.095, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2551,20 +2769,21 @@ export class FruitMergeEngine {
       ctx.arc(0, eyeY + r * 0.12, r * 0.15, 0.2, Math.PI - 0.2);
       ctx.stroke();
     } else {
-      // 3D glossy glass marble eyes with soft white rim + twin catchlights!
+      // Fast glossy glass marble eyes (layered dark-indigo + iris crescent + twin catchlights — ZERO gradients!)
       for (const sx of [-eyeX, eyeX]) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.beginPath();
         ctx.arc(sx, eyeY, eyeR * 1.15, 0, Math.PI * 2);
         ctx.fill();
 
-        const eg = ctx.createRadialGradient(sx, eyeY + eyeR * 0.35, eyeR * 0.08, sx, eyeY, eyeR);
-        eg.addColorStop(0, '#5b21b6');
-        eg.addColorStop(0.55, '#1e0b36');
-        eg.addColorStop(1, '#090314');
-        ctx.fillStyle = eg;
+        ctx.fillStyle = '#140626';
         ctx.beginPath();
         ctx.arc(sx, eyeY + eyeR * 0.03, eyeR * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#5b21b6';
+        ctx.beginPath();
+        ctx.arc(sx, eyeY + eyeR * 0.34, eyeR * 0.45, 0, Math.PI * 2);
         ctx.fill();
 
         // Studio specular primary & secondary catchlights

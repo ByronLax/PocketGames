@@ -281,6 +281,13 @@
   font-weight: 700;
 }
 
+.ws2-letter-slot.is-hinted {
+  background: linear-gradient(155deg, #fef08a, #f59e0b);
+  color: #3b1700;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 0 rgba(120, 53, 15, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+
 .ws2-letter-slot.is-found {
   background: linear-gradient(155deg, var(--ws2-accent), var(--ws2-accent-2));
   color: #fff;
@@ -476,19 +483,39 @@
 
 .ws2-dock {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
 }
 
 .ws2-dock-btn {
   position: relative;
-  padding: 11px 8px;
-  border-radius: 16px;
+  padding: 10px 4px;
+  border-radius: 15px;
   background: var(--ws2-card);
   border: 2px solid var(--ws2-border);
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   font-weight: 800;
+  white-space: nowrap;
   box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+.ws2-blitz-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.ws2-streak-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 900;
+  border: 1.5px solid #fef08a;
 }
 
 .ws2-dock-btn:active {
@@ -711,6 +738,13 @@
   background: rgba(46, 36, 118, 0.72);
   border: 2px solid rgba(196, 181, 253, 0.34);
   color: #ffffff;
+}
+
+.ws2-letter-slot.is-hinted {
+  background: linear-gradient(155deg, #fef08a, #f59e0b);
+  color: #3b1700;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 0 rgba(120, 53, 15, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.7);
 }
 
 .ws2-letter-slot.is-found {

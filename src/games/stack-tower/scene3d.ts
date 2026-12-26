@@ -59,12 +59,15 @@ export interface StackRenderSnapshot {
     timer: number;
     streak: number;
   };
+  bonusGem?: { x: number; z: number; layer: number } | null;
+  feverMode?: boolean;
 }
 
 interface BurstPiece {
   mesh: THREE.Mesh;
   vel: THREE.Vector3;
   rotVel: THREE.Vector3;
+  baseScale: number;
   life: number;
   maxLife: number;
   gravity: number;
@@ -109,13 +112,16 @@ export class StackTowerScene3D {
   private slabGeom: THREE.BufferGeometry;
   private ownsSlabGeom = true;
   private stackedMeshes = new Map<number, THREE.Mesh>();
+  private slabMatDirty = new Set<number>();
   private slabAnims = new Map<number, SlabPopAnim>();
   private gliderMesh: THREE.Mesh;
+  private bonusGemMesh: THREE.Mesh;
   private chunkPool: THREE.Mesh[] = [];
   private wavePool: THREE.Mesh[] = [];
   private particles: BurstPiece[] = [];
   private confettiGeom: THREE.OctahedronGeometry;
   private sparkGeom: THREE.BoxGeometry;
+  private sharedParticleMats: THREE.MeshStandardMaterial[] = [];
 
   private cloudProps: SkyProp[] = [];
   private crystalProps: SkyProp[] = [];
@@ -193,6 +199,33 @@ export class StackTowerScene3D {
     this.gliderMesh.castShadow = true;
     this.gliderMesh.receiveShadow = true;
     this.towerGroup.add(this.gliderMesh);
+
+    // Spinning 3D Golden Bonus Gem hovering every 4th layer!
+    this.bonusGemMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0xfde047,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.95,
+        roughness: 0.14,
+        metalness: 0.5,
+      }),
+    );
+    this.bonusGemMesh.visible = false;
+    this.fxGroup.add(this.bonusGemMesh);
+
+    // Shared reusable particle materials (ZERO per-particle new MeshStandardMaterial allocations!)
+    const palette = [0xfde047, 0xf43f5e, 0x06b6d4, 0x22c55e, 0xffffff, 0xa855f7, 0xf97316];
+    this.sharedParticleMats = palette.map(
+      (col) =>
+        new THREE.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: 0.85,
+          roughness: 0.2,
+          metalness: 0.28,
+        }),
+    );
 
     this.applyThemeLighting(initialTheme);
     void this.loadAssets();
@@ -465,27 +498,20 @@ export class StackTowerScene3D {
   /**
    * Spawns crisp glowing shear sparks + subtle micro-shake when slicing an overhang.
    */
-  public triggerSliceImpact(x: number, z: number, layer: number, hue: number): void {
+  public triggerSliceImpact(x: number, z: number, layer: number, _hue: number): void {
     this.shakeTimer = 0.18;
     const ox = x * WORLD_SCALE;
     const oz = z * WORLD_SCALE;
     const oy = (layer + 0.5) * SLAB_H_3D;
-    const baseCol = new THREE.Color().setHSL((((hue % 360) + 360) % 360) / 360, 0.95, 0.58);
 
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 0.9 + Math.random() * 1.6;
-      const mat = new THREE.MeshStandardMaterial({
-        color: i % 3 === 0 ? 0xffffff : baseCol,
-        emissive: i % 3 === 0 ? 0xfef08a : baseCol,
-        emissiveIntensity: 0.9,
-        roughness: 0.2,
-        transparent: true,
-        opacity: 1,
-      });
+      const mat = this.sharedParticleMats[i % this.sharedParticleMats.length];
+      const baseScale = 0.55 + Math.random() * 0.85;
       const mesh = new THREE.Mesh(this.sparkGeom, mat);
       mesh.position.set(ox + (Math.random() - 0.5) * 0.22, oy, oz + (Math.random() - 0.5) * 0.22);
-      mesh.scale.setScalar(0.55 + Math.random() * 0.85);
+      mesh.scale.setScalar(baseScale);
       this.fxGroup.add(mesh);
       this.particles.push({
         mesh,
@@ -495,6 +521,7 @@ export class StackTowerScene3D {
           (Math.random() - 0.5) * 16,
           (Math.random() - 0.5) * 16,
         ),
+        baseScale,
         life: 0,
         maxLife: 0.45 + Math.random() * 0.2,
         gravity: 6.4,
@@ -503,30 +530,19 @@ export class StackTowerScene3D {
   }
 
   public spawnPerfectBurst(x: number, z: number, layer: number, isGrowth = false): void {
-    const colors = isGrowth
-      ? [0xfde047, 0xf59e0b, 0xffffff, 0x38bdf8, 0xf43f5e]
-      : [0xfde047, 0xf43f5e, 0x06b6d4, 0x22c55e, 0xffffff, 0xa855f7];
     const originY = (layer + 0.95) * SLAB_H_3D;
     const ox = x * WORLD_SCALE;
     const oz = z * WORLD_SCALE;
-    const count = isGrowth ? 38 : 28;
+    const count = isGrowth ? 34 : 24;
 
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.24;
       const spd = (isGrowth ? 1.55 : 1.25) + Math.random() * 2.1;
-      const col = colors[i % colors.length];
-      const mat = new THREE.MeshStandardMaterial({
-        color: col,
-        emissive: col,
-        emissiveIntensity: 0.85,
-        roughness: 0.18,
-        metalness: 0.35,
-        transparent: true,
-        opacity: 1,
-      });
+      const mat = this.sharedParticleMats[i % this.sharedParticleMats.length];
+      const baseScale = 0.65 + Math.random() * 0.85;
       const mesh = new THREE.Mesh(this.confettiGeom, mat);
       mesh.position.set(ox + Math.cos(a) * 0.36, originY, oz + Math.sin(a) * 0.36);
-      mesh.scale.setScalar(0.65 + Math.random() * 0.85);
+      mesh.scale.setScalar(baseScale);
       this.fxGroup.add(mesh);
       this.particles.push({
         mesh,
@@ -536,6 +552,7 @@ export class StackTowerScene3D {
           (Math.random() - 0.5) * 14,
           (Math.random() - 0.5) * 14,
         ),
+        baseScale,
         life: 0,
         maxLife: 0.78 + Math.random() * 0.28,
         gravity: 5.5,
@@ -549,11 +566,11 @@ export class StackTowerScene3D {
       (mesh.material as THREE.Material).dispose();
     }
     this.stackedMeshes.clear();
+    this.slabMatDirty.clear();
     this.slabAnims.clear();
 
     for (const c of this.particles) {
       this.fxGroup.remove(c.mesh);
-      (c.mesh.material as THREE.Material).dispose();
     }
     this.particles = [];
     this.shakeTimer = 0;
@@ -571,9 +588,11 @@ export class StackTowerScene3D {
   public render(snap: StackRenderSnapshot, dt: number): void {
     if (this.disposed) return;
 
+    let themeChanged = false;
     if (snap.theme !== this.currentTheme) {
       this.currentTheme = snap.theme;
       this.applyThemeLighting(snap.theme);
+      themeChanged = true;
     }
 
     const pedScale = snap.baseSize * WORLD_SCALE;
@@ -585,19 +604,21 @@ export class StackTowerScene3D {
       b.obj.rotation.y += dt * 1.4;
     }
 
-    // 1. Sync stacked tower slabs + elastic squash-and-stretch pop animations
+    // 1. Sync stacked tower slabs + elastic squash-and-stretch pop animations (dirty-flagged material updates!)
     const minLayer = Math.max(0, snap.stack.length - 34);
     const activeLayers = new Set<number>();
     for (let i = minLayer; i < snap.stack.length; i++) {
       const s = snap.stack[i];
       activeLayers.add(s.layer);
       let mesh = this.stackedMeshes.get(s.layer);
+      let needsMatUpdate = themeChanged || this.slabMatDirty.has(s.layer);
       if (!mesh) {
         mesh = new THREE.Mesh(this.slabGeom, this.createSlabMaterial(s.hue, snap.theme));
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         this.towerGroup.add(mesh);
         this.stackedMeshes.set(s.layer, mesh);
+        needsMatUpdate = false;
       }
 
       let popXZ = 1;
@@ -607,7 +628,6 @@ export class StackTowerScene3D {
       if (anim) {
         anim.t += dt;
         const p = Math.min(1, anim.t / anim.dur);
-        // Snappy damped elastic bounce
         const env = Math.pow(1 - p, 2);
         const osc = Math.sin(p * Math.PI * 2.5);
         const amp = anim.isGrowth ? 0.16 : anim.isPerfect ? 0.12 : 0.085;
@@ -615,13 +635,20 @@ export class StackTowerScene3D {
         popXZ = 1 + env * osc * amp;
         if (anim.isPerfect) {
           flashAmt = Math.max(0, 1 - p * 1.4);
+          needsMatUpdate = true;
         }
-        if (p >= 1) this.slabAnims.delete(s.layer);
+        if (p >= 1) {
+          this.slabAnims.delete(s.layer);
+          this.slabMatDirty.add(s.layer);
+        }
       }
 
       mesh.position.set(s.x * WORLD_SCALE, (s.layer + 0.5) * SLAB_H_3D, s.z * WORLD_SCALE);
       mesh.scale.set(s.w * WORLD_SCALE * popXZ, popY, s.d * WORLD_SCALE * popXZ);
-      this.updateSlabMaterial(mesh.material as THREE.MeshStandardMaterial, s.hue, snap.theme, 1, flashAmt);
+      if (needsMatUpdate) {
+        this.updateSlabMaterial(mesh.material as THREE.MeshStandardMaterial, s.hue, snap.theme, 1, flashAmt);
+        if (!anim) this.slabMatDirty.delete(s.layer);
+      }
     }
     for (const [layer, mesh] of this.stackedMeshes.entries()) {
       if (!activeLayers.has(layer)) {
@@ -629,17 +656,34 @@ export class StackTowerScene3D {
         (mesh.material as THREE.Material).dispose();
         this.stackedMeshes.delete(layer);
         this.slabAnims.delete(layer);
+        this.slabMatDirty.delete(layer);
       }
     }
 
-    // 2. Sync active gliding 3D slab (subtle hover breathing)
+    // 2. Sync active gliding 3D slab (rainbow fever shimmer + hover breathing)
     const ag = snap.activeGlider;
     this.gliderMesh.visible = ag.visible;
     if (ag.visible) {
       const hover = Math.sin(snap.animTime * 6.5) * 0.008;
       this.gliderMesh.position.set(ag.x * WORLD_SCALE, (ag.layer + 0.5) * SLAB_H_3D + hover, ag.z * WORLD_SCALE);
       this.gliderMesh.scale.set(ag.w * WORLD_SCALE, 1, ag.d * WORLD_SCALE);
-      this.updateSlabMaterial(this.gliderMesh.material as THREE.MeshStandardMaterial, ag.hue, snap.theme, 1, 0.08);
+      const gliderHue = snap.feverMode ? (snap.animTime * 220) % 360 : ag.hue;
+      const gliderFlash = snap.feverMode ? 0.35 + 0.2 * Math.sin(snap.animTime * 12) : 0.08;
+      this.updateSlabMaterial(this.gliderMesh.material as THREE.MeshStandardMaterial, gliderHue, snap.theme, 1, gliderFlash);
+    }
+
+    // 2.5 Floating Spinning 3D Bonus Gem!
+    if (snap.bonusGem && ag.visible) {
+      this.bonusGemMesh.visible = true;
+      this.bonusGemMesh.position.set(
+        snap.bonusGem.x * WORLD_SCALE,
+        (snap.bonusGem.layer + 0.85) * SLAB_H_3D + Math.sin(snap.animTime * 5.2) * 0.05,
+        snap.bonusGem.z * WORLD_SCALE,
+      );
+      this.bonusGemMesh.rotation.y = snap.animTime * 3.4;
+      this.bonusGemMesh.rotation.x = Math.sin(snap.animTime * 2.5) * 0.25;
+    } else {
+      this.bonusGemMesh.visible = false;
     }
 
     // 3. Sync tumbling 3D sliced chunks (scale.y = 1.0 since geometry is natively 0.22 tall!)
@@ -711,13 +755,12 @@ export class StackTowerScene3D {
       (mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (1 - t) * (isOuter ? 0.75 : 0.98));
     }
 
-    // 5. Update 3D confetti & slice spark particles
+    // 5. Update 3D confetti & slice spark particles (shared materials + shrink-out — zero material churn!)
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
       if (p.life >= p.maxLife) {
         this.fxGroup.remove(p.mesh);
-        (p.mesh.material as THREE.Material).dispose();
         this.particles.splice(i, 1);
         continue;
       }
@@ -726,8 +769,8 @@ export class StackTowerScene3D {
       p.mesh.rotation.x += p.rotVel.x * dt;
       p.mesh.rotation.y += p.rotVel.y * dt;
       p.mesh.rotation.z += p.rotVel.z * dt;
-      const alpha = Math.max(0, 1 - p.life / p.maxLife);
-      (p.mesh.material as THREE.MeshStandardMaterial).opacity = alpha;
+      const scaleFrac = Math.max(0.01, 1 - p.life / p.maxLife);
+      p.mesh.scale.setScalar(p.baseScale * scaleFrac);
     }
 
     // 6. Camera climb + micro-shake + Perfect punch zoom!
@@ -798,6 +841,11 @@ export class StackTowerScene3D {
 
     this.towerGroup.remove(this.gliderMesh);
     (this.gliderMesh.material as THREE.Material).dispose();
+    this.fxGroup.remove(this.bonusGemMesh);
+    this.bonusGemMesh.geometry.dispose();
+    (this.bonusGemMesh.material as THREE.Material).dispose();
+    for (const m of this.sharedParticleMats) m.dispose();
+    this.sharedParticleMats = [];
 
     if (this.ownsSlabGeom) {
       this.slabGeom.dispose();

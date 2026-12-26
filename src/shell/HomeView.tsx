@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react';
-import { AppLauncherView } from './AppLauncherView';
-import { WebsiteHomeView } from './WebsiteHomeView';
+import { lazy, Suspense, useEffect, useState } from 'react';
+
+const AppLauncherView = lazy(() =>
+  import('./AppLauncherView').then((m) => ({ default: m.AppLauncherView })),
+);
+const WebsiteHomeView = lazy(() =>
+  import('./WebsiteHomeView').then((m) => ({ default: m.WebsiteHomeView })),
+);
 
 interface HomeViewProps {
   onSelectGame: (slug: string) => void;
@@ -44,9 +49,13 @@ export function HomeView({ onSelectGame }: HomeViewProps) {
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
-  if (isAppMode) {
-    return <AppLauncherView onSelectGame={onSelectGame} />;
-  }
-
-  return <WebsiteHomeView onSelectGame={onSelectGame} />;
+  return (
+    <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#070b18' }} />}>
+      {isAppMode ? (
+        <AppLauncherView onSelectGame={onSelectGame} />
+      ) : (
+        <WebsiteHomeView onSelectGame={onSelectGame} />
+      )}
+    </Suspense>
+  );
 }

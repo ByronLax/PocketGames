@@ -7,7 +7,8 @@ import './word-swipe.css';
 
 type ThemeId = 'meadow' | 'sunset' | 'starlight';
 type ViewMode = 'home' | 'play';
-type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win';
+type PlayMode = 'campaign' | 'blitz';
+type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win' | 'blitz-over';
 
 const STORAGE_KEY = 'pocketgames.word-swipe.v1';
 
@@ -20,6 +21,9 @@ const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swa
 interface SaveData {
   level: number;
   unlockedLevel: number;
+  bonusJar: number;
+  letterTokens: number;
+  blitzBest: number;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -38,15 +42,25 @@ export class WordSwipeEngine {
   private save: SaveData;
 
   private view: ViewMode = 'home';
+  private playMode: PlayMode = 'campaign';
   private modal: ModalMode = 'none';
   private levelPage = 0;
   private puzzle: WordPuzzle = WORD_PUZZLES[0];
   private letters: string[] = [];
   private foundWords = new Set<string>();
+  private revealedSlots = new Set<string>();
   private bonusWords = new Set<string>();
   private selectedIndices: number[] = [];
   private swiping = false;
   private freeHints = 1;
+  private freeLetters = 1;
+  private streak = 0;
+  private blitzTime = 60;
+  private blitzScore = 0;
+  private blitzCleared = 0;
+  private blitzInterval: number | null = null;
+  private wheelCenterPts: { x: number; y: number }[] = [];
+  private wheelRectCache: DOMRect | null = null;
   private lastFoundWord = '';
   private rejectedWord = '';
   private rejectTimer: number | null = null;
@@ -117,6 +131,9 @@ export class WordSwipeEngine {
         return {
           level: lvl,
           unlockedLevel: unlocked,
+          bonusJar: typeof p.bonusJar === 'number' ? p.bonusJar : 0,
+          letterTokens: typeof p.letterTokens === 'number' ? p.letterTokens : 1,
+          blitzBest: typeof p.blitzBest === 'number' ? p.blitzBest : 0,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'meadow',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -126,7 +143,17 @@ export class WordSwipeEngine {
     } catch {
       // ignore
     }
-    return { level: 1, unlockedLevel: 1, theme: 'meadow', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return {
+      level: 1,
+      unlockedLevel: 1,
+      bonusJar: 0,
+      letterTokens: 1,
+      blitzBest: 0,
+      theme: 'meadow',
+      muted: false,
+      sfxVolume: 0.85,
+      bgmVolume: 0.4,
+    };
   }
 
   private persist(): void {
@@ -137,13 +164,70 @@ export class WordSwipeEngine {
     }
   }
 
-  private startLevel(): void {
-    this.puzzle = WORD_PUZZLES[(this.save.level - 1) % WORD_PUZZLES.length];
+  private stopBlitzTimer(): void {
+    if (this.blitzInterval !== null) {
+      window.clearInterval(this.blitzInterval);
+      this.blitzInterval = null;
+    }
+  }
+
+  private startBlitz(): void {
+    this.stopBlitzTimer();
+    this.playMode = 'blitz';
+    this.blitzTime = 60;
+    this.blitzScore = 0;
+    this.blitzCleared = 0;
+    this.streak = 0;
+    this.loadNextBlitzPuzzle();
+    this.blitzInterval = window.setInterval(() => {
+      if (this.view !== 'play' || this.playMode !== 'blitz' || this.modal !== 'none') return;
+      this.blitzTime = Math.max(0, this.blitzTime - 1);
+      const tEl = this.rootEl.querySelector<HTMLElement>('[data-ref="blitz-timer"]');
+      if (tEl) tEl.textContent = `⏱ ${this.blitzTime}s`;
+      if (this.blitzTime <= 0) {
+        this.stopBlitzTimer();
+        if (this.blitzScore > this.save.blitzBest) {
+          this.save.blitzBest = this.blitzScore;
+          this.persist();
+        }
+        this.audio.fanfare();
+        this.modal = 'blitz-over';
+        this.renderModal();
+      }
+    }, 1000);
+  }
+
+  private loadNextBlitzPuzzle(): void {
+    const pool = WORD_PUZZLES.filter((p) => p.letters.length <= 5);
+    this.puzzle = pool[Math.floor(Math.random() * pool.length)] ?? WORD_PUZZLES[0];
     this.letters = [...this.puzzle.letters];
     this.foundWords = new Set();
+    this.revealedSlots = new Set();
     this.bonusWords = new Set();
     this.selectedIndices = [];
     this.freeHints = 1;
+    this.freeLetters = 1;
+    this.lastFoundWord = '';
+    this.rejectedWord = '';
+    this.shakePreview = false;
+    this.calloutText = this.blitzCleared > 0 ? `+6s BONUS!` : '60s WORD BLITZ!';
+    this.view = 'play';
+    this.modal = 'none';
+    this.render();
+  }
+
+  private startLevel(): void {
+    this.stopBlitzTimer();
+    this.playMode = 'campaign';
+    this.puzzle = WORD_PUZZLES[(this.save.level - 1) % WORD_PUZZLES.length];
+    this.letters = [...this.puzzle.letters];
+    this.foundWords = new Set();
+    this.revealedSlots = new Set();
+    this.bonusWords = new Set();
+    this.selectedIndices = [];
+    this.freeHints = 1;
+    this.freeLetters = 1;
+    this.streak = 0;
     this.lastFoundWord = '';
     this.rejectedWord = '';
     this.shakePreview = false;
@@ -155,12 +239,87 @@ export class WordSwipeEngine {
 
   private showCallout(msg: string): void {
     this.calloutText = msg;
+    const playEl = this.rootEl.querySelector('.ws2-play');
+    if (playEl) {
+      playEl.querySelector('.ws2-callout')?.remove();
+      const el = document.createElement('div');
+      el.className = 'ws2-callout';
+      el.textContent = msg;
+      playEl.appendChild(el);
+    }
     if (this.calloutTimer !== null) window.clearTimeout(this.calloutTimer);
     this.calloutTimer = window.setTimeout(() => {
       this.calloutText = '';
       this.calloutTimer = null;
       this.rootEl.querySelector('.ws2-callout')?.remove();
     }, 1050);
+  }
+
+  private clearWheelSelectionDom(): void {
+    this.rootEl.querySelectorAll('.ws2-wheel-node.is-picked').forEach((el) => el.classList.remove('is-picked'));
+    this.rootEl.querySelector('[data-ref="line"]')?.setAttribute('points', '');
+    this.rootEl.querySelector('[data-ref="line-glow"]')?.setAttribute('points', '');
+  }
+
+  /** Fast in-place DOM sync — zero innerHTML thrash on swipe/shuffle/hint! */
+  private syncPlayDom(): void {
+    this.clearWheelSelectionDom();
+    const preview = this.rootEl.querySelector<HTMLElement>('[data-ref="preview"]');
+    if (preview) {
+      preview.textContent =
+        this.selectedIndices.length > 0
+          ? this.selectedIndices.map((i) => this.letters[i]).join('')
+          : this.rejectedWord;
+      preview.classList.toggle('is-shake', this.shakePreview);
+      preview.classList.toggle('is-error', this.shakePreview);
+    }
+
+    // Update word slots in-place
+    for (const w of this.puzzle.words) {
+      const row = this.rootEl.querySelector<HTMLElement>(`[data-word="${w}"]`);
+      if (!row) continue;
+      const found = this.foundWords.has(w);
+      const just = found && w === this.lastFoundWord;
+      const slots = row.querySelectorAll<HTMLElement>('.ws2-letter-slot');
+      slots.forEach((slot, idx) => {
+        const isHinted = !found && this.revealedSlots.has(`${w}:${idx}`);
+        slot.classList.toggle('is-found', found);
+        slot.classList.toggle('is-hinted', isHinted);
+        slot.classList.toggle('is-just-found', just);
+        if (just) slot.style.animationDelay = `${180 + idx * 55}ms`;
+        slot.textContent = found || isHinted ? w[idx] ?? '' : '';
+      });
+    }
+
+    // Update wheel node letters in-place on shuffle
+    const wheelNodes = this.rootEl.querySelectorAll<HTMLElement>('.ws2-wheel-node');
+    wheelNodes.forEach((node, idx) => {
+      node.textContent = this.letters[idx] ?? '';
+    });
+
+    // Update dock badges & counters in-place
+    const letterBadge = this.rootEl.querySelector<HTMLElement>('[data-ref="letter-badge"]');
+    const totalFreeLetters = this.freeLetters + this.save.letterTokens;
+    if (letterBadge) {
+      letterBadge.textContent = totalFreeLetters > 0 ? String(totalFreeLetters) : 'AD';
+      letterBadge.className = `ws2-badge ${totalFreeLetters > 0 ? 'is-free' : 'is-ad'}`;
+    }
+    const hintBadge = this.rootEl.querySelector<HTMLElement>('[data-ref="hint-badge"]');
+    if (hintBadge) {
+      hintBadge.textContent = this.freeHints > 0 ? 'FREE' : 'AD';
+      hintBadge.className = `ws2-badge ${this.freeHints > 0 ? 'is-free' : 'is-ad'}`;
+    }
+    const countEl = this.rootEl.querySelector<HTMLElement>('[data-ref="word-count"]');
+    if (countEl) {
+      countEl.innerHTML = `<span>${this.foundWords.size}/${this.puzzle.words.length}</span>${this.save.bonusJar > 0 ? `<span style="color:#ffd400;">★${this.save.bonusJar}/3</span>` : ''}`;
+    }
+    const streakEl = this.rootEl.querySelector<HTMLElement>('[data-ref="streak"]');
+    if (streakEl) {
+      streakEl.hidden = this.streak < 2;
+      streakEl.textContent = `🔥 ×${this.streak}`;
+    }
+    const bScoreEl = this.rootEl.querySelector<HTMLElement>('[data-ref="blitz-score"]');
+    if (bScoreEl) bScoreEl.textContent = `Score ${this.blitzScore}`;
   }
 
   private animateFlyingLetters(word: string, indices: number[]): void {
@@ -213,8 +372,13 @@ export class WordSwipeEngine {
     if (this.puzzle.words.includes(word) && !this.foundWords.has(word)) {
       this.foundWords.add(word);
       this.lastFoundWord = word;
+      this.streak += 1;
+      if (this.playMode === 'blitz') {
+        this.blitzScore += word.length * 25 * Math.min(4, this.streak);
+      }
       const praise = ['SWEET!', 'BRILLIANT!', 'AWESOME!', 'GENIUS!'];
-      this.showCallout(praise[Math.min(praise.length - 1, Math.max(0, word.length - 3))] ?? 'SWEET!');
+      const msg = this.streak >= 3 ? `🔥 STREAK ×${this.streak}!` : (praise[Math.min(praise.length - 1, Math.max(0, word.length - 3))] ?? 'SWEET!');
+      this.showCallout(msg);
       this.audio.whoosh(true);
       this.audio.pop(word.length);
       if (word.length >= 4) this.audio.blast(word.length >= 6 ? 1.05 : 0.7);
@@ -222,23 +386,51 @@ export class WordSwipeEngine {
       this.sdk.vibrate?.('medium');
       this.animateFlyingLetters(word, swipedIndices);
       this.spawnWordCelebration(word.length >= 5);
+      this.syncPlayDom();
       if (this.foundWords.size >= this.puzzle.words.length) {
-        this.save.level += 1;
-        if (this.save.level > this.save.unlockedLevel) {
-          this.save.unlockedLevel = this.save.level;
+        if (this.playMode === 'blitz') {
+          this.blitzCleared += 1;
+          this.blitzTime = Math.min(99, this.blitzTime + 6);
+          this.blitzScore += 150;
+          window.setTimeout(() => {
+            if (this.view === 'play' && this.playMode === 'blitz' && this.modal === 'none') {
+              this.loadNextBlitzPuzzle();
+            }
+          }, 520);
+        } else {
+          this.save.level += 1;
+          if (this.save.level > this.save.unlockedLevel) {
+            this.save.unlockedLevel = this.save.level;
+          }
+          this.persist();
+          this.sdk.reportScore(this.save.unlockedLevel);
+          this.sdk.vibrate?.('success');
+          this.modal = 'win';
+          this.renderModal();
         }
-        this.persist();
-        this.sdk.reportScore(this.save.unlockedLevel);
-        this.sdk.vibrate?.('success');
-        this.modal = 'win';
       }
+      return;
     } else if (this.puzzle.bonus?.includes(word) && !this.bonusWords.has(word)) {
       this.bonusWords.add(word);
-      this.showCallout(`★ BONUS: ${word}!`);
-      this.audio.noteStep(7);
+      this.streak += 1;
+      this.save.bonusJar += 1;
+      if (this.playMode === 'blitz') this.blitzScore += word.length * 15;
+      if (this.save.bonusJar >= 3) {
+        this.save.bonusJar = 0;
+        this.save.letterTokens += 1;
+        this.showCallout(`🎁 JAR FULL! +1 LETTER HINT!`);
+        this.audio.fanfare();
+      } else {
+        this.showCallout(`★ BONUS: ${word} (${this.save.bonusJar}/3)`);
+        this.audio.noteStep(7);
+      }
+      this.persist();
       this.sdk.vibrate?.('light');
+      this.syncPlayDom();
+      return;
     } else if (word.length >= 2) {
       const already = this.foundWords.has(word) || this.bonusWords.has(word);
+      if (!already) this.streak = 0;
       this.rejectedWord = already ? `${word} ✓` : word;
       this.shakePreview = true;
       this.audio.tone(220, 170, 0.1, 'triangle', 0.16);
@@ -254,7 +446,37 @@ export class WordSwipeEngine {
         }
       }, 540);
     }
-    this.render();
+    this.syncPlayDom();
+  }
+
+  private async revealLetter(): Promise<void> {
+    // Pick the first unrevealed letter slot in any unfound word!
+    let chosen: { word: string; idx: number } | null = null;
+    for (const w of this.puzzle.words) {
+      if (this.foundWords.has(w)) continue;
+      for (let i = 0; i < w.length; i++) {
+        if (!this.revealedSlots.has(`${w}:${i}`)) {
+          chosen = { word: w, idx: i };
+          break;
+        }
+      }
+      if (chosen) break;
+    }
+    if (!chosen) return;
+    if (this.freeLetters > 0) {
+      this.freeLetters -= 1;
+    } else if (this.save.letterTokens > 0) {
+      this.save.letterTokens -= 1;
+      this.persist();
+    } else {
+      const res = await this.sdk.requestRewarded('word_swipe_letter');
+      if (res === 'dismissed') return;
+    }
+    this.revealedSlots.add(`${chosen.word}:${chosen.idx}`);
+    this.audio.noteStep(6);
+    this.sdk.vibrate?.('light');
+    this.showCallout(`✨ Revealed "${chosen.word[chosen.idx]}"!`);
+    this.syncPlayDom();
   }
 
   private async revealHint(): Promise<void> {
@@ -271,23 +493,30 @@ export class WordSwipeEngine {
     this.showCallout(`💡 ${nextWord}!`);
     this.audio.fanfare();
     this.sdk.vibrate?.('medium');
+    this.syncPlayDom();
     if (this.foundWords.size >= this.puzzle.words.length) {
-      this.save.level += 1;
-      if (this.save.level > this.save.unlockedLevel) {
-        this.save.unlockedLevel = this.save.level;
+      if (this.playMode === 'blitz') {
+        this.blitzCleared += 1;
+        this.blitzTime = Math.min(99, this.blitzTime + 6);
+        window.setTimeout(() => this.loadNextBlitzPuzzle(), 450);
+      } else {
+        this.save.level += 1;
+        if (this.save.level > this.save.unlockedLevel) {
+          this.save.unlockedLevel = this.save.level;
+        }
+        this.persist();
+        this.sdk.reportScore(this.save.unlockedLevel);
+        this.modal = 'win';
+        this.renderModal();
       }
-      this.persist();
-      this.sdk.reportScore(this.save.unlockedLevel);
-      this.modal = 'win';
     }
-    this.render();
   }
 
   private render(): void {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
     const tDef = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-    this.rootEl.style.setProperty('--ws2-bg-img', `url('${publicAssetUrl(tDef.bgImage)}')`);
+    this.rootEl.style.setProperty('--ws2-bg-img', tDef.bgImage ? `url('${publicAssetUrl(tDef.bgImage)}')` : 'none');
 
     if (this.view === 'home') {
       const home = document.createElement('div');
@@ -330,14 +559,14 @@ export class WordSwipeEngine {
           </div>
           <h1 class="ws2-title">WORD SWIPE</h1>
           <p class="ws2-sub">Swipe gleaming jewel letters, unlock golden word tiles, and discover ${TOTAL_WORD_LEVELS} handcrafted puzzles!</p>
-          <div class="ws2-pill">🏆 Level ${this.save.level} / ${TOTAL_WORD_LEVELS}</div>
+          <div class="ws2-pill">🏆 Level ${this.save.level} / ${TOTAL_WORD_LEVELS}${this.save.blitzBest > 0 ? ` • ⚡ Blitz ${this.save.blitzBest}` : ''}</div>
         </div>
         <div class="ws2-actions">
           <button class="ws2-play-cta" data-act="play">▶ PLAY LEVEL ${this.save.level}</button>
           <div class="ws2-home-grid">
+            <button class="ws2-sec-btn" data-act="blitz">⚡ 60s Blitz</button>
             <button class="ws2-sec-btn" data-act="levels">🗺️ Levels</button>
             <button class="ws2-sec-btn" data-act="themes">🎨 Themes</button>
-            <button class="ws2-sec-btn" data-act="settings">🎵 Sound</button>
             <button class="ws2-sec-btn" data-act="how">❓ How to Play</button>
           </div>
         </div>
@@ -349,6 +578,7 @@ export class WordSwipeEngine {
         this.audio.click();
         if (act === 'hub') this.sdk.exitToHub?.();
         else if (act === 'play') this.startLevel();
+        else if (act === 'blitz') this.startBlitz();
         else if (act === 'levels') {
           this.levelPage = Math.floor((this.save.level - 1) / 40);
           this.modal = 'levels';
@@ -363,21 +593,29 @@ export class WordSwipeEngine {
       const play = document.createElement('div');
       play.className = 'ws2-play';
       const n = this.letters.length;
+      this.wheelCenterPts = [];
       const wheelNodes = this.letters
         .map((ch, i) => {
           const ang = (i * Math.PI * 2) / n - Math.PI / 2;
           const x = 110 + Math.cos(ang) * 67;
           const y = 110 + Math.sin(ang) * 67;
+          this.wheelCenterPts.push({ x, y });
           const picked = this.selectedIndices.includes(i);
           return `<button class="ws2-wheel-node ${picked ? 'is-picked' : ''}" style="left:${x}px;top:${y}px;" data-idx="${i}">${ch}</button>`;
         })
         .join('');
+      const totalFreeLetters = this.freeLetters + this.save.letterTokens;
 
       play.innerHTML = `
         <div class="ws2-top">
           <button class="ws2-icon-btn ws2-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
-          <button class="ws2-lvl-pill" data-act="levels" title="Select Level"><span>Level ${this.save.level}</span><span style="font-size:0.75rem;opacity:0.8;">▾</span></button>
-          <div style="display:flex;gap:6px;">
+          ${
+            this.playMode === 'blitz'
+              ? `<div class="ws2-lvl-pill ws2-blitz-bar"><span data-ref="blitz-timer">⏱ ${this.blitzTime}s</span><span>•</span><span data-ref="blitz-score">Score ${this.blitzScore}</span></div>`
+              : `<button class="ws2-lvl-pill" data-act="levels" title="Select Level"><span>Level ${this.save.level}</span><span style="font-size:0.75rem;opacity:0.8;">▾</span></button>`
+          }
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="ws2-streak-chip" data-ref="streak" ${this.streak < 2 ? 'hidden' : ''}>🔥 ×${this.streak}</span>
             <button class="ws2-icon-btn ws2-btn-themes" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
             <button class="ws2-icon-btn ws2-btn-settings" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
           </div>
@@ -389,7 +627,10 @@ export class WordSwipeEngine {
               const just = found && w === this.lastFoundWord;
               return `<div class="ws2-word-row" data-word="${w}">${w
                 .split('')
-                .map((ch, idx) => `<span class="ws2-letter-slot ${found ? 'is-found' : ''} ${just ? 'is-just-found' : ''}" style="${just ? `animation-delay:${180 + idx * 55}ms;` : ''}">${found ? ch : ''}</span>`)
+                .map((ch, idx) => {
+                  const isHinted = !found && this.revealedSlots.has(`${w}:${idx}`);
+                  return `<span class="ws2-letter-slot ${found ? 'is-found' : ''} ${isHinted ? 'is-hinted' : ''} ${just ? 'is-just-found' : ''}" style="${just ? `animation-delay:${180 + idx * 55}ms;` : ''}">${found || isHinted ? ch : ''}</span>`;
+                })
                 .join('')}</div>`;
             })
             .join('')}
@@ -412,8 +653,9 @@ export class WordSwipeEngine {
         </div>
         <div class="ws2-dock">
           <button class="ws2-dock-btn ws2-dock-shuffle" data-act="shuffle">🔀 Shuffle</button>
-          <button class="ws2-dock-btn ws2-dock-hint" data-act="hint">💡 Hint<span class="ws2-badge ${this.freeHints > 0 ? 'is-free' : 'is-ad'}">${this.freeHints > 0 ? 'FREE' : 'AD'}</span></button>
-          <div class="ws2-dock-btn ws2-dock-count" style="display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;"><span>${this.foundWords.size}/${this.puzzle.words.length}</span>${this.bonusWords.size > 0 ? `<span style="color:#ffd400;">★${this.bonusWords.size}</span>` : '<span>Words</span>'}</div>
+          <button class="ws2-dock-btn ws2-dock-letter" data-act="letter">✨ Letter<span class="ws2-badge ${totalFreeLetters > 0 ? 'is-free' : 'is-ad'}" data-ref="letter-badge">${totalFreeLetters > 0 ? totalFreeLetters : 'AD'}</span></button>
+          <button class="ws2-dock-btn ws2-dock-hint" data-act="hint">💡 Word<span class="ws2-badge ${this.freeHints > 0 ? 'is-free' : 'is-ad'}" data-ref="hint-badge">${this.freeHints > 0 ? 'FREE' : 'AD'}</span></button>
+          <div class="ws2-dock-btn ws2-dock-count" data-ref="word-count" style="display:flex;align-items:center;justify-content:center;gap:4px;pointer-events:none;"><span>${this.foundWords.size}/${this.puzzle.words.length}</span>${this.save.bonusJar > 0 ? `<span style="color:#ffd400;">★${this.save.bonusJar}/3</span>` : ''}</div>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -425,8 +667,8 @@ export class WordSwipeEngine {
 
       const updateLine = (extraX?: number, extraY?: number) => {
         const pts = this.selectedIndices.map((i) => {
-          const ang = (i * Math.PI * 2) / n - Math.PI / 2;
-          return `${110 + Math.cos(ang) * 67},${110 + Math.sin(ang) * 67}`;
+          const p = this.wheelCenterPts[i];
+          return `${p.x},${p.y}`;
         });
         if (extraX !== undefined && extraY !== undefined) pts.push(`${extraX},${extraY}`);
         const str = pts.join(' ');
@@ -451,6 +693,7 @@ export class WordSwipeEngine {
         const node = (e.target as HTMLElement).closest<HTMLElement>('[data-idx]');
         if (!node) return;
         this.swiping = true;
+        this.wheelRectCache = wheel.getBoundingClientRect();
         this.rejectedWord = '';
         this.shakePreview = false;
         previewEl?.classList.remove('is-shake', 'is-error');
@@ -459,11 +702,18 @@ export class WordSwipeEngine {
       });
       wheel?.addEventListener('pointermove', (e) => {
         if (!this.swiping || !wheel) return;
-        const wr = wheel.getBoundingClientRect();
-        updateLine(e.clientX - wr.left, e.clientY - wr.top);
-        const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-        const node = el?.closest<HTMLElement>('[data-idx]');
-        if (node) pickNode(Number(node.dataset.idx));
+        const wr = this.wheelRectCache ?? wheel.getBoundingClientRect();
+        const lx = e.clientX - wr.left;
+        const ly = e.clientY - wr.top;
+        updateLine(lx, ly);
+        // Fast O(N) mathematical wheel hit-test (ZERO layout reflow / elementFromPoint!)
+        for (let i = 0; i < this.wheelCenterPts.length; i++) {
+          const pt = this.wheelCenterPts[i];
+          if (Math.hypot(lx - pt.x, ly - pt.y) <= 29) {
+            pickNode(i);
+            break;
+          }
+        }
       });
 
       play.addEventListener('click', (e) => {
@@ -471,6 +721,7 @@ export class WordSwipeEngine {
         if (!act) return;
         this.audio.unlock();
         if (act === 'home') {
+          this.stopBlitzTimer();
           this.view = 'home';
           this.render();
         } else if (act === 'levels') {
@@ -489,8 +740,9 @@ export class WordSwipeEngine {
             [this.letters[i], this.letters[j]] = [this.letters[j], this.letters[i]];
           }
           this.audio.click();
-          this.render();
-        } else if (act === 'hint') void this.revealHint();
+          this.syncPlayDom();
+        } else if (act === 'letter') void this.revealLetter();
+        else if (act === 'hint') void this.revealHint();
       });
     }
     this.renderModal();
@@ -554,7 +806,7 @@ export class WordSwipeEngine {
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
         const chosen = THEMES.find((t) => t.id === tid) ?? THEMES[0];
-        this.rootEl.style.setProperty('--ws2-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+        this.rootEl.style.setProperty('--ws2-bg-img', chosen.bgImage ? `url('${publicAssetUrl(chosen.bgImage)}')` : 'none');
         this.audio.setPalette(chosen.palette);
         this.persist();
         this.renderModal();
@@ -597,6 +849,28 @@ export class WordSwipeEngine {
         <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag across the glossy 3D letter gems to spell hidden words and fill every 3D candy tile row above! Discover extra Bonus Words for sparkle stars across ${TOTAL_WORD_LEVELS} unique levels.</p>
         <button class="ws2-btn-primary" data-close="1">Got It!</button>
       `;
+    } else if (this.modal === 'blitz-over') {
+      card.classList.add('ws2-modal-banner');
+      card.innerHTML = `
+        <div class="ws2-win-hero">
+          <div class="ws2-win-stars"><span class="ws2-win-star">⚡</span><span class="ws2-win-star">★</span><span class="ws2-win-star">⚡</span></div>
+          <h2 class="ws2-win-title">TIME'S UP!</h2>
+          <p class="ws2-win-sub">Score: ${this.blitzScore} • Best: ${this.save.blitzBest} • ${this.blitzCleared} Cleared</p>
+        </div>
+        <div class="ws2-win-body" style="display:flex;flex-direction:column;gap:8px;">
+          <button class="ws2-btn-primary" data-act="retry-blitz">⚡ Play Blitz Again</button>
+          <button class="ws2-btn-sec" data-act="go-home">Back to Home</button>
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+        if (act === 'retry-blitz') this.startBlitz();
+        else if (act === 'go-home') {
+          this.view = 'home';
+          this.modal = 'none';
+          this.render();
+        }
+      });
     } else if (this.modal === 'win') {
       card.classList.add('ws2-modal-banner');
       card.innerHTML = `
@@ -617,7 +891,7 @@ export class WordSwipeEngine {
     }
 
     bg.addEventListener('click', (e) => {
-      if ((e.target === bg && this.modal !== 'win') || (e.target as HTMLElement).closest('[data-close]')) {
+      if ((e.target === bg && this.modal !== 'win' && this.modal !== 'blitz-over') || (e.target as HTMLElement).closest('[data-close]')) {
         this.modal = 'none';
         this.renderModal();
       }
@@ -669,6 +943,7 @@ export class WordSwipeEngine {
   }
 
   destroy(): void {
+    this.stopBlitzTimer();
     if (this.vfxRaf !== null) {
       window.cancelAnimationFrame(this.vfxRaf);
       this.vfxRaf = null;

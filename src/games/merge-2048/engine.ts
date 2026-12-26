@@ -5,7 +5,7 @@ import { publicAssetUrl } from '../../sdk/assetUrl';
 import './merge-2048.css';
 
 type ThemeId = 'warm-cream' | 'pastel-pop' | 'neon-dark';
-type DifficultyId = 'easy' | 'classic' | 'master';
+type DifficultyId = 'easy' | 'classic' | 'master' | 'blitz';
 type ViewMode = 'home' | 'play';
 type ModalMode = 'none' | 'themes' | 'settings' | 'how' | 'gameover';
 
@@ -18,12 +18,14 @@ interface DiffSpec {
   fourChance: number;
   goal: number;
   scoreMult: number;
+  timedSec?: number;
   desc: string;
 }
 
 const DIFFICULTIES: readonly DiffSpec[] = [
   { id: 'easy', label: 'Easy 5×5', size: 5, fourChance: 0.1, goal: 2048, scoreMult: 1, desc: 'Spacious 5×5 board • Relaxed merges' },
   { id: 'classic', label: 'Classic 4×4', size: 4, fourChance: 0.14, goal: 2048, scoreMult: 1, desc: 'Iconic 4×4 challenge • Goal 2048' },
+  { id: 'blitz', label: 'Blitz 2m', size: 4, fourChance: 0.22, goal: 2048, scoreMult: 1.25, timedSec: 120, desc: '120s race • +4s on ≥64 merge • +10s on ≥256!' },
   { id: 'master', label: 'Master 4×4', size: 4, fourChance: 0.38, goal: 4096, scoreMult: 1.5, desc: 'Fast 4-spawns • Goal 4096 • 1.5× pts' },
 ];
 
@@ -85,10 +87,15 @@ export class Merge2048Engine {
   private size = 4;
   private grid: number[][] = [];
   private tileAnims: TileMoveAnim[] = [];
-  private prevGrid: number[][] | null = null;
-  private prevScore = 0;
+  private undoStack: { grid: number[][]; score: number }[] = [];
   private score = 0;
+  private mergeStreak = 0;
   private freeSmash = 1;
+  private freeSwap = 1;
+  private swapMode = false;
+  private swapFirst: { r: number; c: number } | null = null;
+  private blitzTimeLeft = 0;
+  private blitzInterval: number | null = null;
   private swipeStart: { x: number; y: number } | null = null;
 
   private boardEl: HTMLElement | null = null;
@@ -174,16 +181,17 @@ export class Merge2048Engine {
         const p = JSON.parse(raw) as Partial<SaveData>;
         const best = typeof p.bestScore === 'number' ? p.bestScore : 0;
         const diff: DifficultyId =
-          p.difficulty === 'easy' || p.difficulty === 'classic' || p.difficulty === 'master'
+          p.difficulty === 'easy' || p.difficulty === 'classic' || p.difficulty === 'master' || p.difficulty === 'blitz'
             ? p.difficulty
             : 'classic';
         const bestByDiff: Record<DifficultyId, number> = {
           easy: p.bestByDiff?.easy ?? 0,
           classic: p.bestByDiff?.classic ?? best,
           master: p.bestByDiff?.master ?? 0,
+          blitz: p.bestByDiff?.blitz ?? 0,
         };
         return {
-          bestScore: Math.max(best, bestByDiff.easy, bestByDiff.classic, bestByDiff.master),
+          bestScore: Math.max(best, bestByDiff.easy, bestByDiff.classic, bestByDiff.master, bestByDiff.blitz),
           bestByDiff,
           difficulty: diff,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'warm-cream',
@@ -197,7 +205,7 @@ export class Merge2048Engine {
     }
     return {
       bestScore: 0,
-      bestByDiff: { easy: 0, classic: 0, master: 0 },
+      bestByDiff: { easy: 0, classic: 0, master: 0, blitz: 0 },
       difficulty: 'classic',
       theme: 'warm-cream',
       muted: false,
@@ -214,20 +222,46 @@ export class Merge2048Engine {
     }
   }
 
+  private stopBlitzTimer(): void {
+    if (this.blitzInterval !== null) {
+      window.clearInterval(this.blitzInterval);
+      this.blitzInterval = null;
+    }
+  }
+
   private startGame(): void {
+    this.stopBlitzTimer();
     const diff = this.getDiff();
     this.size = diff.size;
     this.view = 'play';
     this.modal = 'none';
     this.score = 0;
-    this.prevGrid = null;
+    this.mergeStreak = 0;
+    this.undoStack = [];
     this.freeSmash = diff.id === 'easy' ? 2 : 1;
+    this.freeSwap = 1;
+    this.swapMode = false;
+    this.swapFirst = null;
+    this.blitzTimeLeft = diff.timedSec ?? 0;
     this.grid = Array.from({ length: this.size }, () => Array<number>(this.size).fill(0));
     this.tileAnims = [];
     this.spawnTile();
     this.spawnTile();
     this.syncStaticAnims();
     this.render();
+    if (diff.timedSec) {
+      this.blitzInterval = window.setInterval(() => {
+        if (this.view !== 'play' || this.modal !== 'none') return;
+        this.blitzTimeLeft = Math.max(0, this.blitzTimeLeft - 1);
+        this.syncGoalText();
+        if (this.blitzTimeLeft <= 0) {
+          this.stopBlitzTimer();
+          this.audio.fail();
+          this.modal = 'gameover';
+          this.renderModal();
+        }
+      }, 1000);
+    }
   }
 
   private syncStaticAnims(): void {
@@ -318,9 +352,12 @@ export class Merge2048Engine {
     }
 
     if (!changed) return;
-    this.prevGrid = snapshot;
-    this.prevScore = this.score;
-    const pts = Math.round(gained * diff.scoreMult);
+    this.undoStack.push({ grid: snapshot, score: this.score });
+    if (this.undoStack.length > 10) this.undoStack.shift();
+    if (gained > 0) this.mergeStreak += 1;
+    else this.mergeStreak = 0;
+    const streakMult = this.mergeStreak >= 2 ? Math.min(2.0, 1 + (this.mergeStreak - 1) * 0.15) : 1;
+    const pts = Math.round(gained * diff.scoreMult * streakMult);
     this.score += pts;
     if (this.score > (this.save.bestByDiff[diff.id] ?? 0)) {
       this.save.bestByDiff[diff.id] = this.score;
@@ -340,18 +377,26 @@ export class Merge2048Engine {
 
     if (pts > 0) {
       const topMerged = Math.max(0, ...anims.filter((a) => a.merged).map((a) => a.val));
+      // Blitz time bonus on big merges!
+      let timeBonusTxt = '';
+      if (diff.timedSec && topMerged >= 64) {
+        const addSec = topMerged >= 256 ? 10 : 4;
+        this.blitzTimeLeft += addSec;
+        timeBonusTxt = ` +${addSec}s`;
+      }
       this.audio.whoosh(true);
       this.audio.pop(Math.min(10, Math.floor(Math.log2(Math.max(2, gained)))));
       if (topMerged >= 64) this.audio.blast(topMerged >= 256 ? 1.1 : 0.72);
       if (topMerged >= 512) this.audio.fanfare();
       this.sdk.vibrate?.(topMerged >= 128 ? 'heavy' : gained >= 32 ? 'medium' : 'light');
+      const streakTxt = this.mergeStreak >= 3 ? ` 🔥×${this.mergeStreak}` : '';
       const label =
         topMerged >= 2048
-          ? `👑 ${topMerged} LEGEND! +${pts}`
+          ? `👑 ${topMerged} LEGEND! +${pts}${timeBonusTxt}`
           : topMerged >= 256
-            ? `✨ ${topMerged} MEGA! +${pts}`
-            : `+${pts}${gained >= 32 ? ' ✨' : ''}`;
-      this.spawnMergePopup(label, topMerged >= 128);
+            ? `✨ ${topMerged} MEGA! +${pts}${timeBonusTxt}`
+            : `+${pts}${streakTxt}${timeBonusTxt}`;
+      this.spawnMergePopup(label, topMerged >= 128 || this.mergeStreak >= 4);
       this.spawnMergedVfx(anims.filter((a) => a.merged));
       if (topMerged >= 64 && this.boardEl) {
         this.boardEl.classList.remove('is-shake');
@@ -394,12 +439,36 @@ export class Merge2048Engine {
   }
 
   private undo(): void {
-    if (!this.prevGrid) return;
-    this.grid = this.prevGrid;
-    this.score = this.prevScore;
-    this.prevGrid = null;
+    const prev = this.undoStack.pop();
+    if (!prev) return;
+    this.grid = prev.grid;
+    this.score = prev.score;
+    this.mergeStreak = 0;
+    this.swapMode = false;
+    this.swapFirst = null;
     this.syncStaticAnims();
     this.audio.click();
+    this.renderBoard();
+  }
+
+  private async armSwapBooster(): Promise<void> {
+    if (this.swapMode) {
+      this.swapMode = false;
+      this.swapFirst = null;
+      this.freeSwap += 1;
+      this.renderBoard();
+      return;
+    }
+    if (this.freeSwap <= 0) {
+      const res = await this.sdk.requestRewarded('merge_2048_swap');
+      if (res === 'dismissed') return;
+    } else {
+      this.freeSwap -= 1;
+    }
+    this.swapMode = true;
+    this.swapFirst = null;
+    this.audio.click();
+    this.spawnMergePopup('⇄ Tap 2 tiles to swap!', false);
     this.renderBoard();
   }
 
@@ -427,7 +496,10 @@ export class Merge2048Engine {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
     const activeTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-    this.rootEl.style.setProperty('--m2-bg-img', `url('${publicAssetUrl(activeTheme.bgImage)}')`);
+    this.rootEl.style.setProperty(
+      '--m2-bg-img',
+      activeTheme.bgImage ? `url('${publicAssetUrl(activeTheme.bgImage)}')` : 'none',
+    );
     const diff = this.getDiff();
 
     if (this.view === 'home') {
@@ -500,9 +572,10 @@ export class Merge2048Engine {
           <canvas data-ref="vfx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:12;"></canvas>
         </div>
         <div class="m2-dock">
-          <button class="m2-dock-btn m2-dock-undo" data-act="undo" data-ref="undo" ${!this.prevGrid ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>↩ Undo</button>
-          <button class="m2-dock-btn m2-dock-clear" data-act="clear">💥 Clear 2s/4s<span class="m2-badge ${this.freeSmash > 0 ? 'is-free' : 'is-ad'}">${this.freeSmash > 0 ? 'FREE' : 'AD'}</span></button>
-          <button class="m2-dock-btn m2-dock-restart" data-act="restart">↻ Restart</button>
+          <button class="m2-dock-btn m2-dock-undo" data-act="undo" data-ref="undo" ${this.undoStack.length === 0 ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>↩ Undo (${this.undoStack.length})</button>
+          <button class="m2-dock-btn m2-dock-clear" data-act="swap" data-ref="swap">⇄ Swap<span class="m2-badge ${this.freeSwap > 0 ? 'is-free' : 'is-ad'}">${this.freeSwap > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="m2-dock-btn m2-dock-clear" data-act="clear">💥 2s/4s<span class="m2-badge ${this.freeSmash > 0 ? 'is-free' : 'is-ad'}">${this.freeSmash > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="m2-dock-btn m2-dock-restart" data-act="restart">↻</button>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -517,6 +590,7 @@ export class Merge2048Engine {
         if (!act) return;
         this.audio.unlock();
         if (act === 'home') {
+          this.stopBlitzTimer();
           this.view = 'home';
           this.render();
         } else if (act === 'themes') {
@@ -526,12 +600,50 @@ export class Merge2048Engine {
           this.modal = 'settings';
           this.renderModal();
         } else if (act === 'undo') this.undo();
+        else if (act === 'swap') void this.armSwapBooster();
         else if (act === 'clear') void this.clearLowTiles();
         else if (act === 'restart') this.startGame();
       });
 
+      // Populate static board grid slots ONCE (never recreated on every swipe!)
+      if (this.boardEl) {
+        const totalCells = this.size * this.size;
+        this.boardEl.innerHTML = Array.from({ length: totalCells }, (_, idx) => {
+          const r = Math.floor(idx / this.size) + 1;
+          const c = (idx % this.size) + 1;
+          return `<div class="m2-cell" style="grid-row:${r};grid-column:${c};"></div>`;
+        }).join('');
+      }
+
       this.boardEl?.addEventListener('pointerdown', (e) => {
         this.audio.unlock();
+        if (this.swapMode) {
+          const tileEl = (e.target as HTMLElement).closest<HTMLElement>('.m2-tile');
+          if (tileEl && tileEl.dataset.r !== undefined && tileEl.dataset.c !== undefined) {
+            const r = Number(tileEl.dataset.r);
+            const c = Number(tileEl.dataset.c);
+            if (!this.swapFirst) {
+              this.swapFirst = { r, c };
+              this.audio.click();
+              this.renderBoard();
+            } else if (this.swapFirst.r === r && this.swapFirst.c === c) {
+              this.swapFirst = null;
+              this.renderBoard();
+            } else {
+              const a = this.swapFirst;
+              const tmp = this.grid[a.r][a.c];
+              this.grid[a.r][a.c] = this.grid[r][c];
+              this.grid[r][c] = tmp;
+              this.swapMode = false;
+              this.swapFirst = null;
+              this.syncStaticAnims();
+              this.audio.fanfare();
+              this.spawnMergePopup('⇄ SWAPPED!', false);
+              this.renderBoard();
+            }
+          }
+          return;
+        }
         this.swipeStart = { x: e.clientX, y: e.clientY };
       });
       this.boardEl?.addEventListener('pointerup', (e) => {
@@ -549,60 +661,90 @@ export class Merge2048Engine {
     this.renderModal();
   }
 
+  private syncGoalText(): void {
+    const diff = this.getDiff();
+    const maxTile = Math.max(0, ...this.grid.flat());
+    const goalEl = this.rootEl.querySelector<HTMLElement>('[data-ref="goal"]');
+    if (!goalEl) return;
+    if (diff.timedSec) {
+      const m = Math.floor(this.blitzTimeLeft / 60);
+      const s = String(this.blitzTimeLeft % 60).padStart(2, '0');
+      goalEl.textContent = `⏱️ ${m}:${s} • Top: ${maxTile || 2}${this.mergeStreak >= 2 ? ` • 🔥×${this.mergeStreak}` : ''}`;
+    } else {
+      goalEl.textContent =
+        maxTile >= diff.goal
+          ? `👑 ${diff.goal} Crowned • Top: ${maxTile}${this.mergeStreak >= 2 ? ` • 🔥×${this.mergeStreak}` : ''}`
+          : `${diff.label} • Goal: ${diff.goal} • Top: ${maxTile || 2}${this.mergeStreak >= 2 ? ` • 🔥×${this.mergeStreak}` : ''}`;
+    }
+  }
+
   private renderBoard(): void {
     if (!this.boardEl) return;
     const diff = this.getDiff();
     if (this.scoreEl) this.scoreEl.textContent = this.score.toLocaleString();
     if (this.bestEl) this.bestEl.textContent = (this.save.bestByDiff[diff.id] ?? 0).toLocaleString();
-    const maxTile = Math.max(0, ...this.grid.flat());
-    const goalEl = this.rootEl.querySelector<HTMLElement>('[data-ref="goal"]');
-    if (goalEl) {
-      goalEl.textContent =
-        maxTile >= diff.goal
-          ? `👑 ${diff.goal} Crowned • Top: ${maxTile}`
-          : `${diff.label} • Goal: ${diff.goal} • Top: ${maxTile || 2}`;
-    }
+    this.syncGoalText();
+
     const undoBtn = this.rootEl.querySelector<HTMLButtonElement>('[data-ref="undo"]');
     if (undoBtn) {
-      undoBtn.disabled = !this.prevGrid;
-      undoBtn.style.opacity = this.prevGrid ? '1' : '0.45';
-      undoBtn.style.cursor = this.prevGrid ? 'pointer' : 'not-allowed';
+      undoBtn.disabled = this.undoStack.length === 0;
+      undoBtn.textContent = `↩ Undo (${this.undoStack.length})`;
+      undoBtn.style.opacity = this.undoStack.length > 0 ? '1' : '0.45';
+      undoBtn.style.cursor = this.undoStack.length > 0 ? 'pointer' : 'not-allowed';
+    }
+    const swapBtn = this.rootEl.querySelector<HTMLButtonElement>('[data-ref="swap"]');
+    if (swapBtn) {
+      swapBtn.style.boxShadow = this.swapMode ? '0 0 0 3px #fde047' : '';
+      const badge = swapBtn.querySelector('.m2-badge');
+      if (badge) {
+        badge.textContent = this.freeSwap > 0 ? 'FREE' : 'AD';
+        badge.className = `m2-badge ${this.freeSwap > 0 ? 'is-free' : 'is-ad'}`;
+      }
     }
 
-    const totalCells = this.size * this.size;
-    const slotsHtml = Array.from({ length: totalCells }, (_, idx) => {
-      const r = Math.floor(idx / this.size) + 1;
-      const c = (idx % this.size) + 1;
-      return `<div class="m2-cell" style="grid-row:${r};grid-column:${c};"></div>`;
-    }).join('');
+    // Reuse existing static .m2-cell background slots — only swap out .m2-tile elements!
+    this.boardEl.querySelectorAll('.m2-tile').forEach((n) => n.remove());
     const list = this.tileAnims.length > 0 ? this.tileAnims : [];
     const is5 = this.size === 5;
-    const tilesHtml = list
-      .map((t) => {
-        const st = TILE_STYLES[t.val] ?? TILE_STYLES[4096];
-        const sz = is5
-          ? t.val >= 1024 ? '0.96rem' : t.val >= 128 ? '1.15rem' : '1.42rem'
-          : t.val >= 1024 ? '1.3rem' : t.val >= 128 ? '1.52rem' : '1.82rem';
-        const dc = t.fromC - t.c;
-        const dr = t.fromR - t.r;
-        const cls = [
-          'm2-tile',
-          'has-val',
-          t.val >= 1024 ? 'is-royal' : '',
-          dc !== 0 || dr !== 0 ? 'is-sliding' : '',
-          t.merged ? 'is-merged' : '',
-          t.spawned ? 'is-spawn' : '',
-        ]
-          .filter(Boolean)
-          .join(' ');
-        const shadow = st.glow
+    const frag = document.createDocumentFragment();
+    for (const t of list) {
+      const st = TILE_STYLES[t.val] ?? TILE_STYLES[4096];
+      const sz = is5
+        ? t.val >= 1024 ? '0.96rem' : t.val >= 128 ? '1.15rem' : '1.42rem'
+        : t.val >= 1024 ? '1.3rem' : t.val >= 128 ? '1.52rem' : '1.82rem';
+      const dc = t.fromC - t.c;
+      const dr = t.fromR - t.r;
+      const isPicked = this.swapFirst && this.swapFirst.r === t.r && this.swapFirst.c === t.c;
+      const cls = [
+        'm2-tile',
+        'has-val',
+        t.val >= 1024 ? 'is-royal' : '',
+        dc !== 0 || dr !== 0 ? 'is-sliding' : '',
+        t.merged ? 'is-merged' : '',
+        t.spawned ? 'is-spawn' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const shadow = isPicked
+        ? `0 0 0 4px #fde047, 0 5px 0 ${st.base}`
+        : st.glow
           ? `0 5px 0 ${st.base}, 0 0 18px ${st.glow}, inset 0 2px 0 rgba(255,255,255,0.65)`
           : `0 5px 0 ${st.base}, 0 8px 14px rgba(0,0,0,0.18), inset 0 2px 0 rgba(255,255,255,0.62)`;
-        const crown = t.val >= 2048 ? `<span class="m2-crown">👑</span>` : '';
-        return `<div class="${cls}" style="grid-row:${t.r + 1};grid-column:${t.c + 1};--dc:${dc};--dr:${dr};background:${st.grad};color:${st.fg};font-size:${sz};box-shadow:${shadow};">${crown}${t.val}</div>`;
-      })
-      .join('');
-    this.boardEl.innerHTML = slotsHtml + tilesHtml;
+      const div = document.createElement('div');
+      div.className = cls;
+      div.dataset.r = String(t.r);
+      div.dataset.c = String(t.c);
+      div.style.cssText = `grid-row:${t.r + 1};grid-column:${t.c + 1};--dc:${dc};--dr:${dr};background:${st.grad};color:${st.fg};font-size:${sz};box-shadow:${shadow};`;
+      if (t.val >= 2048) {
+        const cr = document.createElement('span');
+        cr.className = 'm2-crown';
+        cr.textContent = '👑';
+        div.appendChild(cr);
+      }
+      div.append(String(t.val));
+      frag.appendChild(div);
+    }
+    this.boardEl.appendChild(frag);
   }
 
   private renderModal(): void {
@@ -626,7 +768,10 @@ export class Merge2048Engine {
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
         const chosen = THEMES.find((t) => t.id === tid) ?? THEMES[0];
-        this.rootEl.style.setProperty('--m2-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+        this.rootEl.style.setProperty(
+          '--m2-bg-img',
+          chosen.bgImage ? `url('${publicAssetUrl(chosen.bgImage)}')` : 'none',
+        );
         this.audio.setPalette(chosen.palette);
         this.persist();
         this.renderModal();
@@ -766,6 +911,7 @@ export class Merge2048Engine {
   }
 
   destroy(): void {
+    this.stopBlitzTimer();
     if (this.vfxRaf !== null) {
       window.cancelAnimationFrame(this.vfxRaf);
       this.vfxRaf = null;

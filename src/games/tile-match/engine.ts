@@ -109,6 +109,8 @@ interface BoardTile {
   gy: number;
   layer: number;
   removed: boolean;
+  blocked: boolean;
+  mystery?: boolean;
 }
 
 interface TrayTile {
@@ -187,6 +189,7 @@ export class TileMatchEngine {
 
   private tiles: BoardTile[] = [];
   private tray: TrayTile[] = [];
+  private stash: TrayTile[] = [];
   private clearingTiles: ClearingTile[] = [];
   private undoStack: Array<{ boardId: number; trayId: number }> = [];
   private particles: PopParticle[] = [];
@@ -194,7 +197,15 @@ export class TileMatchEngine {
   private popups: MatchPopup[] = [];
   private clashVfx = new ClashVfxSystem();
   private combo = 0;
+  private bestCombo = 0;
+  private boostersUsed = 0;
+  private freeHints = 1;
+  private freeShuffles = 1;
+  private freeStashes = 1;
+  private starsByLevel: Record<number, number> = {};
   private reviveUsed = false;
+  private dirty = true;
+  private tileBodyCache = new Map<string, HTMLCanvasElement>();
 
   // Layout
   private width = 0;
@@ -218,6 +229,9 @@ export class TileMatchEngine {
   private homeLvlEl!: HTMLSpanElement;
   private hudLvlEl!: HTMLButtonElement;
   private undoBtn!: HTMLButtonElement;
+  private stashBtn!: HTMLButtonElement;
+  private hintBtn!: HTMLButtonElement;
+  private shuffleBtn!: HTMLButtonElement;
   private soundBtns: HTMLButtonElement[] = [];
   private toastEl: HTMLDivElement | null = null;
 
@@ -257,6 +271,7 @@ export class TileMatchEngine {
     this.sfxVolume = this.sdk.storage.get<number>('sfxVolume', 0.85);
     this.bgmVolume = this.sdk.storage.get<number>('bgmVolume', 0.45);
     this.localMuted = this.sdk.storage.get<boolean>('muted', false);
+    this.starsByLevel = this.sdk.storage.get<Record<number, number>>('starsByLevel', {});
 
     this.audio = new TileMatchAudio(
       () => this.sdk.isMuted() || this.localMuted,
@@ -414,9 +429,10 @@ export class TileMatchEngine {
   private applyTheme(): void {
     const t = this.getTheme();
     this.rootEl.style.background = t.cssBg;
-    this.rootEl.style.setProperty('--tm-bg-img', `url('${publicAssetUrl(t.bgImage)}')`);
+    this.rootEl.style.setProperty('--tm-bg-img', t.bgImage ? `url('${publicAssetUrl(t.bgImage)}')` : 'none');
     this.rootEl.classList.toggle('tm-dark', t.isDark);
     this.audio.setTheme(t.id);
+    this.dirty = true;
   }
 
   private buildDom(): void {
@@ -591,32 +607,31 @@ export class TileMatchEngine {
     this.undoBtn.innerHTML = '<span>↩</span><span>Undo</span>';
     this.undoBtn.addEventListener('click', this.onUndo);
 
-    const hintBtn = document.createElement('button');
-    hintBtn.type = 'button';
-    hintBtn.className = 'tm-dock-btn tm-dock-hint';
-    hintBtn.innerHTML = '<span>💡</span><span>Match 3</span>';
-    hintBtn.addEventListener('click', () => {
+    this.stashBtn = document.createElement('button');
+    this.stashBtn.type = 'button';
+    this.stashBtn.className = 'tm-dock-btn tm-dock-restart';
+    this.stashBtn.innerHTML = '<span>📥</span><span>Stash</span>';
+    this.stashBtn.addEventListener('click', () => {
+      void this.onTempStash();
+    });
+
+    this.hintBtn = document.createElement('button');
+    this.hintBtn.type = 'button';
+    this.hintBtn.className = 'tm-dock-btn tm-dock-hint';
+    this.hintBtn.innerHTML = '<span>💡</span><span>Match 3</span>';
+    this.hintBtn.addEventListener('click', () => {
       void this.onAutoMatchHint();
     });
 
-    const shuffleBtn = document.createElement('button');
-    shuffleBtn.type = 'button';
-    shuffleBtn.className = 'tm-dock-btn tm-dock-shuffle';
-    shuffleBtn.innerHTML = '<span>🔀</span><span>Shuffle</span>';
-    shuffleBtn.addEventListener('click', () => {
+    this.shuffleBtn = document.createElement('button');
+    this.shuffleBtn.type = 'button';
+    this.shuffleBtn.className = 'tm-dock-btn tm-dock-shuffle';
+    this.shuffleBtn.innerHTML = '<span>🔀</span><span>Shuffle</span>';
+    this.shuffleBtn.addEventListener('click', () => {
       void this.onShuffle();
     });
 
-    const restartBtn = document.createElement('button');
-    restartBtn.type = 'button';
-    restartBtn.className = 'tm-dock-btn tm-dock-restart';
-    restartBtn.innerHTML = '<span>↻</span><span>Restart</span>';
-    restartBtn.addEventListener('click', () => {
-      this.audio.playTap();
-      this.loadLevel(this.currentLevel);
-    });
-
-    dock.append(this.undoBtn, hintBtn, shuffleBtn, restartBtn);
+    dock.append(this.undoBtn, this.stashBtn, this.hintBtn, this.shuffleBtn);
     this.playEl.append(hud, this.stageEl, dock);
 
     this.resultHost = document.createElement('div');
@@ -678,13 +693,20 @@ export class TileMatchEngine {
     this.currentLevel = Math.max(1, level);
     this.playState = 'playing';
     this.tray = [];
+    this.stash = [];
     this.clearingTiles = [];
     this.undoStack = [];
     this.particles = [];
     this.rings = [];
     this.popups = [];
     this.combo = 0;
+    this.bestCombo = 0;
+    this.boostersUsed = 0;
+    this.freeHints = 1;
+    this.freeShuffles = 1;
+    this.freeStashes = 1;
     this.reviveUsed = false;
+    this.dirty = true;
     this.resultHost.innerHTML = '';
 
     this.sdk.storage.set('currentLevel', this.currentLevel);
@@ -701,7 +723,23 @@ export class TileMatchEngine {
       gy: t.gy,
       layer: t.layer,
       removed: false,
+      blocked: false,
+      mystery: false,
     }));
+    this.refreshBlockedCache(false);
+
+    // Starting Level 4+, turn ~18% of covered lower-layer tiles into Mystery '?' tiles that reveal when uncovered!
+    if (this.currentLevel >= 4) {
+      let mCount = 0;
+      const maxMystery = Math.min(12, 3 + Math.floor(this.currentLevel / 3));
+      for (const t of this.tiles) {
+        if (mCount >= maxMystery) break;
+        if (t.blocked && (t.id * 7 + this.currentLevel) % 5 === 0) {
+          t.mystery = true;
+          mCount++;
+        }
+      }
+    }
 
     this.hudLvlEl.textContent = `Lv ${this.currentLevel} • ${this.currentLevelName}`;
     this.homeLvlEl.textContent = `Level ${this.currentLevel} / ${TOTAL_TILE_MATCH_LEVELS}`;
@@ -709,19 +747,41 @@ export class TileMatchEngine {
     this.computeLayout();
   }
 
-  private isTileBlocked(tile: BoardTile): boolean {
-    if (tile.removed) return true;
-    for (const other of this.tiles) {
-      if (other.removed || other.layer <= tile.layer) continue;
-      if (Math.abs(other.gx - tile.gx) < 2 && Math.abs(other.gy - tile.gy) < 2) {
-        return true;
+  private refreshBlockedCache(animateReveal = true): void {
+    const active = this.tiles.filter((t) => !t.removed);
+    for (const tile of active) {
+      let blk = false;
+      for (const other of active) {
+        if (other.layer <= tile.layer) continue;
+        if (Math.abs(other.gx - tile.gx) < 2 && Math.abs(other.gy - tile.gy) < 2) {
+          blk = true;
+          break;
+        }
+      }
+      const wasMystery = tile.mystery;
+      tile.blocked = blk;
+      if (!blk && wasMystery) {
+        tile.mystery = false;
+        if (animateReveal) {
+          const p = this.getTilePos(tile);
+          this.spawnBurst(p.x + this.tileW / 2, p.y + this.tileH / 2, '#a78bfa', 10);
+        }
       }
     }
-    return false;
+    this.dirty = true;
+  }
+
+  private isTileBlocked(tile: BoardTile): boolean {
+    return tile.removed || tile.blocked;
   }
 
   private syncControls(): void {
     this.undoBtn.disabled = this.undoStack.length === 0 || this.playState !== 'playing';
+    this.stashBtn.disabled =
+      this.playState !== 'playing' || this.tray.length === 0 || this.stash.length >= 3;
+    this.stashBtn.innerHTML = `<span>📥</span><span>Stash${this.freeStashes > 0 ? ' (1)' : ''}</span>`;
+    this.hintBtn.innerHTML = `<span>💡</span><span>Match 3${this.freeHints > 0 ? ' (1)' : ''}</span>`;
+    this.shuffleBtn.innerHTML = `<span>🔀</span><span>Shuffle${this.freeShuffles > 0 ? ' (1)' : ''}</span>`;
   }
 
   private handleResize(): void {
@@ -762,8 +822,10 @@ export class TileMatchEngine {
     const boardW = colsSpan * this.tileW;
     const boardH = rowsSpan * this.tileH;
     this.boardOriginX = (this.width - boardW) / 2;
-    this.boardOriginY = Math.max(22, (this.trayRect.y - boardH) / 2 + 10);
+    this.boardOriginY = Math.max(18, (this.trayRect.y - boardH) / 2 - 6);
+    this.tileBodyCache.clear();
     this.recomputeTrayTargets();
+    this.dirty = true;
   }
 
   private getTilePos(tile: BoardTile): { x: number; y: number } {
@@ -799,9 +861,21 @@ export class TileMatchEngine {
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
 
+    // Hit-test Temp Stash floating rack above tray first!
+    if (this.stash.length > 0 && this.tray.length < TRAY_CAPACITY) {
+      const stashRects = this.getStashTileRects();
+      for (let i = 0; i < stashRects.length; i++) {
+        const sr = stashRects[i];
+        if (px >= sr.x && px <= sr.x + sr.w && py >= sr.y && py <= sr.y + sr.h) {
+          this.pickFromStash(i);
+          return;
+        }
+      }
+    }
+
     // Hit-test from highest layer down
     const candidates = this.tiles
-      .filter((t) => !t.removed && !this.isTileBlocked(t))
+      .filter((t) => !t.removed && !t.blocked)
       .sort((a, b) => b.layer - a.layer);
 
     for (const tile of candidates) {
@@ -818,9 +892,69 @@ export class TileMatchEngine {
     }
   };
 
+  private getStashTileRects(): { x: number; y: number; w: number; h: number }[] {
+    const slotW = (this.trayRect.w - 16) / TRAY_CAPACITY;
+    const drawW = Math.min(slotW - 4, this.tileW * 0.78);
+    const drawH = drawW * 1.1;
+    const gap = 8;
+    const totalW = this.stash.length * drawW + Math.max(0, this.stash.length - 1) * gap;
+    const sx = (this.width - totalW) / 2;
+    const sy = this.trayRect.y - drawH - 12;
+    return this.stash.map((_, i) => ({ x: sx + i * (drawW + gap), y: sy, w: drawW, h: drawH }));
+  }
+
+  private pickFromStash(idx: number): void {
+    if (this.tray.length >= TRAY_CAPACITY) return;
+    const rects = this.getStashTileRects();
+    const sr = rects[idx];
+    const [item] = this.stash.splice(idx, 1);
+    if (!item) return;
+    item.startX = sr?.x ?? item.x;
+    item.startY = sr?.y ?? item.y;
+    item.x = item.startX;
+    item.y = item.startY;
+    item.flightT = 0;
+    this.audio.playTilePick();
+    let insertIdx = this.tray.length;
+    for (let i = this.tray.length - 1; i >= 0; i--) {
+      if (this.tray[i].typeId === item.typeId) {
+        insertIdx = i + 1;
+        break;
+      }
+    }
+    this.tray.splice(insertIdx, 0, item);
+    this.recomputeTrayTargets();
+    this.syncControls();
+    this.dirty = true;
+    this.resolveTrayMatches();
+  }
+
+  private async onTempStash(): Promise<void> {
+    if (this.playState !== 'playing' || this.tray.length === 0 || this.stash.length >= 3) return;
+    if (this.freeStashes <= 0) {
+      const res = await this.sdk.requestRewarded('tile_match_stash');
+      if (this.destroyed || res === 'dismissed') return;
+    } else {
+      this.freeStashes -= 1;
+    }
+    this.boostersUsed++;
+    const canMove = Math.min(3 - this.stash.length, this.tray.length);
+    const moved = this.tray.splice(this.tray.length - canMove, canMove);
+    for (const m of moved) {
+      this.stash.push(m);
+    }
+    this.undoStack = [];
+    this.recomputeTrayTargets();
+    this.syncControls();
+    this.dirty = true;
+    this.audio.playShuffle();
+    this.showToast(`Stashed ${moved.length} tile${moved.length > 1 ? 's' : ''} — tap anytime to return!`);
+  }
+
   private pickTile(tile: BoardTile, startX: number, startY: number): void {
     if (this.tray.length >= TRAY_CAPACITY) return;
     tile.removed = true;
+    this.refreshBlockedCache(true);
     this.audio.playTilePick();
     this.sdk.vibrate?.('light');
 
@@ -873,6 +1007,7 @@ export class TileMatchEngine {
         this.undoStack = this.undoStack.filter((u) => !removedTrayIds.has(u.trayId));
 
         this.combo++;
+        if (this.combo > this.bestCombo) this.bestCombo = this.combo;
         this.audio.playMatch(this.combo);
         this.sdk.vibrate?.('medium');
         const slotW = (this.trayRect.w - 16) / TRAY_CAPACITY;
@@ -918,8 +1053,8 @@ export class TileMatchEngine {
         this.recomputeTrayTargets();
         this.syncControls();
 
-        // Check win
-        if (this.tiles.every((t) => t.removed) && this.tray.length === 0) {
+        // Check win (board + tray + stash all cleared!)
+        if (this.tiles.every((t) => t.removed) && this.tray.length === 0 && this.stash.length === 0) {
           this.handleWin();
         }
         return;
@@ -939,6 +1074,7 @@ export class TileMatchEngine {
     if (trayIdx !== -1) this.tray.splice(trayIdx, 1);
     const boardTile = this.tiles.find((t) => t.id === last.boardId);
     if (boardTile) boardTile.removed = false;
+    this.refreshBlockedCache(false);
     this.audio.playUndo();
     this.recomputeTrayTargets();
     this.syncControls();
@@ -946,17 +1082,28 @@ export class TileMatchEngine {
 
   private async onAutoMatchHint(): Promise<void> {
     if (this.playState !== 'playing') return;
-    const res = await this.sdk.requestRewarded('tile_match_hint');
-    if (this.destroyed || res === 'dismissed') return;
+    if (this.freeHints <= 0) {
+      const res = await this.sdk.requestRewarded('tile_match_hint');
+      if (this.destroyed || res === 'dismissed') return;
+    } else {
+      this.freeHints -= 1;
+    }
+    this.boostersUsed++;
 
     // Pick a type that exists in tray (or any remaining type) and clear a full triple
     const remaining = this.tiles.filter((t) => !t.removed);
-    if (remaining.length === 0) return;
+    if (remaining.length === 0 && this.stash.length === 0) return;
     const targetType =
-      this.tray.length > 0 ? this.tray[0].typeId : remaining[0].typeId;
+      this.tray.length > 0
+        ? this.tray[0].typeId
+        : this.stash.length > 0
+          ? this.stash[0].typeId
+          : remaining[0].typeId;
 
     const fromTray = this.tray.filter((t) => t.typeId === targetType);
-    const need = Math.max(0, 3 - fromTray.length);
+    let need = Math.max(0, 3 - fromTray.length);
+    const fromStash = this.stash.filter((t) => t.typeId === targetType).slice(0, need);
+    need = Math.max(0, need - fromStash.length);
     const fromBoard = remaining.filter((t) => t.typeId === targetType).slice(0, need);
 
     let removedFromTray = 0;
@@ -967,6 +1114,8 @@ export class TileMatchEngine {
       }
       return true;
     });
+    const stashIds = new Set(fromStash.map((s) => s.id));
+    this.stash = this.stash.filter((s) => !stashIds.has(s.id));
     for (const bt of fromBoard) {
       bt.removed = true;
       const p = this.getTilePos(bt);
@@ -974,20 +1123,26 @@ export class TileMatchEngine {
     }
 
     this.undoStack = [];
+    this.refreshBlockedCache(true);
     this.audio.playMatch(2);
     this.recomputeTrayTargets();
     this.syncControls();
     this.showToast('Matched 3 tiles!');
 
-    if (this.tiles.every((t) => t.removed) && this.tray.length === 0) {
+    if (this.tiles.every((t) => t.removed) && this.tray.length === 0 && this.stash.length === 0) {
       this.handleWin();
     }
   }
 
   private async onShuffle(): Promise<void> {
     if (this.playState !== 'playing') return;
-    const res = await this.sdk.requestRewarded('tile_match_shuffle');
-    if (this.destroyed || res === 'dismissed') return;
+    if (this.freeShuffles <= 0) {
+      const res = await this.sdk.requestRewarded('tile_match_shuffle');
+      if (this.destroyed || res === 'dismissed') return;
+    } else {
+      this.freeShuffles -= 1;
+    }
+    this.boostersUsed++;
 
     const remaining = this.tiles.filter((t) => !t.removed);
     const types = remaining.map((t) => t.typeId);
@@ -1000,12 +1155,20 @@ export class TileMatchEngine {
     remaining.forEach((t, idx) => {
       t.typeId = types[idx];
     });
+    this.dirty = true;
+    this.syncControls();
     this.audio.playShuffle();
     this.showToast('Board shuffled!');
   }
 
   private handleWin(): void {
     this.playState = 'won';
+    const earnedStars = this.boostersUsed === 0 ? 3 : this.boostersUsed <= 2 ? 2 : 1;
+    const prevS = this.starsByLevel[this.currentLevel] ?? 0;
+    if (earnedStars > prevS) {
+      this.starsByLevel[this.currentLevel] = earnedStars;
+      this.sdk.storage.set('starsByLevel', this.starsByLevel);
+    }
     const nextLevel = this.currentLevel + 1;
     if (nextLevel > this.unlockedLevel) {
       this.unlockedLevel = nextLevel;
@@ -1021,9 +1184,9 @@ export class TileMatchEngine {
     card.className = 'tm-card tm-card-banner';
     card.innerHTML = `
       <div class="tm-res-hero is-win">
-        <div class="tm-res-stars">${[0, 1, 2].map((i) => `<span class="tm-res-star" style="--d:${i * 110}ms">★</span>`).join('')}</div>
+        <div class="tm-res-stars">${[0, 1, 2].map((i) => `<span class="tm-res-star" style="--d:${i * 110}ms;${i >= earnedStars ? 'opacity:0.28;filter:grayscale(1);' : ''}">★</span>`).join('')}</div>
         <h2 class="tm-res-title">LEVEL ${this.currentLevel} CLEARED!</h2>
-        <p class="tm-res-sub">${this.currentLevelName} Mastered</p>
+        <p class="tm-res-sub">${this.currentLevelName} • Best Streak ×${Math.max(1, this.bestCombo)}</p>
       </div>
     `;
     const body = document.createElement('div');
@@ -1131,6 +1294,7 @@ export class TileMatchEngine {
       const bt = this.tiles.find((t) => t.id === item.fromBoardId);
       if (bt) bt.removed = false;
     }
+    this.refreshBlockedCache(false);
     this.recomputeTrayTargets();
     this.syncControls();
     this.audio.playShuffle();
@@ -1255,7 +1419,12 @@ export class TileMatchEngine {
         cell.type = 'button';
         cell.className = `tm-level-cell${i === this.currentLevel ? ' is-current' : ''}`;
         cell.disabled = i > this.unlockedLevel;
-        cell.textContent = i > this.unlockedLevel ? '🔒' : String(i);
+        const st = this.starsByLevel[i] ?? 0;
+        cell.style.flexDirection = 'column';
+        cell.innerHTML =
+          i > this.unlockedLevel
+            ? '🔒'
+            : `<span>${i}</span>${st > 0 ? `<span style="font-size:0.54rem;line-height:1;color:#f59e0b;">${'★'.repeat(st)}</span>` : ''}`;
         cell.addEventListener('click', () => {
           this.closeModal();
           this.loadLevel(i);
@@ -1360,9 +1529,11 @@ export class TileMatchEngine {
     this.lastTs = now;
     const sec = dt / 1000;
 
-    if (this.viewMode === 'play') {
+    if (this.viewMode === 'play' && this.activeModal === 'none') {
+      let needsRender = this.dirty || this.tray.length >= TRAY_CAPACITY - 2;
       for (const item of this.tray) {
         if (item.flightT < 1) {
+          needsRender = true;
           item.flightT = Math.min(1, item.flightT + dt / 195);
           const t = item.flightT;
           const ease = 1 - Math.pow(1 - t, 3.2);
@@ -1371,13 +1542,25 @@ export class TileMatchEngine {
           item.y = item.startY + (item.targetY - item.startY) * ease - arcLift;
           item.bounceScale = t > 0.78 ? 1 + Math.sin(((t - 0.78) / 0.22) * Math.PI) * 0.14 : 1 + Math.sin(t * Math.PI) * 0.08;
         } else {
-          // True frame-rate-independent iOS spring damping (identically smooth at 60Hz, 120Hz & 144Hz!)
           const kPos = 1 - Math.exp(-18 * sec);
           const kScale = 1 - Math.exp(-15 * sec);
-          item.x += (item.targetX - item.x) * kPos;
-          item.y += (item.targetY - item.y) * kPos;
-          item.bounceScale += (1 - item.bounceScale) * kScale;
+          const dx = item.targetX - item.x;
+          const dy = item.targetY - item.y;
+          const ds = 1 - item.bounceScale;
+          if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25 || Math.abs(ds) > 0.005) {
+            needsRender = true;
+            item.x += dx * kPos;
+            item.y += dy * kPos;
+            item.bounceScale += ds * kScale;
+          } else {
+            item.x = item.targetX;
+            item.y = item.targetY;
+            item.bounceScale = 1;
+          }
         }
+      }
+      if (this.clearingTiles.length > 0 || this.particles.length > 0 || this.rings.length > 0 || this.popups.length > 0 || this.clashVfx.hasActive()) {
+        needsRender = true;
       }
       for (let i = this.clearingTiles.length - 1; i >= 0; i--) {
         this.clearingTiles[i].progress += dt / 240;
@@ -1404,7 +1587,10 @@ export class TileMatchEngine {
         if (this.popups[i].life >= this.popups[i].maxLife) this.popups.splice(i, 1);
       }
       this.clashVfx.update(sec);
-      this.render();
+      if (needsRender) {
+        this.dirty = false;
+        this.render();
+      }
     }
 
     this.rafId = requestAnimationFrame(this.tick);
@@ -1425,8 +1611,30 @@ export class TileMatchEngine {
 
     for (const tile of sorted) {
       const pos = this.getTilePos(tile);
-      const blocked = this.isTileBlocked(tile);
-      this.drawTile(ctx, pos.x, pos.y, this.tileW, this.tileH, tile.typeId, blocked);
+      this.drawTile(ctx, pos.x, pos.y, this.tileW, this.tileH, tile.typeId, tile.blocked, Boolean(tile.mystery));
+    }
+
+    // Floating Golden Temp Stash Rack above the tray when tiles are stashed!
+    if (this.stash.length > 0) {
+      const rects = this.getStashTileRects();
+      const pad = 7;
+      const rx = rects[0].x - pad;
+      const ry = rects[0].y - pad;
+      const rw = rects[rects.length - 1].x + rects[0].w - rects[0].x + pad * 2;
+      const rh = rects[0].h + pad * 2;
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 14, 48, 0.72)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, rw, rh, 14);
+      ctx.fill();
+      ctx.stroke();
+      for (let i = 0; i < this.stash.length; i++) {
+        const sr = rects[i];
+        this.drawTile(ctx, sr.x, sr.y, sr.w, sr.h, this.stash[i].typeId, false, false);
+      }
+      ctx.restore();
     }
 
     // Draw 7-slot Borderless Sculpted Clash Wood/Ivory Tray!
@@ -1583,6 +1791,61 @@ export class TileMatchEngine {
     ctx.restore();
   }
 
+  private getCachedTileBody(w: number, h: number, blocked: boolean): HTMLCanvasElement {
+    const rw = Math.round(w);
+    const rh = Math.round(h);
+    const key = `${rw}x${rh}:${blocked ? 1 : 0}`;
+    const hit = this.tileBodyCache.get(key);
+    if (hit) return hit;
+
+    const depth = Math.max(7, Math.round(rh * 0.125));
+    const r = Math.max(10, rw * 0.25);
+    const off = document.createElement('canvas');
+    const pad = 4;
+    off.width = Math.round((rw + pad * 2) * this.dpr);
+    off.height = Math.round((rh + depth + pad * 2 + 4) * this.dpr);
+    const octx = off.getContext('2d')!;
+    octx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    const x = pad;
+    const y = pad;
+    octx.fillStyle = blocked ? 'rgba(12, 16, 36, 0.2)' : 'rgba(12, 16, 36, 0.34)';
+    octx.beginPath();
+    octx.roundRect(x + 1.5, y + depth + 3, rw, rh, r);
+    octx.fill();
+
+    const wallGrad = octx.createLinearGradient(x, y + rh - 4, x, y + rh + depth);
+    wallGrad.addColorStop(0, blocked ? '#9890a6' : '#dfd2b8');
+    wallGrad.addColorStop(0.55, blocked ? '#736c82' : '#c2ae8b');
+    wallGrad.addColorStop(1, blocked ? '#544e63' : '#967f5c');
+    octx.fillStyle = wallGrad;
+    octx.beginPath();
+    octx.roundRect(x, y + depth, rw, rh, r);
+    octx.fill();
+
+    const faceGrad = octx.createLinearGradient(x, y, x, y + rh);
+    faceGrad.addColorStop(0, blocked ? '#dcd8e2' : '#ffffff');
+    faceGrad.addColorStop(0.65, blocked ? '#c7c1d1' : '#fcf8ee');
+    faceGrad.addColorStop(1, blocked ? '#b0a9bd' : '#ede2cb');
+    octx.fillStyle = faceGrad;
+    octx.beginPath();
+    octx.roundRect(x, y, rw, rh, r);
+    octx.fill();
+
+    if (!blocked) {
+      const glaze = octx.createLinearGradient(x, y + 1.5, x, y + rh * 0.38);
+      glaze.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      glaze.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      octx.fillStyle = glaze;
+      octx.beginPath();
+      octx.roundRect(x + 4, y + 2, rw - 8, rh * 0.34, [r - 3, r - 3, r, r]);
+      octx.fill();
+    }
+
+    this.tileBodyCache.set(key, off);
+    return off;
+  }
+
   private drawTile(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -1590,7 +1853,8 @@ export class TileMatchEngine {
     w: number,
     h: number,
     typeId: number,
-    blocked: boolean
+    blocked: boolean,
+    mystery = false,
   ): void {
     const idx = typeId % TILE_TYPES.length;
     const def = TILE_TYPES[idx];
@@ -1598,65 +1862,36 @@ export class TileMatchEngine {
     const depth = Math.max(7, Math.round(h * 0.125));
 
     ctx.save();
-    // 1. Soft 3D Ambient Occlusion Drop Shadow
-    ctx.fillStyle = blocked ? 'rgba(12, 16, 36, 0.2)' : 'rgba(12, 16, 36, 0.34)';
-    ctx.beginPath();
-    ctx.roundRect(x + 1.5, y + depth + 3, w, h, r);
-    ctx.fill();
+    // 1. Pre-baked offscreen 3D Porcelain Tile Body (ZERO per-frame gradient allocations!)
+    const body = this.getCachedTileBody(w, h, blocked);
+    const pad = 4;
+    ctx.drawImage(body, x - pad, y - pad, body.width / this.dpr, body.height / this.dpr);
 
-    // 2. Thick 3D Extruded Warm Porcelain / Tinted Mahjong Clay Base
-    const wallGrad = ctx.createLinearGradient(x, y + h - 4, x, y + h + depth);
-    wallGrad.addColorStop(0, blocked ? '#9890a6' : '#dfd2b8');
-    wallGrad.addColorStop(0.55, blocked ? '#736c82' : '#c2ae8b');
-    wallGrad.addColorStop(1, blocked ? '#544e63' : '#967f5c');
-    ctx.fillStyle = wallGrad;
-    ctx.beginPath();
-    ctx.roundRect(x, y + depth, w, h, r);
-    ctx.fill();
-
-    // 3. Sculpted Borderless Glossy Ivory Porcelain Cushion Face (zero harsh neon border!)
-    const faceGrad = ctx.createLinearGradient(x, y, x, y + h);
-    faceGrad.addColorStop(0, blocked ? '#dcd8e2' : '#ffffff');
-    faceGrad.addColorStop(0.65, blocked ? '#c7c1d1' : '#fcf8ee');
-    faceGrad.addColorStop(1, blocked ? '#b0a9bd' : '#ede2cb');
-    ctx.fillStyle = faceGrad;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fill();
-
-    // 4. Soft Color-Coded Inner Radial Cushion Glow (helps instant eye-scan without harsh rim!)
-    const wellGrad = ctx.createRadialGradient(
-      x + w * 0.5,
-      y + h * 0.5,
-      w * 0.04,
-      x + w * 0.5,
-      y + h * 0.52,
-      w * 0.48
-    );
-    wellGrad.addColorStop(0, '#ffffff');
-    wellGrad.addColorStop(0.68, def.tint);
-    wellGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = wellGrad;
-    ctx.globalAlpha = blocked ? 0.38 : 0.78;
-    ctx.beginPath();
-    ctx.roundRect(x + 3, y + 3, w - 6, h - 7, Math.max(7, r - 3));
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // 5. Crisp Top Specular Ceramic Glaze Catchlight
-    if (!blocked) {
-      const glaze = ctx.createLinearGradient(x, y + 1.5, x, y + h * 0.38);
-      glaze.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-      glaze.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = glaze;
+    if (mystery && blocked) {
+      // Face-down Indigo Crystal Mystery '?' Tile — reveals cleanly once uncovered!
+      ctx.fillStyle = 'rgba(79, 70, 229, 0.72)';
       ctx.beginPath();
-      ctx.roundRect(x + 4, y + 2, w - 8, h * 0.34, [r - 3, r - 3, r, r]);
+      ctx.roundRect(x + 3, y + 3, w - 6, h - 6, Math.max(7, r - 2));
       ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.font = `900 ${Math.round(w * 0.48)}px Fredoka, Nunito, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', x + w / 2, y + h / 2 + 1);
+      ctx.restore();
+      return;
     }
 
-    // 6. Genuine Blender 5.3 Cycles 3D Model Icon (ZERO per-tile shadowBlur — 20x faster!)
+    // 2. Soft Color-Coded Inner Tint Cushion (fast flat alpha fill instead of radial gradient!)
+    ctx.fillStyle = def.tint;
+    ctx.globalAlpha = blocked ? 0.3 : 0.62;
+    ctx.beginPath();
+    ctx.roundRect(x + 4, y + 4, w - 8, h - 8, Math.max(6, r - 3));
+    ctx.fill();
+
+    // 3. Genuine Blender 5.3 Cycles 3D Model Icon
     const sprite = TILE_ICON_SPRITES[idx];
-    ctx.globalAlpha = blocked ? 0.42 : 1;
+    ctx.globalAlpha = blocked ? 0.44 : 1;
     if (sprite && sprite.complete && sprite.naturalWidth > 0) {
       const iconSize = Math.min(w, h) * 0.84;
       const ix = x + (w - iconSize) / 2;
@@ -1669,7 +1904,7 @@ export class TileMatchEngine {
       ctx.fillText(def.icon, x + w / 2, y + h / 2 + 1.5);
     }
 
-    // 7. Rich 3D Covered-Layer Dim Shade
+    // 4. Rich 3D Covered-Layer Dim Shade
     if (blocked) {
       ctx.globalAlpha = 1;
       ctx.beginPath();

@@ -98,6 +98,7 @@ type Car = ParkingCarDef;
 interface SaveData {
   level: number;
   unlockedLevel: number;
+  starsByLevel: Record<number, number>;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -138,6 +139,9 @@ export class ParkingJamEngine {
   private selectedCarIdx = 0;
   private bumpCarId: number | null = null;
   private bumpTimer: number | null = null;
+  private freeHints = 2;
+  private freeTows = 1;
+  private towMode = false;
 
   private canvas: HTMLCanvasElement | null = null;
   private scene3d: ParkingJamScene3D | null = null;
@@ -218,6 +222,7 @@ export class ParkingJamEngine {
         return {
           level: lvl,
           unlockedLevel: unlocked,
+          starsByLevel: p.starsByLevel && typeof p.starsByLevel === 'object' ? p.starsByLevel : {},
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'toy-city',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -227,7 +232,7 @@ export class ParkingJamEngine {
     } catch {
       // ignore
     }
-    return { level: 1, unlockedLevel: 1, theme: 'toy-city', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return { level: 1, unlockedLevel: 1, starsByLevel: {}, theme: 'toy-city', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
   }
 
   private persist(): void {
@@ -250,9 +255,132 @@ export class ParkingJamEngine {
     this.exitZoom = 0;
     this.moves = 0;
     this.selectedCarIdx = 0;
+    this.freeHints = 2;
+    this.freeTows = 1;
+    this.towMode = false;
     this.view = 'play';
     this.modal = 'none';
     this.render();
+  }
+
+  /** Fast bounded BFS finding the optimal next car slide toward escaping the Red Sports Car. */
+  private findOptimalHintMove(): { carId: number; nr: number; nc: number } | null {
+    const heroIdx = this.cars.findIndex((c) => c.hero);
+    if (heroIdx < 0) return null;
+    const n = this.cars.length;
+    const initPos = this.cars.map((c) => (c.dir === 'h' ? c.c : c.r));
+    const encode = (pos: number[]) => pos.join(',');
+    const visited = new Set<string>([encode(initPos)]);
+    const queue: { pos: number[]; firstMove: { idx: number; val: number } | null }[] = [
+      { pos: initPos, firstMove: null },
+    ];
+    let head = 0;
+    const grid = new Int8Array(36);
+
+    while (head < queue.length && head < 4500) {
+      const cur = queue[head++];
+      if (cur.pos[heroIdx] + this.cars[heroIdx].len === 6) {
+        if (!cur.firstMove) return null;
+        const car = this.cars[cur.firstMove.idx];
+        return {
+          carId: car.id,
+          nr: car.dir === 'v' ? cur.firstMove.val : car.r,
+          nc: car.dir === 'h' ? cur.firstMove.val : car.c,
+        };
+      }
+      grid.fill(-1);
+      for (let i = 0; i < n; i++) {
+        const car = this.cars[i];
+        const p = cur.pos[i];
+        for (let k = 0; k < car.len; k++) {
+          const r = car.dir === 'v' ? p + k : car.r;
+          const c = car.dir === 'h' ? p + k : car.c;
+          grid[r * 6 + c] = i;
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const car = this.cars[i];
+        const p = cur.pos[i];
+        for (const step of [-1, 1]) {
+          let np = p + step;
+          while (np >= 0 && np + car.len <= 6) {
+            const checkR = car.dir === 'v' ? (step > 0 ? np + car.len - 1 : np) : car.r;
+            const checkC = car.dir === 'h' ? (step > 0 ? np + car.len - 1 : np) : car.c;
+            if (grid[checkR * 6 + checkC] !== -1) break;
+            const nextPos = cur.pos.slice();
+            nextPos[i] = np;
+            const key = encode(nextPos);
+            if (!visited.has(key)) {
+              visited.add(key);
+              queue.push({
+                pos: nextPos,
+                firstMove: cur.firstMove ?? { idx: i, val: np },
+              });
+            }
+            np += step;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private async useHint(): Promise<void> {
+    if (this.exitRaf !== null) return;
+    const best = this.findOptimalHintMove();
+    if (!best) return;
+    if (this.freeHints <= 0) {
+      const res = await this.sdk.requestRewarded('parking_jam_hint');
+      if (res === 'dismissed') return;
+    } else {
+      this.freeHints -= 1;
+    }
+    const car = this.cars.find((c) => c.id === best.carId);
+    if (!car) return;
+    this.history.push(this.cars.map((x) => ({ ...x })));
+    car.r = best.nr;
+    car.c = best.nc;
+    this.moves += 1;
+    this.updateMovesHud();
+    this.syncBoosterDock();
+    this.audio.carSlideStep(car.len >= 3);
+    this.scene3d?.spawnBumpSparks(car.c + 0.5, car.r + 0.5);
+    this.sdk.vibrate?.('medium');
+    this.draw();
+    this.checkWin();
+  }
+
+  private async armTowBooster(): Promise<void> {
+    if (this.exitRaf !== null) return;
+    if (this.towMode) {
+      this.towMode = false;
+      this.freeTows += 1;
+      this.syncBoosterDock();
+      return;
+    }
+    if (this.freeTows <= 0) {
+      const res = await this.sdk.requestRewarded('parking_jam_tow');
+      if (res === 'dismissed') return;
+    } else {
+      this.freeTows -= 1;
+    }
+    this.towMode = true;
+    this.audio.click();
+    this.syncBoosterDock();
+    if (this.movesEl) this.movesEl.textContent = '🚁 Tap any blocking car to Tow Lift!';
+  }
+
+  private syncBoosterDock(): void {
+    const hintBadge = this.rootEl.querySelector<HTMLElement>('[data-act="hint"] .pj-badge');
+    if (hintBadge) {
+      hintBadge.textContent = this.freeHints > 0 ? String(this.freeHints) : 'AD';
+    }
+    const towBtn = this.rootEl.querySelector<HTMLElement>('[data-act="tow"]');
+    if (towBtn) {
+      towBtn.style.boxShadow = this.towMode ? '0 0 0 3px #fde047' : '';
+      const towBadge = towBtn.querySelector<HTMLElement>('.pj-badge');
+      if (towBadge) towBadge.textContent = this.freeTows > 0 ? 'FREE' : 'AD';
+    }
   }
 
   private getSlideBounds(car: Car): { min: number; max: number } {
@@ -346,6 +474,11 @@ export class ParkingJamEngine {
     const hero = this.cars.find((c) => c.hero);
     if (hero && hero.c + hero.len === 6 && this.exitRaf === null) {
       this.clearedLevel = this.save.level;
+      const earnedStars = this.moves <= this.parMoves + 2 ? 3 : this.moves <= this.parMoves + 6 ? 2 : 1;
+      const prevStars = this.save.starsByLevel[this.clearedLevel] ?? 0;
+      if (earnedStars > prevStars) {
+        this.save.starsByLevel[this.clearedLevel] = earnedStars;
+      }
       this.audio.heroEscapeFanfare();
       this.scene3d?.spawnExitCelebration();
       this.sdk.vibrate?.('success');
@@ -396,12 +529,12 @@ export class ParkingJamEngine {
       home.className = 'pj-home';
       const heroSrc = publicAssetUrl('models/parking-jam/hero.png');
       const pct = Math.min(100, Math.round((this.save.unlockedLevel / TOTAL_PARKING_LEVELS) * 100));
+      const totalStars = Object.values(this.save.starsByLevel).reduce((s, v) => s + v, 0);
       const chapter = Math.floor((this.save.level - 1) / 30) + 1;
-      const curTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
       home.innerHTML = `
         <div class="pj-top">
           <button class="pj-hub-btn" data-act="hub">${SVG_BACK}<span>PocketGames</span></button>
-          <div class="pj-chapter-chip">Ch. ${chapter} • ${curTheme.name}</div>
+          <div class="pj-chapter-chip">Ch. ${chapter} • ⭐ ${totalStars}</div>
           <button class="pj-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
         </div>
         <div class="pj-hero">
@@ -470,8 +603,9 @@ export class ParkingJamEngine {
         <div class="pj-board-wrap"><canvas class="pj-canvas" data-ref="canvas"></canvas></div>
         <div class="pj-dock">
           <button class="pj-dock-btn is-undo" data-act="undo"><span>↩</span><span>Undo</span></button>
-          <button class="pj-dock-btn is-reset" data-act="reset"><span>↻</span><span>Reset</span></button>
-          <button class="pj-dock-btn is-skip" data-act="skip"><span>⏭</span><span>Skip</span><span class="pj-badge">AD</span></button>
+          <button class="pj-dock-btn is-reset" data-act="hint"><span>💡</span><span>Hint</span><span class="pj-badge">${this.freeHints > 0 ? this.freeHints : 'AD'}</span></button>
+          <button class="pj-dock-btn is-skip" data-act="tow"><span>🚁</span><span>Tow</span><span class="pj-badge">${this.freeTows > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="pj-dock-btn is-reset" data-act="reset"><span>↻</span></button>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -507,19 +641,9 @@ export class ParkingJamEngine {
             this.audio.undo();
             this.draw();
           }
-        } else if (act === 'reset') this.startLevel();
-        else if (act === 'skip') {
-          void this.sdk.requestRewarded('parking_jam_skip').then((res) => {
-            if (res !== 'dismissed') {
-              this.save.level += 1;
-              if (this.save.level > this.save.unlockedLevel) {
-                this.save.unlockedLevel = this.save.level;
-              }
-              this.persist();
-              this.startLevel();
-            }
-          });
-        }
+        } else if (act === 'hint') void this.useHint();
+        else if (act === 'tow') void this.armTowBooster();
+        else if (act === 'reset') this.startLevel();
       });
 
       if (this.canvas) {
@@ -542,6 +666,24 @@ export class ParkingJamEngine {
               }
               return false;
             });
+          }
+          if (hit && this.towMode) {
+            if (hit.hero) {
+              this.audio.carBump(false, true);
+              this.triggerBump(hit.id);
+              return;
+            }
+            this.towMode = false;
+            this.history.push(this.cars.map((x) => ({ ...x })));
+            this.scene3d.spawnBumpSparks(hit.c + 0.5, hit.r + 0.5);
+            this.cars = this.cars.filter((c) => c.id !== hit!.id);
+            this.audio.heroEscapeFanfare();
+            this.sdk.vibrate?.('heavy');
+            this.updateMovesHud();
+            this.syncBoosterDock();
+            this.draw();
+            this.checkWin();
+            return;
           }
           if (hit && boardPt) {
             const idx = this.cars.indexOf(hit);
@@ -639,6 +781,7 @@ export class ParkingJamEngine {
 
   private renderModal(): void {
     this.rootEl.querySelector('.pj-modal-backdrop')?.remove();
+    this.scene3d?.setRenderPaused(this.modal !== 'none');
     if (this.modal === 'none') return;
     const bg = document.createElement('div');
     bg.className = 'pj-modal-backdrop';
@@ -661,7 +804,9 @@ export class ParkingJamEngine {
         const lv = start + idx;
         const unlocked = lv <= this.save.unlockedLevel;
         const active = lv === this.save.level;
-        return `<button class="pj-lvl-cell ${active ? 'is-active' : ''}" ${unlocked ? `data-lv="${lv}"` : 'disabled'} style="padding:9px 4px;font-size:0.82rem;opacity:${unlocked ? '1' : '0.42'};">${unlocked ? lv : '🔒'}</button>`;
+        const st = this.save.starsByLevel[lv] ?? 0;
+        const starsHtml = unlocked && st > 0 ? `<div style="font-size:0.55rem;line-height:1;color:#fbbf24;margin-top:2px;">${'★'.repeat(st)}</div>` : '';
+        return `<button class="pj-lvl-cell ${active ? 'is-active' : ''}" ${unlocked ? `data-lv="${lv}"` : 'disabled'} style="padding:7px 4px;font-size:0.82rem;opacity:${unlocked ? '1' : '0.42'};display:flex;flex-direction:column;align-items:center;justify-content:center;"><span>${unlocked ? lv : '🔒'}</span>${starsHtml}</button>`;
       }).join('');
       card.innerHTML = `
         <div class="pj-modal-head"><h2 class="pj-modal-title">Select Level (${TOTAL_PARKING_LEVELS})</h2><button class="pj-close" data-close="1">✕</button></div>

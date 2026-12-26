@@ -110,16 +110,23 @@ export class StackTowerEngine {
   private maxRunStreak = 0;
   private wasNewBest = false;
   private perfectTextTimer = 0;
+  private perfectBannerText = '';
   private cameraLayer = 0;
   private towerBounce = 0;
   private animTime = 0;
   private revived = false;
+  private freeSlowMo = 1;
+  private slowMoDrops = 0;
+  private bonusGem: { x: number; z: number; layer: number } | null = null;
+  private gemsCollected = 0;
 
   private canvas: HTMLCanvasElement | null = null;
   private scene3d: StackTowerScene3D | null = null;
   private scoreEl: HTMLElement | null = null;
   private bestHudEl: HTMLElement | null = null;
   private streakMeterEl: HTMLElement | null = null;
+  private milestoneEl: HTMLElement | null = null;
+  private slowMoBtnEl: HTMLButtonElement | null = null;
   private perfectEl: HTMLElement | null = null;
   private resizeObs: ResizeObserver | null = null;
   private w = 320;
@@ -178,6 +185,11 @@ export class StackTowerEngine {
         if (act === 'confirm') {
           this.audio.unlock();
           this.dropSlab();
+          return true;
+        }
+        if (act === 'x') {
+          this.audio.unlock();
+          void this.activateSlowMo();
           return true;
         }
         return false;
@@ -259,9 +271,14 @@ export class StackTowerEngine {
     this.maxRunStreak = 0;
     this.wasNewBest = false;
     this.perfectTextTimer = 0;
+    this.perfectBannerText = '';
     this.towerBounce = 0;
     this.cameraLayer = 0;
     this.revived = false;
+    this.freeSlowMo = 1;
+    this.slowMoDrops = 0;
+    this.bonusGem = null;
+    this.gemsCollected = 0;
     this.speed = diff.baseSpeed;
     this.chunks = [];
     this.waves = [];
@@ -276,6 +293,7 @@ export class StackTowerEngine {
 
   private spawnNextGlider(): void {
     const prev = this.stack[this.stack.length - 1];
+    const nextLayer = prev.layer + 1;
     this.activeAxis = this.stack.length % 2 === 1 ? 'x' : 'z';
     this.activeDir = this.stack.length % 4 <= 1 ? 1 : -1;
     const travel = Math.max(125, Math.max(this.activeW, this.activeD) * 1.15);
@@ -286,6 +304,45 @@ export class StackTowerEngine {
       this.activeX = prev.x;
       this.activeZ = prev.z - this.activeDir * travel;
     }
+    // Spawn a hovering 3D golden Bonus Gem every 4th layer!
+    if (nextLayer >= 4 && nextLayer % 4 === 0) {
+      this.bonusGem = { x: prev.x, z: prev.z, layer: nextLayer };
+    } else {
+      this.bonusGem = null;
+    }
+  }
+
+  private async activateSlowMo(): Promise<void> {
+    if (this.slowMoDrops > 0 || this.modal !== 'none') return;
+    if (this.freeSlowMo <= 0) {
+      const res = await this.sdk.requestRewarded('stack_tower_slowmo');
+      if (res === 'dismissed') return;
+    } else {
+      this.freeSlowMo -= 1;
+    }
+    this.slowMoDrops = 3;
+    this.audio.perfectSnap(3, false);
+    this.syncSlowMoBtn();
+  }
+
+  private syncSlowMoBtn(): void {
+    if (!this.slowMoBtnEl) return;
+    if (this.slowMoDrops > 0) {
+      this.slowMoBtnEl.textContent = `⏱️ ${this.slowMoDrops}`;
+      this.slowMoBtnEl.style.boxShadow = '0 0 0 3px #38bdf8';
+    } else {
+      this.slowMoBtnEl.textContent = this.freeSlowMo > 0 ? '⏱️' : '⏱️AD';
+      this.slowMoBtnEl.style.boxShadow = '';
+    }
+  }
+
+  private updateMilestoneHud(): void {
+    if (!this.milestoneEl) return;
+    const milestones = [10, 20, 35, 50, 75, 100, 150];
+    const nextTarget = milestones.find((m) => m > this.score) ?? Math.ceil((this.score + 25) / 25) * 25;
+    const prevTarget = [...milestones].reverse().find((m) => m <= this.score) ?? 0;
+    const pct = Math.min(100, Math.round(((this.score - prevTarget) / Math.max(1, nextTarget - prevTarget)) * 100));
+    this.milestoneEl.innerHTML = `<span style="font-size:0.65rem;font-weight:900;opacity:0.9;">🎯 Goal ${nextTarget} (${pct}%)${this.gemsCollected > 0 ? ` • 💎 ${this.gemsCollected}` : ''}</span>`;
   }
 
   private dropSlab(): void {
@@ -297,12 +354,19 @@ export class StackTowerEngine {
 
     const delta = this.activeAxis === 'x' ? this.activeX - prev.x : this.activeZ - prev.z;
     const prevSpan = this.activeAxis === 'x' ? prev.w : prev.d;
+    const isFever = this.perfectStreak >= 5;
+    const effTol = isFever ? diff.perfectTol * 1.35 : diff.perfectTol;
+    let placedSlab: IsoSlab | null = null;
 
-    if (Math.abs(delta) <= diff.perfectTol) {
+    if (Math.abs(delta) <= effTol) {
       // PERFECT 3D SNAP!
       this.perfectStreak += 1;
       if (this.perfectStreak > this.maxRunStreak) this.maxRunStreak = this.perfectStreak;
       this.perfectTextTimer = 1;
+      this.perfectBannerText =
+        this.perfectStreak >= 5
+          ? `🌈 FEVER 2× (×${this.perfectStreak})!`
+          : `PERFECT ×${this.perfectStreak}!`;
       let newW = prev.w;
       let newD = prev.d;
       const isGrowth = this.perfectStreak >= 4;
@@ -310,14 +374,14 @@ export class StackTowerEngine {
         if (this.activeAxis === 'x') newW = Math.min(diff.baseSize, prev.w + 8);
         else newD = Math.min(diff.baseSize, prev.d + 8);
       }
-      const placed: IsoSlab = { x: prev.x, z: prev.z, w: newW, d: newD, hue, layer: nextLayer };
-      this.stack.push(placed);
+      placedSlab = { x: prev.x, z: prev.z, w: newW, d: newD, hue, layer: nextLayer };
+      this.stack.push(placedSlab);
       this.activeW = newW;
       this.activeD = newD;
 
-      this.waves.push({ x: placed.x, z: placed.z, w: placed.w, d: placed.d, layer: nextLayer, life: 0, maxLife: 0.58 });
+      this.waves.push({ x: placedSlab.x, z: placedSlab.z, w: placedSlab.w, d: placedSlab.d, layer: nextLayer, life: 0, maxLife: 0.58 });
       this.scene3d?.triggerSlabPop(nextLayer, true, isGrowth);
-      this.scene3d?.spawnPerfectBurst(placed.x, placed.z, nextLayer, isGrowth);
+      this.scene3d?.spawnPerfectBurst(placedSlab.x, placedSlab.z, nextLayer, isGrowth);
       this.audio.perfectSnap(this.perfectStreak, isGrowth);
       this.sdk.vibrate?.('medium');
     } else {
@@ -354,7 +418,8 @@ export class StackTowerEngine {
 
       if (this.activeAxis === 'x') {
         const newX = prev.x + delta / 2;
-        this.stack.push({ x: newX, z: prev.z, w: overlap, d: prev.d, hue, layer: nextLayer });
+        placedSlab = { x: newX, z: prev.z, w: overlap, d: prev.d, hue, layer: nextLayer };
+        this.stack.push(placedSlab);
         this.activeW = overlap;
         const seamX = newX + dirSign * (overlap / 2);
         const chunkX = newX + dirSign * (overlap / 2 + cutSpan / 2);
@@ -378,7 +443,8 @@ export class StackTowerEngine {
         });
       } else {
         const newZ = prev.z + delta / 2;
-        this.stack.push({ x: prev.x, z: newZ, w: prev.w, d: overlap, hue, layer: nextLayer });
+        placedSlab = { x: prev.x, z: newZ, w: prev.w, d: overlap, hue, layer: nextLayer };
+        this.stack.push(placedSlab);
         this.activeD = overlap;
         const seamZ = newZ + dirSign * (overlap / 2);
         const chunkZ = newZ + dirSign * (overlap / 2 + cutSpan / 2);
@@ -406,10 +472,31 @@ export class StackTowerEngine {
       this.sdk.vibrate?.('light');
     }
 
+    if (this.slowMoDrops > 0) {
+      this.slowMoDrops -= 1;
+      this.syncSlowMoBtn();
+    }
+
+    // Check 3D Floating Bonus Gem capture (+3 points + golden burst!)
+    let ptsGained = this.perfectStreak >= 5 ? 2 : 1;
+    if (this.bonusGem && placedSlab && this.bonusGem.layer === nextLayer) {
+      const dx = Math.abs(this.bonusGem.x - placedSlab.x);
+      const dz = Math.abs(this.bonusGem.z - placedSlab.z);
+      if (dx <= placedSlab.w * 0.55 && dz <= placedSlab.d * 0.55) {
+        this.gemsCollected += 1;
+        ptsGained += 3;
+        this.perfectTextTimer = 1;
+        this.perfectBannerText = '💎 GEM BONUS +3!';
+        this.scene3d?.spawnPerfectBurst(this.bonusGem.x, this.bonusGem.z, nextLayer, true);
+        this.audio.perfectSnap(Math.max(4, this.perfectStreak), true);
+      }
+      this.bonusGem = null;
+    }
+
     this.towerBounce = 1;
-    this.score += 1;
+    this.score += ptsGained;
     this.audio.setTowerHeight(this.score);
-    this.speed = Math.min(diff.maxSpeed, diff.baseSpeed + this.score * diff.speedStep);
+    this.speed = Math.min(diff.maxSpeed, diff.baseSpeed + this.stack.length * diff.speedStep);
     if (this.score > (this.save.bestByDiff[diff.id] ?? 0)) {
       this.save.bestByDiff[diff.id] = this.score;
       this.wasNewBest = true;
@@ -427,6 +514,7 @@ export class StackTowerEngine {
       window.setTimeout(() => this.scoreEl?.classList.remove('is-pop'), 140);
     }
     this.updateStreakHud();
+    this.updateMilestoneHud();
     if (this.bestHudEl) this.bestHudEl.textContent = `🏆 ${this.save.bestByDiff[diff.id]}`;
     const hint = this.rootEl.querySelector<HTMLElement>('[data-ref="hint"]');
     if (hint && this.score >= 2) hint.style.opacity = '0';
@@ -441,14 +529,14 @@ export class StackTowerEngine {
       this.streakMeterEl.innerHTML = '';
       return;
     }
-    const filled = Math.min(4, this.perfectStreak);
+    const isFever = this.perfectStreak >= 5;
     const isGrowth = this.perfectStreak >= 4;
-    const dots = [1, 2, 3, 4]
-      .map((n) => `<span class="st-streak-dot ${n <= filled ? 'is-on' : ''}"></span>`)
+    const dots = [1, 2, 3, 4, 5]
+      .map((n) => `<span class="st-streak-dot ${n <= Math.min(5, this.perfectStreak) ? 'is-on' : ''}"></span>`)
       .join('');
     this.streakMeterEl.classList.add('is-active');
     this.streakMeterEl.classList.toggle('is-growth', isGrowth);
-    this.streakMeterEl.innerHTML = `<span>${isGrowth ? '✨ GROWING ×' + this.perfectStreak : '🔥 STREAK ×' + this.perfectStreak}</span><span class="st-streak-dots">${dots}</span>`;
+    this.streakMeterEl.innerHTML = `<span>${isFever ? '🌈 FEVER 2× ×' + this.perfectStreak : isGrowth ? '✨ GROWING ×' + this.perfectStreak : '🔥 STREAK ×' + this.perfectStreak}</span><span class="st-streak-dots">${dots}</span>`;
   }
 
   private render(): void {
@@ -531,12 +619,14 @@ export class StackTowerEngine {
             <span class="st-hud-best" data-ref="best">🏆 ${this.save.bestByDiff[diff.id] ?? 0}</span>
           </div>
           <div class="st-top-right">
+            <button class="st-icon-btn" data-act="slowmo" data-ref="slowmo" aria-label="Slow-Mo Focus" title="Slow-Mo Focus (3 drops)">⏱️</button>
             <button class="st-icon-btn st-btn-theme" data-act="themes" aria-label="Themes" title="Themes">🎨</button>
             <button class="st-icon-btn" data-act="settings" aria-label="Settings">${SVG_SETTINGS}</button>
           </div>
         </div>
         <div class="st-score-cluster">
           <div class="st-score-hero" data-ref="score">${this.score}</div>
+          <div data-ref="milestone" style="margin-top:-2px;"></div>
           <div class="st-streak-meter" data-ref="streak"></div>
         </div>
         <div class="st-perfect-callout" data-ref="perfect"></div>
@@ -548,8 +638,12 @@ export class StackTowerEngine {
       this.scoreEl = play.querySelector('[data-ref="score"]');
       this.bestHudEl = play.querySelector('[data-ref="best"]');
       this.streakMeterEl = play.querySelector('[data-ref="streak"]');
+      this.milestoneEl = play.querySelector('[data-ref="milestone"]');
+      this.slowMoBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="slowmo"]');
       this.perfectEl = play.querySelector('[data-ref="perfect"]');
       this.updateStreakHud();
+      this.updateMilestoneHud();
+      this.syncSlowMoBtn();
 
       play.addEventListener('click', (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -557,6 +651,8 @@ export class StackTowerEngine {
           this.stopLoop();
           this.view = 'home';
           this.render();
+        } else if (act === 'slowmo') {
+          void this.activateSlowMo();
         } else if (act === 'themes') {
           this.modal = 'themes';
           this.renderModal();
@@ -748,8 +844,11 @@ export class StackTowerEngine {
       const dt = Math.min(0.033, Math.max(0.001, (now - this.lastTs) / 1000));
       this.lastTs = now;
       if (!this.paused) {
-        this.update(dt);
-        this.draw(dt);
+        const idleBehindModal = this.modal !== 'none' && this.chunks.length === 0 && this.waves.length === 0;
+        if (!idleBehindModal) {
+          this.update(dt);
+          this.draw(dt);
+        }
       }
       this.rafId = window.requestAnimationFrame(tick);
     };
@@ -771,12 +870,13 @@ export class StackTowerEngine {
     if (this.modal === 'none') {
       const prev = this.stack[this.stack.length - 1];
       const maxOff = Math.max(135, Math.max(this.activeW, this.activeD) * 1.2);
+      const effSpeed = this.slowMoDrops > 0 ? this.speed * 0.55 : this.speed;
       if (this.activeAxis === 'x') {
-        this.activeX += this.activeDir * this.speed * dt;
+        this.activeX += this.activeDir * effSpeed * dt;
         if (this.activeX > prev.x + maxOff) this.activeDir = -1;
         if (this.activeX < prev.x - maxOff) this.activeDir = 1;
       } else {
-        this.activeZ += this.activeDir * this.speed * dt;
+        this.activeZ += this.activeDir * effSpeed * dt;
         if (this.activeZ > prev.z + maxOff) this.activeDir = -1;
         if (this.activeZ < prev.z - maxOff) this.activeDir = 1;
       }
@@ -832,6 +932,8 @@ export class StackTowerEngine {
           timer: this.perfectTextTimer,
           streak: this.perfectStreak,
         },
+        bonusGem: this.bonusGem,
+        feverMode: this.perfectStreak >= 5,
       },
       dt,
     );
@@ -840,7 +942,7 @@ export class StackTowerEngine {
       if (this.perfectTextTimer > 0) {
         const popScale = 1 + Math.sin(this.perfectTextTimer * Math.PI) * 0.18;
         const lift = (1 - this.perfectTextTimer) * 24;
-        this.perfectEl.textContent = `PERFECT ×${this.perfectStreak}!`;
+        this.perfectEl.textContent = this.perfectBannerText || `PERFECT ×${this.perfectStreak}!`;
         this.perfectEl.style.opacity = String(Math.min(1, this.perfectTextTimer * 1.6));
         this.perfectEl.style.transform = `translate(-50%, ${-lift}px) scale(${popScale})`;
       } else {

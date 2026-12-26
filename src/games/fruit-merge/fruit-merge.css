@@ -312,6 +312,62 @@
   display: block;
 }
 
+.fm-order-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--fm-card);
+  border: 1.5px solid var(--fm-card-border);
+}
+
+.fm-order-pill {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #fde047;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-fever-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 88px;
+}
+
+.fm-fever-ic {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.fm-fever-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow: hidden;
+}
+
+.fm-fever-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 0.22s ease;
+}
+
+.fm-fever-fill.is-fever {
+  background: linear-gradient(90deg, #ff2ba6, #ffd400, #00f5d4);
+}
+
+.fm-dock-btn.is-armed {
+  box-shadow: 0 0 0 3px #fde047, 0 8px 18px rgba(250, 204, 21, 0.45) !important;
+  transform: scale(1.04);
+}
+
 .fm-evo-bar {
   display: flex;
   align-items: center;
@@ -357,7 +413,7 @@
 
 .fm-dock {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr 1fr 48px;
   gap: 8px;
 }
 
@@ -710,6 +766,62 @@
 
 .fm-next-box {
   background: linear-gradient(180deg, #00c6ff 0%, #0072e5 100%);
+}
+
+.fm-order-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--fm-card);
+  border: 1.5px solid var(--fm-card-border);
+}
+
+.fm-order-pill {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #fde047;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-fever-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 88px;
+}
+
+.fm-fever-ic {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.fm-fever-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow: hidden;
+}
+
+.fm-fever-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 0.22s ease;
+}
+
+.fm-fever-fill.is-fever {
+  background: linear-gradient(90deg, #ff2ba6, #ffd400, #00f5d4);
+}
+
+.fm-dock-btn.is-armed {
+  box-shadow: 0 0 0 3px #fde047, 0 8px 18px rgba(250, 204, 21, 0.45) !important;
+  transform: scale(1.04);
 }
 
 .fm-evo-bar {

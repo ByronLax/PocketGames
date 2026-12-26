@@ -2,6 +2,9 @@ export const BUBBLE_COLS = 9;
 export const BUBBLE_ROWS = 11;
 export const TOTAL_BUBBLE_LEVELS = 120;
 export const RAINBOW_COLOR = 99; // Wild rainbow bubble that matches ANY adjacent color!
+export const BOMB_COLOR = 98;    // Explosive 2-ring Bomb Bubble!
+export const ZAP_COLOR = 97;     // Electric Lightning Row-Clear Bubble!
+export const STONE_COLOR = 96;   // Heavy Stone Blocker (drop via avalanche or blast!)
 
 export interface BubbleLevelDef {
   level: number;
@@ -188,21 +191,35 @@ export function generateBubbleLevel(levelNum: number): BubbleLevelDef {
     }
   }
 
-  // Place 1-2 shiny Rainbow Wild Bubbles on levels >= 5 to create exhilarating chain clears!
-  if (safe >= 5) {
-    const candidates: [number, number][] = [];
-    for (let r = 1; r < fillRows; r++) {
-      for (let c = 1; c < BUBBLE_COLS - 1; c++) {
-        if (grid[r][c] >= 0) candidates.push([r, c]);
-      }
+  // Place exciting Special Bubbles (Bomb lvl 3+, Lightning Row lvl 4+, Rainbow lvl 5+, Stone Blockers lvl 6+)!
+  const candidates: [number, number][] = [];
+  for (let r = 1; r < fillRows; r++) {
+    for (let c = 1; c < BUBBLE_COLS - 1; c++) {
+      if (grid[r][c] >= 0) candidates.push([r, c]);
     }
-    if (candidates.length > 0) {
-      const [rr, rc] = candidates[Math.floor(rng() * candidates.length)];
-      grid[rr][rc] = RAINBOW_COLOR;
-      if (safe % 5 === 0 && candidates.length > 4) {
-        const [rr2, rc2] = candidates[Math.floor(rng() * candidates.length)];
-        grid[rr2][rc2] = RAINBOW_COLOR;
-      }
+  }
+  const pickUnique = (): [number, number] | null => {
+    if (candidates.length === 0) return null;
+    const idx = Math.floor(rng() * candidates.length);
+    return candidates.splice(idx, 1)[0];
+  };
+  if (safe >= 3) {
+    const pos = pickUnique();
+    if (pos) grid[pos[0]][pos[1]] = BOMB_COLOR;
+  }
+  if (safe >= 4) {
+    const pos = pickUnique();
+    if (pos) grid[pos[0]][pos[1]] = ZAP_COLOR;
+  }
+  if (safe >= 5) {
+    const pos = pickUnique();
+    if (pos) grid[pos[0]][pos[1]] = RAINBOW_COLOR;
+  }
+  if (safe >= 6) {
+    const stoneCount = Math.min(3, 1 + Math.floor((safe - 6) / 10));
+    for (let s = 0; s < stoneCount; s++) {
+      const pos = pickUnique();
+      if (pos) grid[pos[0]][pos[1]] = STONE_COLOR;
     }
   }
 

@@ -90,6 +90,8 @@ export class WaterSortEngine {
   private levelDifficulty: LevelDifficulty = 'normal';
   private levelIsMystery = false;
   private levelBonusCoins = 0;
+  private isDailyChallenge = false;
+  private lockedTubeIndex: number | null = null;
   private revealedFrom: number[] | null = null;
   private history: Array<{ tubes: Tube[]; revealedFrom: number[] | null }> = [];
   private moves = 0;
@@ -491,9 +493,7 @@ export class WaterSortEngine {
   private applyThemeBackground(): void {
     const bg = getBgTheme(this.selectedBg);
     this.rootEl.style.background = bg.cssGradient;
-    if (bg.bgImage) {
-      this.rootEl.style.setProperty('--ws-bg-img', `url('${publicAssetUrl(bg.bgImage)}')`);
-    }
+    this.rootEl.style.setProperty('--ws-bg-img', bg.bgImage ? `url('${publicAssetUrl(bg.bgImage)}')` : 'none');
     this.rootEl.classList.toggle('ws-theme-light', Boolean(bg.isLight));
     this.audio.setTheme(bg.id);
     this.refreshHeroBottles();
@@ -608,16 +608,16 @@ export class WaterSortEngine {
       this.audio.playTap();
       this.openModal('levels');
     });
+    const dailyTile = this.createLobbyTile(WS_ICONS.sparkles, 'Daily +50', () => {
+      this.audio.playSelect();
+      this.startDailyAlchemist();
+    });
     const themesTile = this.createLobbyTile(WS_ICONS.themes, 'Themes', () => {
       this.audio.playTap();
       this.openModal('themes');
     });
-    const howToTile = this.createLobbyTile(WS_ICONS.howto, 'How to Play', () => {
-      this.audio.playTap();
-      this.openModal('howto');
-    });
 
-    secondaryRow.append(levelsTile, themesTile, howToTile);
+    secondaryRow.append(dailyTile, levelsTile, themesTile);
     actions.append(playCta, secondaryRow);
 
     home.append(top, hero, actions);
@@ -821,7 +821,7 @@ export class WaterSortEngine {
       this.homeModeChipEl.classList.remove('is-challenge');
     }
 
-    this.hudLevelTextEl.textContent = `Level ${this.currentLevel}`;
+    this.hudLevelTextEl.textContent = this.isDailyChallenge ? 'Daily Alchemist' : `Level ${this.currentLevel}`;
     this.hudLevelTagEl.className = 'ws-level-tag';
     if (this.levelDifficulty === 'super-hard') {
       this.hudLevelTagEl.textContent = 'SUPER';
@@ -864,7 +864,7 @@ export class WaterSortEngine {
       this.pourAnim !== null ||
       this.playState === 'won' ||
       this.addTubePending;
-    this.addTubeBadgeEl.textContent = `+${remainingExtra}`;
+    this.addTubeBadgeEl.textContent = this.coins >= 30 ? '30🪙' : `+${remainingExtra}`;
     this.addTubeBadgeEl.style.display = remainingExtra > 0 ? 'grid' : 'none';
 
     this.syncAudioButtons();
@@ -1406,13 +1406,31 @@ export class WaterSortEngine {
   // =========================
   // LEVEL & GAMEPLAY LOGIC
   // =========================
+  private startDailyAlchemist(): void {
+    const d = new Date();
+    const daySeed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    const dailyLvl = 25 + (daySeed % 90);
+    this.isDailyChallenge = true;
+    this.loadLevel(dailyLvl, false);
+    this.levelBonusCoins = 50;
+    this.setViewMode('play');
+    this.showToast('Daily Alchemist Challenge — Clear for +50 Coins!');
+  }
+
   private loadLevel(level: number, report = true): void {
+    if (report) this.isDailyChallenge = false;
     const config = getLevelConfig(level, this.capacity);
     this.currentLevel = config.level;
     this.tubes = config.tubes;
     this.levelDifficulty = config.difficulty;
     this.levelIsMystery = config.isMystery;
     this.levelBonusCoins = config.bonusCoins;
+    // Padlocked Bonus Tube on Hard / Super-Hard levels (lvl >= 5) — unlocks automatically on your 1st sealed bottle!
+    this.lockedTubeIndex = null;
+    if (this.currentLevel >= 5 && (this.levelDifficulty === 'hard' || this.levelDifficulty === 'super-hard')) {
+      this.tubes.push([]);
+      this.lockedTubeIndex = this.tubes.length - 1;
+    }
     this.revealedFrom = config.isMystery
       ? this.tubes.map((t) => computeInitialRevealedIndex(t))
       : null;
@@ -1639,11 +1657,19 @@ export class WaterSortEngine {
     this.syncUI();
 
     let granted = false;
-    try {
-      const result = await this.sdk.requestRewarded('water_sort_add_tube');
-      granted = result === 'granted' || result === 'unavailable';
-    } catch {
+    let paidCoins = false;
+    if (this.coins >= 30) {
+      this.coins -= 30;
+      this.saveCoins();
       granted = true;
+      paidCoins = true;
+    } else {
+      try {
+        const result = await this.sdk.requestRewarded('water_sort_add_tube');
+        granted = result === 'granted' || result === 'unavailable';
+      } catch {
+        granted = true;
+      }
     }
 
     if (this.destroyed) return;
@@ -1659,7 +1685,6 @@ export class WaterSortEngine {
     if (this.revealedFrom) {
       this.revealedFrom.push(0);
     }
-    // Keep undo snapshots aligned so undoing moves preserves the added tube
     for (const snap of this.history) {
       snap.tubes.push([]);
       if (snap.revealedFrom) {
@@ -1671,7 +1696,7 @@ export class WaterSortEngine {
     this.hideResultOverlay();
     this.computeLayout();
     this.audio.playTubeSolved();
-    this.showToast('Bonus empty tube added!');
+    this.showToast(paidCoins ? 'Unlocked +1 Tube for 30 Coins!' : 'Bonus empty tube added!');
 
     const newRect = this.tubeRects[this.tubes.length - 1];
     if (newRect) {
@@ -1724,6 +1749,12 @@ export class WaterSortEngine {
   };
 
   private handleTubeInteraction(hitIndex: number): void {
+    if (this.lockedTubeIndex === hitIndex) {
+      this.triggerShake(hitIndex);
+      this.audio.playError();
+      this.showToast('🔒 Seal any 1 bottle to unlock this bonus tube!');
+      return;
+    }
     // Nothing selected yet
     if (this.selectedIndex === null) {
       const targetTube = this.tubes[hitIndex];
@@ -1845,6 +1876,15 @@ export class WaterSortEngine {
         this.rewardedSolvedTubes.add(anim.toIndex);
         this.coins += 5;
         this.saveCoins();
+      }
+      // Unlock Padlocked Bonus Tube on first sealed bottle!
+      if (this.lockedTubeIndex !== null) {
+        const lr = this.tubeRects[this.lockedTubeIndex];
+        this.lockedTubeIndex = null;
+        if (lr) {
+          this.spawnSparkles(lr.x + lr.w / 2, lr.y + lr.h * 0.45, '#fde047', 18);
+        }
+        this.showToast('🔓 Padlocked Bonus Tube Unlocked!');
       }
       this.audio.playTubeSolved();
     }
@@ -2185,7 +2225,9 @@ export class WaterSortEngine {
       }
 
       this.clashVfx.update(sec);
-      this.render();
+      if (this.activeModal === 'none') {
+        this.render();
+      }
     }
 
     this.rafId = requestAnimationFrame(this.tick);
@@ -2213,6 +2255,7 @@ export class WaterSortEngine {
       bgTheme: this.selectedBg,
       colorblind: this.settings.colorblind,
       revealedFrom: this.revealedFrom,
+      lockedTubeIndex: this.lockedTubeIndex,
     });
 
     if (this.clashVfx.hasActive()) {

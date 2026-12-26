@@ -3,11 +3,14 @@ import { ClashVfxSystem } from '../../sdk/clashVfx';
 import type { GameSdk } from '../../sdk/gameSdk';
 import { publicAssetUrl } from '../../sdk/assetUrl';
 import {
+  BOMB_COLOR,
   BUBBLE_COLS,
   BUBBLE_ROWS,
   generateBubbleLevel,
   RAINBOW_COLOR,
+  STONE_COLOR,
   TOTAL_BUBBLE_LEVELS,
+  ZAP_COLOR,
 } from './levels';
 import './bubble-pop.css';
 
@@ -109,6 +112,7 @@ interface SaveData {
   level: number;
   unlockedLevel: number;
   bestScore: number;
+  endlessBest: number;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -129,9 +133,12 @@ export class BubblePopEngine {
 
   private view: ViewMode = 'home';
   private modal: ModalMode = 'none';
+  private playMode: 'levels' | 'endless' = 'levels';
+  private endlessNonPopShots = 0;
   private levelPage = 0;
   private levelName = 'Candy Meadow';
   private grid: number[][] = [];
+  private gridVersion = 0;
   private score = 0;
   private shotsLeft = 28;
   private currentColor = 0;
@@ -152,6 +159,14 @@ export class BubblePopEngine {
   private animTime = 0;
   private freeFireball = 1;
   private fireballArmed = false;
+  private freeRainbow = 1;
+  private rainbowArmed = false;
+
+  // Offscreen orb sprite cache + aim raycast cache (zero per-frame gradient bloat!)
+  private orbSpriteCache = new Map<number, HTMLCanvasElement>();
+  private orbSpriteKey = '';
+  private aimCacheKey = '';
+  private aimCachePts: { x: number; y: number }[] = [];
 
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
@@ -258,6 +273,7 @@ export class BubblePopEngine {
           level: lvl,
           unlockedLevel: unlocked,
           bestScore: typeof p.bestScore === 'number' ? p.bestScore : 0,
+          endlessBest: typeof p.endlessBest === 'number' ? p.endlessBest : 0,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'sky-pop',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -267,7 +283,7 @@ export class BubblePopEngine {
     } catch {
       // ignore
     }
-    return { level: 1, unlockedLevel: 1, bestScore: 0, theme: 'sky-pop', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
+    return { level: 1, unlockedLevel: 1, bestScore: 0, endlessBest: 0, theme: 'sky-pop', muted: false, sfxVolume: 0.85, bgmVolume: 0.4 };
   }
 
   private persist(): void {
@@ -291,13 +307,12 @@ export class BubblePopEngine {
     }, 1700);
   }
 
-  private startLevel(): void {
-    const def = generateBubbleLevel(this.save.level);
-    this.levelName = def.name;
+  private startLevel(mode: 'levels' | 'endless' = this.playMode): void {
+    this.playMode = mode;
+    this.endlessNonPopShots = 0;
     this.view = 'play';
     this.modal = 'none';
     this.score = 0;
-    this.shotsLeft = def.shots;
     this.shot = null;
     this.drops = [];
     this.sparks = [];
@@ -310,20 +325,58 @@ export class BubblePopEngine {
     this.wobble = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0));
     this.freeFireball = 1;
     this.fireballArmed = false;
+    this.freeRainbow = 1;
+    this.rainbowArmed = false;
     this.aimAngle = -Math.PI / 2;
 
-    this.grid = def.grid.map((row) => [...row]);
+    if (mode === 'endless') {
+      this.levelName = 'Endless Survival';
+      this.shotsLeft = 999;
+      this.grid = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(-1));
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < COLS; c++) {
+          this.grid[r][c] = Math.floor(Math.random() * 5);
+        }
+      }
+      this.grid[2][4] = BOMB_COLOR;
+      this.grid[3][2] = ZAP_COLOR;
+    } else {
+      const def = generateBubbleLevel(this.save.level);
+      this.levelName = def.name;
+      this.shotsLeft = def.shots;
+      this.grid = def.grid.map((row) => [...row]);
+    }
+    this.gridVersion++;
     this.currentColor = this.pickBoardColor();
     this.nextColor = this.pickBoardColor();
     this.render();
     this.startLoop();
   }
 
+  private pushEndlessCeilingRow(): void {
+    for (let r = ROWS - 1; r > 0; r--) {
+      this.grid[r] = [...this.grid[r - 1]];
+    }
+    const newRow = Array<number>(COLS).fill(0);
+    const maxColors = this.score >= 3000 ? 6 : 5;
+    for (let c = 0; c < COLS; c++) {
+      const roll = Math.random();
+      if (roll < 0.04) newRow[c] = BOMB_COLOR;
+      else if (roll < 0.07) newRow[c] = ZAP_COLOR;
+      else newRow[c] = Math.floor(Math.random() * maxColors);
+    }
+    this.grid[0] = newRow;
+    this.gridVersion++;
+    this.shakeTime = 0.2;
+    this.shakeAmp = 4.5;
+    this.toast('Ceiling descended!');
+  }
+
   private getPresentColors(): number[] {
     const present = new Set<number>();
     for (const row of this.grid) {
       for (const c of row) {
-        if (c >= 0 && c !== RAINBOW_COLOR) present.add(c);
+        if (c >= 0 && c < COLORS.length) present.add(c);
       }
     }
     return Array.from(present);
@@ -361,7 +414,10 @@ export class BubblePopEngine {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
     const activeTheme = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-    this.rootEl.style.setProperty('--bp-bg-img', `url('${publicAssetUrl(activeTheme.bgImage)}')`);
+    this.rootEl.style.setProperty(
+      '--bp-bg-img',
+      activeTheme.bgImage ? `url('${publicAssetUrl(activeTheme.bgImage)}')` : 'none',
+    );
 
     if (this.view === 'home') {
       const home = document.createElement('div');
@@ -405,15 +461,15 @@ export class BubblePopEngine {
           </div>
           <h1 class="bp-title">BUBBLE POP</h1>
           <p class="bp-sub">Bank jewel bubbles off the walls, pop glowing clusters, and trigger dazzling avalanches!</p>
-          <div class="bp-pill">🏆 Level ${this.save.level} / ${TOTAL_BUBBLE_LEVELS} • Best ${this.save.bestScore.toLocaleString()}</div>
+          <div class="bp-pill">🏆 Level ${this.save.level} / ${TOTAL_BUBBLE_LEVELS} • Endless ${this.save.endlessBest.toLocaleString()}</div>
         </div>
         <div class="bp-actions">
           <button class="bp-play-cta" data-act="play">${SVG_PLAY}<span>PLAY LEVEL ${this.save.level}</span></button>
           <div class="bp-home-grid">
+            <button class="bp-sec-btn bp-tile-levels" data-act="endless">♾️ Endless</button>
             <button class="bp-sec-btn bp-tile-levels" data-act="levels">🗺️ Levels</button>
             <button class="bp-sec-btn bp-tile-themes" data-act="themes">🎨 Themes</button>
-            <button class="bp-sec-btn bp-tile-sound" data-act="settings">🎵 Sound</button>
-            <button class="bp-sec-btn bp-tile-how" data-act="how">❓ How to Play</button>
+            <button class="bp-sec-btn bp-tile-how" data-act="how">❓ Guide</button>
           </div>
         </div>
       `;
@@ -423,7 +479,8 @@ export class BubblePopEngine {
         this.audio.unlock();
         this.audio.click();
         if (act === 'hub') this.sdk.exitToHub?.();
-        else if (act === 'play') this.startLevel();
+        else if (act === 'play') this.startLevel('levels');
+        else if (act === 'endless') this.startLevel('endless');
         else if (act === 'levels') {
           this.levelPage = Math.floor((this.save.level - 1) / 30);
           this.modal = 'levels';
@@ -441,8 +498,8 @@ export class BubblePopEngine {
         <div class="bp-top">
           <button class="bp-icon-btn bp-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
           <div class="bp-hud-mid">
-            <button class="bp-stat-box bp-stat-lv" data-act="levels" title="${this.levelName}"><span class="bp-stat-lbl">LEVEL ▾</span><span class="bp-stat-val">${this.save.level}</span></button>
-            <div class="bp-stat-box bp-stat-shots"><span class="bp-stat-lbl">BUBBLES</span><span class="bp-stat-val" data-ref="shots">${this.shotsLeft}</span></div>
+            <button class="bp-stat-box bp-stat-lv" data-act="levels" title="${this.levelName}"><span class="bp-stat-lbl">${this.playMode === 'endless' ? 'MODE' : 'LEVEL ▾'}</span><span class="bp-stat-val">${this.playMode === 'endless' ? '♾️' : this.save.level}</span></button>
+            <div class="bp-stat-box bp-stat-shots"><span class="bp-stat-lbl">${this.playMode === 'endless' ? 'DROP IN' : 'BUBBLES'}</span><span class="bp-stat-val" data-ref="shots">${this.playMode === 'endless' ? 6 - this.endlessNonPopShots : this.shotsLeft}</span></div>
             <div class="bp-stat-box bp-stat-score"><span class="bp-stat-lbl">SCORE</span><span class="bp-stat-val" data-ref="score">0</span></div>
           </div>
           <div style="display:flex;gap:6px;">
@@ -453,8 +510,9 @@ export class BubblePopEngine {
         <div class="bp-stage"><canvas class="bp-canvas" data-ref="canvas"></canvas></div>
         <div class="bp-dock">
           <button class="bp-dock-btn bp-dock-swap" data-act="swap">⇄ Swap</button>
-          <button class="bp-dock-btn bp-dock-fire" data-act="fireball" data-ref="fb">🔥 Fireball<span class="bp-badge ${this.freeFireball > 0 ? 'is-free' : 'is-ad'}">${this.freeFireball > 0 ? 'FREE' : 'AD'}</span></button>
-          <button class="bp-dock-btn bp-dock-restart" data-act="restart">↻ Restart</button>
+          <button class="bp-dock-btn bp-dock-fire" data-act="rainbow" data-ref="rb">🌈 Wild<span class="bp-badge ${this.freeRainbow > 0 ? 'is-free' : 'is-ad'}">${this.freeRainbow > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="bp-dock-btn bp-dock-fire" data-act="fireball" data-ref="fb">🔥 Fire<span class="bp-badge ${this.freeFireball > 0 ? 'is-free' : 'is-ad'}">${this.freeFireball > 0 ? 'FREE' : 'AD'}</span></button>
+          <button class="bp-dock-btn bp-dock-restart" data-act="restart">↻</button>
         </div>
       `;
       this.rootEl.appendChild(play);
@@ -484,10 +542,11 @@ export class BubblePopEngine {
           this.modal = 'settings';
           this.renderModal();
         } else if (act === 'swap') this.swapShooter();
+        else if (act === 'rainbow') void this.useRainbowShot();
         else if (act === 'fireball') void this.useFireball();
         else if (act === 'restart') {
           this.audio.click();
-          this.startLevel();
+          this.startLevel(this.playMode);
         }
       });
 
@@ -569,7 +628,10 @@ export class BubblePopEngine {
         this.save.theme = tid;
         this.rootEl.dataset.theme = tid;
         const chosen = THEMES.find((t) => t.id === tid) ?? THEMES[0];
-        this.rootEl.style.setProperty('--bp-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+        this.rootEl.style.setProperty(
+          '--bp-bg-img',
+          chosen.bgImage ? `url('${publicAssetUrl(chosen.bgImage)}')` : 'none',
+        );
         this.audio.setPalette(chosen.palette);
         this.persist();
         this.renderModal();
@@ -609,7 +671,7 @@ export class BubblePopEngine {
     } else if (this.modal === 'how') {
       card.innerHTML = `
         <div class="bp-modal-head"><h2 class="bp-modal-title">How to Play</h2><button class="bp-close" data-close="1">✕</button></div>
-        <p style="margin:0;font-weight:700;font-size:0.9rem;line-height:1.45;">Drag to aim and release to shoot glossy 3D bubbles. Bounce off walls for trick shots! Match 3+ of the same color to pop them and drop disconnected bubbles below. Use <strong>Fireball</strong> to blast through any cluster!</p>
+        <p style="margin:0;font-weight:700;font-size:0.88rem;line-height:1.45;">Drag to aim &amp; bank glossy 3D bubbles off walls! Match 3+ to pop clusters and drop floating bubbles.<br/><br/>💣 <strong>Bomb Bubbles</strong> blast a 2-ring crater!<br/>⚡ <strong>Lightning Bubbles</strong> zap the entire row!<br/>🪨 <strong>Stone Blockers</strong> must be dropped by avalanche or blasted.<br/>🌈 Use <strong>Wild</strong> or 🔥 <strong>Fireball</strong> boosters — or test your skill in ♾️ <strong>Endless Survival</strong>!</p>
         <button class="bp-btn-primary" data-close="1">Got It!</button>
       `;
     } else if (this.modal === 'win') {
@@ -687,7 +749,112 @@ export class BubblePopEngine {
     const gridSpan = COLS * (this.bubbleR * 2) + this.bubbleR;
     this.wallLeft = Math.max(0, Math.floor((this.w - gridSpan) / 2));
     this.wallRight = Math.min(this.w, Math.ceil((this.w + gridSpan) / 2));
+    this.aimCacheKey = '';
+    this.bakeOrbSprites(dpr);
     this.draw();
+  }
+
+  private bakeOrbSprites(dpr: number): void {
+    const r = Math.max(8, this.bubbleR - 0.6);
+    const key = `${Math.round(r * 10)}|${dpr}`;
+    if (this.orbSpriteKey === key && this.orbSpriteCache.size > 0) return;
+    this.orbSpriteCache.clear();
+    this.orbSpriteKey = key;
+
+    const pad = Math.ceil(r * 0.25) + 2;
+    const dim = Math.ceil((r + pad) * 2);
+    const makeCanvas = (drawFn: (octx: CanvasRenderingContext2D, cx: number, cy: number) => void): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(dim * dpr);
+      c.height = Math.ceil(dim * dpr);
+      const octx = c.getContext('2d');
+      if (octx) {
+        octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawFn(octx, dim / 2, dim / 2);
+      }
+      return c;
+    };
+
+    for (let idx = 0; idx < COLORS.length; idx++) {
+      this.orbSpriteCache.set(
+        idx,
+        makeCanvas((octx, cx, cy) => this.drawStandardOrbRaw(octx, cx, cy, r, idx)),
+      );
+    }
+    this.orbSpriteCache.set(
+      STONE_COLOR,
+      makeCanvas((octx, cx, cy) => {
+        octx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        octx.beginPath();
+        octx.arc(cx + 1, cy + 2.5, r, 0, Math.PI * 2);
+        octx.fill();
+        const sg = octx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+        sg.addColorStop(0, '#cbd5e1');
+        sg.addColorStop(0.45, '#64748b');
+        sg.addColorStop(0.85, '#334155');
+        sg.addColorStop(1, '#0f172a');
+        octx.fillStyle = sg;
+        octx.beginPath();
+        octx.arc(cx, cy, r, 0, Math.PI * 2);
+        octx.fill();
+        octx.strokeStyle = '#1e293b';
+        octx.lineWidth = 1.6;
+        octx.stroke();
+        // Carved granite cracks
+        octx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+        octx.lineWidth = 1.6;
+        octx.beginPath();
+        octx.moveTo(cx - r * 0.45, cy - r * 0.2);
+        octx.lineTo(cx, cy + r * 0.05);
+        octx.lineTo(cx + r * 0.4, cy - r * 0.3);
+        octx.moveTo(cx, cy + r * 0.05);
+        octx.lineTo(cx - r * 0.15, cy + r * 0.52);
+        octx.stroke();
+      }),
+    );
+    this.orbSpriteCache.set(
+      BOMB_COLOR,
+      makeCanvas((octx, cx, cy) => {
+        const bg = octx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+        bg.addColorStop(0, '#64748b');
+        bg.addColorStop(0.42, '#1e293b');
+        bg.addColorStop(1, '#090d16');
+        octx.fillStyle = bg;
+        octx.beginPath();
+        octx.arc(cx, cy, r, 0, Math.PI * 2);
+        octx.fill();
+        octx.strokeStyle = '#ff6d00';
+        octx.lineWidth = 2.2;
+        octx.stroke();
+        octx.fillStyle = '#ffd400';
+        octx.font = `900 ${Math.round(r * 1.1)}px Fredoka, sans-serif`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillText('💣', cx, cy + 1);
+      }),
+    );
+    this.orbSpriteCache.set(
+      ZAP_COLOR,
+      makeCanvas((octx, cx, cy) => {
+        const zg = octx.createRadialGradient(cx - r * 0.25, cy - r * 0.3, r * 0.1, cx, cy, r);
+        zg.addColorStop(0, '#ffffff');
+        zg.addColorStop(0.35, '#38bdf8');
+        zg.addColorStop(0.8, '#0284c7');
+        zg.addColorStop(1, '#0c4a6e');
+        octx.fillStyle = zg;
+        octx.beginPath();
+        octx.arc(cx, cy, r, 0, Math.PI * 2);
+        octx.fill();
+        octx.strokeStyle = '#e0f2fe';
+        octx.lineWidth = 2;
+        octx.stroke();
+        octx.fillStyle = '#fef08a';
+        octx.font = `900 ${Math.round(r * 1.15)}px Fredoka, sans-serif`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillText('⚡', cx, cy + 1);
+      }),
+    );
   }
 
   private cellCenter(r: number, c: number): { x: number; y: number } {
@@ -745,6 +912,25 @@ export class BubblePopEngine {
     this.sdk.vibrate?.('light');
   }
 
+  private async useRainbowShot(): Promise<void> {
+    if (this.rainbowArmed) return;
+    if (this.freeRainbow <= 0) {
+      const res = await this.sdk.requestRewarded('bubble_pop_rainbow');
+      if (res === 'dismissed') return;
+    } else {
+      this.freeRainbow -= 1;
+    }
+    this.rainbowArmed = true;
+    this.fireballArmed = false;
+    this.audio.fanfare();
+    this.toast('🌈 Rainbow Wild ready!');
+    const badge = this.rootEl.querySelector<HTMLElement>('[data-ref="rb"] .bp-badge');
+    if (badge) {
+      badge.textContent = this.freeRainbow > 0 ? 'FREE' : 'AD';
+      badge.className = `bp-badge ${this.freeRainbow > 0 ? 'is-free' : 'is-ad'}`;
+    }
+  }
+
   private async useFireball(): Promise<void> {
     if (this.fireballArmed) return;
     if (this.freeFireball <= 0) {
@@ -754,6 +940,7 @@ export class BubblePopEngine {
       this.freeFireball -= 1;
     }
     this.fireballArmed = true;
+    this.rainbowArmed = false;
     this.audio.fanfare();
     this.toast('Fireball ready! Aim & blast!');
     const badge = this.rootEl.querySelector<HTMLElement>('[data-ref="fb"] .bp-badge');
@@ -764,18 +951,20 @@ export class BubblePopEngine {
   }
 
   private fireShot(): void {
-    if (this.shot || this.shotsLeft <= 0 || this.modal !== 'none') return;
+    if (this.shot || (this.playMode === 'levels' && this.shotsLeft <= 0) || this.modal !== 'none') return;
     const spd = 740;
+    const isWild = this.rainbowArmed;
     this.shot = {
       x: this.w / 2,
       y: this.h - 34,
       vx: Math.cos(this.aimAngle) * spd,
       vy: Math.sin(this.aimAngle) * spd,
-      color: this.currentColor,
+      color: isWild ? RAINBOW_COLOR : this.currentColor,
       fireball: this.fireballArmed,
       trail: [],
     };
     this.fireballArmed = false;
+    this.rainbowArmed = false;
     this.cannonRecoil = 1;
     this.clashVfx.spawnHit(
       this.w / 2 + Math.cos(this.aimAngle) * (this.bubbleR + 12),
@@ -783,13 +972,17 @@ export class BubblePopEngine {
       this.shot.fireball ? '#ff9500' : '#fff6d6',
       0.85,
     );
-    this.shotsLeft -= 1;
-    if (this.shotsEl) this.shotsEl.textContent = String(this.shotsLeft);
+    if (this.playMode === 'levels') {
+      this.shotsLeft -= 1;
+      if (this.shotsEl) this.shotsEl.textContent = String(this.shotsLeft);
+    }
     this.audio.whoosh(true);
     this.audio.tone(360, 620, 0.08, 'sine', 0.2);
     this.sdk.vibrate?.('light');
-    this.currentColor = this.nextColor;
-    this.nextColor = this.pickBoardColor();
+    if (!isWild) {
+      this.currentColor = this.nextColor;
+      this.nextColor = this.pickBoardColor();
+    }
   }
 
   private snapShot(s: Shot): void {
@@ -809,7 +1002,9 @@ export class BubblePopEngine {
       }
     }
 
+    let poppedAny = false;
     if (s.fireball) {
+      poppedAny = true;
       let blasted = 0;
       const center = this.cellCenter(bestR, bestC);
       this.rings.push({ x: center.x, y: center.y, maxR: this.bubbleR * 5.2, color: '#ffd400', life: 0, maxLife: 0.45 });
@@ -839,47 +1034,135 @@ export class BubblePopEngine {
     } else {
       this.grid[bestR][bestC] = s.color;
       if (this.wobble[bestR]) this.wobble[bestR][bestC] = 1;
-      for (const [nr, nc] of this.neighbors(bestR, bestC)) {
+      const adj = this.neighbors(bestR, bestC);
+      for (const [nr, nc] of adj) {
         if (this.wobble[nr]) this.wobble[nr][nc] = Math.max(this.wobble[nr][nc] ?? 0, 0.85);
       }
-      const matched = this.findCluster(bestR, bestC, s.color);
-      if (matched.length >= 3) {
-        let cx = 0;
-        let cy = 0;
-        for (const [r, c] of matched) {
-          const p = this.cellCenter(r, c);
-          cx += p.x;
-          cy += p.y;
-          const spec = COLORS[this.grid[r][c] % COLORS.length];
-          this.flashes.push({ x: p.x, y: p.y, r: this.bubbleR, color: spec.fill, life: 0, maxLife: 0.22 });
-          this.rings.push({ x: p.x, y: p.y, maxR: this.bubbleR * 2.1, color: spec.fill, life: 0, maxLife: 0.34 });
-          this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 130, vy: -85, color: this.grid[r][c] });
-          this.spawnPopSparks(p.x, p.y, spec.fill, 8);
-          this.grid[r][c] = -1;
+
+      // Trigger adjacent Bomb or Lightning special bubbles!
+      for (const [nr, nc] of adj) {
+        const spType = this.grid[nr][nc];
+        if (spType === BOMB_COLOR) {
+          poppedAny = true;
+          const bPos = this.cellCenter(nr, nc);
+          this.clashVfx.spawnBlast(bPos.x, bPos.y, this.bubbleR * 3.4, '#ff6d00', 'fire');
+          this.rings.push({ x: bPos.x, y: bPos.y, maxR: this.bubbleR * 4.6, color: '#ff6d00', life: 0, maxLife: 0.42 });
+          this.shakeTime = 0.26;
+          this.shakeAmp = 7.5;
+          let bCount = 0;
+          for (let rr = 0; rr < ROWS; rr++) {
+            for (let cc = 0; cc < COLS; cc++) {
+              if (this.grid[rr][cc] < 0) continue;
+              const p = this.cellCenter(rr, cc);
+              if (Math.hypot(p.x - bPos.x, p.y - bPos.y) <= this.bubbleR * 4.2) {
+                this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 160, vy: -100, color: this.grid[rr][cc] });
+                this.spawnPopSparks(p.x, p.y, '#ff9500', 6);
+                this.grid[rr][cc] = -1;
+                bCount++;
+              }
+            }
+          }
+          const pts = bCount * 45;
+          this.score += pts;
+          this.popups.push({ x: bPos.x, y: bPos.y, text: `💣 BOMB +${pts}!`, color: '#ffd400', life: 1.15, banner: true });
+          this.audio.blast();
+          this.sdk.vibrate?.('heavy');
+        } else if (spType === ZAP_COLOR) {
+          poppedAny = true;
+          const zPos = this.cellCenter(nr, nc);
+          this.clashVfx.spawnBlast(zPos.x, zPos.y, this.bubbleR * 2.4, '#00e5ff', 'crystal');
+          this.shakeTime = 0.22;
+          this.shakeAmp = 6;
+          let zCount = 0;
+          for (let cc = 0; cc < COLS; cc++) {
+            if (this.grid[nr][cc] >= 0) {
+              const p = this.cellCenter(nr, cc);
+              this.flashes.push({ x: p.x, y: p.y, r: this.bubbleR, color: '#38bdf8', life: 0, maxLife: 0.26 });
+              this.spawnPopSparks(p.x, p.y, '#38bdf8', 6);
+              this.grid[nr][cc] = -1;
+              zCount++;
+            }
+          }
+          if (this.grid[bestR][bestC] >= 0) this.grid[bestR][bestC] = -1;
+          const pts = zCount * 50;
+          this.score += pts;
+          this.popups.push({ x: this.w / 2, y: zPos.y, text: `⚡ ROW ZAP +${pts}!`, color: '#38bdf8', life: 1.1, banner: true });
+          this.audio.fanfare();
+          this.sdk.vibrate?.('heavy');
         }
-        const pts = matched.length * 30;
-        this.score += pts;
-        const big = matched.length >= 5;
-        if (big) {
-          this.shakeTime = 0.2;
-          this.shakeAmp = 5.5;
-          this.clashVfx.spawnBlast(cx / matched.length, cy / matched.length, this.bubbleR * 2.2, '#ffae00', 'elixir');
-        } else {
-          this.clashVfx.spawnHit(cx / matched.length, cy / matched.length, '#ffd400', 1.25);
+      }
+
+      // Rainbow wild shot pops ALL adjacent matching color clusters (2+ of any adjacent color)!
+      if (this.grid[bestR][bestC] === RAINBOW_COLOR) {
+        const toPop = new Set<string>([`${bestR},${bestC}`]);
+        const triedColors = new Set<number>();
+        for (const [nr, nc] of adj) {
+          const cVal = this.grid[nr][nc];
+          if (cVal >= 0 && cVal < COLORS.length && !triedColors.has(cVal)) {
+            triedColors.add(cVal);
+            const cl = this.findCluster(bestR, bestC, cVal);
+            if (cl.length >= 2) {
+              for (const [r, c] of cl) toPop.add(`${r},${c}`);
+            }
+          }
         }
-        this.popups.push({
-          x: cx / matched.length,
-          y: cy / matched.length,
-          text: big ? `SUPER POP +${pts}!` : `+${pts}`,
-          color: big ? '#ffd400' : '#ffffff',
-          life: big ? 1.1 : 0.9,
-          banner: big,
-        });
-        this.audio.pop(Math.min(8, matched.length));
-        if (big) this.audio.blast();
-        this.sdk.vibrate?.(big ? 'heavy' : 'medium');
+        if (toPop.size >= 2) {
+          poppedAny = true;
+          for (const k of toPop) {
+            const [r, c] = k.split(',').map(Number);
+            const p = this.cellCenter(r, c);
+            this.flashes.push({ x: p.x, y: p.y, r: this.bubbleR, color: '#facc15', life: 0, maxLife: 0.24 });
+            this.spawnPopSparks(p.x, p.y, '#facc15', 7);
+            this.grid[r][c] = -1;
+          }
+          const pts = toPop.size * 40;
+          this.score += pts;
+          const p0 = this.cellCenter(bestR, bestC);
+          this.popups.push({ x: p0.x, y: p0.y, text: `🌈 WILD +${pts}!`, color: '#fde047', life: 1.1, banner: true });
+          this.audio.pop(Math.min(8, toPop.size));
+        }
+      } else if (this.grid[bestR][bestC] >= 0 && this.grid[bestR][bestC] < COLORS.length) {
+        const matched = this.findCluster(bestR, bestC, s.color);
+        if (matched.length >= 3) {
+          poppedAny = true;
+          let cx = 0;
+          let cy = 0;
+          for (const [r, c] of matched) {
+            const p = this.cellCenter(r, c);
+            cx += p.x;
+            cy += p.y;
+            const spec = COLORS[this.grid[r][c] % COLORS.length];
+            this.flashes.push({ x: p.x, y: p.y, r: this.bubbleR, color: spec.fill, life: 0, maxLife: 0.22 });
+            this.rings.push({ x: p.x, y: p.y, maxR: this.bubbleR * 2.1, color: spec.fill, life: 0, maxLife: 0.34 });
+            this.drops.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 130, vy: -85, color: this.grid[r][c] });
+            this.spawnPopSparks(p.x, p.y, spec.fill, 8);
+            this.grid[r][c] = -1;
+          }
+          const pts = matched.length * 30;
+          this.score += pts;
+          const big = matched.length >= 5;
+          if (big) {
+            this.shakeTime = 0.2;
+            this.shakeAmp = 5.5;
+            this.clashVfx.spawnBlast(cx / matched.length, cy / matched.length, this.bubbleR * 2.2, '#ffae00', 'elixir');
+          } else {
+            this.clashVfx.spawnHit(cx / matched.length, cy / matched.length, '#ffd400', 1.25);
+          }
+          this.popups.push({
+            x: cx / matched.length,
+            y: cy / matched.length,
+            text: big ? `SUPER POP +${pts}!` : `+${pts}`,
+            color: big ? '#ffd400' : '#ffffff',
+            life: big ? 1.1 : 0.9,
+            banner: big,
+          });
+          this.audio.pop(Math.min(8, matched.length));
+          if (big) this.audio.blast();
+          this.sdk.vibrate?.(big ? 'heavy' : 'medium');
+        }
       }
     }
+    this.gridVersion++;
 
     // Drop any floating bubbles not connected to top row!
     const anchored = new Set<string>();
@@ -935,7 +1218,12 @@ export class BubblePopEngine {
       });
     }
 
-    if (this.score > this.save.bestScore) {
+    if (this.playMode === 'endless') {
+      if (this.score > this.save.endlessBest) {
+        this.save.endlessBest = this.score;
+        this.persist();
+      }
+    } else if (this.score > this.save.bestScore) {
       this.save.bestScore = this.score;
       this.persist();
     }
@@ -943,7 +1231,28 @@ export class BubblePopEngine {
     this.sdk.reportScore(this.score);
 
     const remaining = this.grid.some((row) => row.some((c) => c >= 0));
-    if (!remaining) {
+    if (this.playMode === 'endless') {
+      if (!remaining) {
+        this.score += 1000;
+        this.popups.push({ x: this.w / 2, y: this.h * 0.35, text: 'BOARD CLEAR +1000!', color: '#fde047', life: 1.2, banner: true });
+        this.pushEndlessCeilingRow();
+        this.pushEndlessCeilingRow();
+        this.pushEndlessCeilingRow();
+      } else if (!poppedAny) {
+        this.endlessNonPopShots += 1;
+        if (this.endlessNonPopShots >= 6) {
+          this.endlessNonPopShots = 0;
+          this.pushEndlessCeilingRow();
+        }
+      }
+      if (this.shotsEl) this.shotsEl.textContent = String(6 - this.endlessNonPopShots);
+      this.ensureValidShooterColors();
+      if (this.grid[ROWS - 1].some((c) => c >= 0)) {
+        this.audio.fail();
+        this.modal = 'fail';
+        this.renderModal();
+      }
+    } else if (!remaining) {
       this.save.level += 1;
       if (this.save.level > this.save.unlockedLevel) {
         this.save.unlockedLevel = this.save.level;
@@ -1000,7 +1309,7 @@ export class BubblePopEngine {
       if (this.destroyed) return;
       const dt = Math.min(0.033, Math.max(0.001, (now - this.lastTs) / 1000));
       this.lastTs = now;
-      if (!this.paused) {
+      if (!this.paused && this.modal === 'none') {
         this.update(dt);
         this.draw();
       }
@@ -1196,6 +1505,22 @@ export class BubblePopEngine {
       return;
     }
 
+    // Fast pre-baked offscreen sprite lookup (eliminates ~360 radial gradients/frame!)
+    if (!fireball && colorIdx !== RAINBOW_COLOR) {
+      const sprite = this.orbSpriteCache.get(colorIdx);
+      if (sprite && Math.abs(r - (this.bubbleR - 0.6)) <= 3.5) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const scale = r / Math.max(8, this.bubbleR - 0.6);
+        const dw = (sprite.width / dpr) * scale;
+        const dh = (sprite.height / dpr) * scale;
+        ctx.drawImage(sprite, x - dw / 2, y - dh / 2, dw, dh);
+        return;
+      }
+    }
+    this.drawStandardOrbRaw(ctx, x, y, r, colorIdx);
+  }
+
+  private drawStandardOrbRaw(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colorIdx: number): void {
     const spec = COLORS[colorIdx % COLORS.length];
     ctx.save();
 
@@ -1364,41 +1689,50 @@ export class BubblePopEngine {
       ctx.fill();
     }
 
-    // 2. Full-length wall-bounce bank-shot aim guide + landing target ghost orb!
+    // 2. Full-length wall-bounce bank-shot aim guide (cached on aimAngle & gridVersion!)
     if (!this.shot && this.modal === 'none') {
       ctx.save();
       const spec = COLORS[this.currentColor % COLORS.length];
-      let ax = sx;
-      let ay = sy;
-      let vx = Math.cos(this.aimAngle);
-      let vy = Math.sin(this.aimAngle);
-      const pts: { x: number; y: number }[] = [{ x: ax, y: ay }];
-      for (let step = 0; step < 125; step++) {
-        ax += vx * 8;
-        ay += vy * 8;
-        if (ax < this.wallLeft + this.bubbleR) {
-          ax = this.wallLeft + this.bubbleR;
-          vx = -vx;
-        } else if (ax > this.wallRight - this.bubbleR) {
-          ax = this.wallRight - this.bubbleR;
-          vx = -vx;
-        }
-        pts.push({ x: ax, y: ay });
-        let collided = ay <= this.bubbleR + 12;
-        if (!collided) {
-          outerAim: for (let r = 0; r < ROWS; r++) {
-            for (let c = 0; c < COLS; c++) {
-              if (this.grid[r][c] < 0) continue;
-              const p = this.cellCenter(r, c);
-              if (Math.hypot(p.x - ax, p.y - ay) <= this.bubbleR * 1.85) {
-                collided = true;
-                break outerAim;
+      const aimKey = `${Math.round(this.aimAngle * 500)}|${this.gridVersion}|${this.w}|${this.h}`;
+      if (this.aimCacheKey !== aimKey) {
+        let ax = sx;
+        let ay = sy;
+        let vx = Math.cos(this.aimAngle);
+        let vy = Math.sin(this.aimAngle);
+        const pts: { x: number; y: number }[] = [{ x: ax, y: ay }];
+        for (let step = 0; step < 125; step++) {
+          ax += vx * 8;
+          ay += vy * 8;
+          if (ax < this.wallLeft + this.bubbleR) {
+            ax = this.wallLeft + this.bubbleR;
+            vx = -vx;
+          } else if (ax > this.wallRight - this.bubbleR) {
+            ax = this.wallRight - this.bubbleR;
+            vx = -vx;
+          }
+          pts.push({ x: ax, y: ay });
+          let collided = ay <= this.bubbleR + 12;
+          if (!collided) {
+            outerAim: for (let r = 0; r < ROWS; r++) {
+              for (let c = 0; c < COLS; c++) {
+                if (this.grid[r][c] < 0) continue;
+                const p = this.cellCenter(r, c);
+                if (Math.hypot(p.x - ax, p.y - ay) <= this.bubbleR * 1.85) {
+                  collided = true;
+                  break outerAim;
+                }
               }
             }
           }
+          if (collided) break;
         }
-        if (collided) break;
+        this.aimCachePts = pts;
+        this.aimCacheKey = aimKey;
       }
+      const pts = this.aimCachePts;
+      const lastPt = pts[pts.length - 1] ?? { x: sx, y: sy };
+      const ax = lastPt.x;
+      const ay = lastPt.y;
 
       // Draw high-contrast 3D glowing pearl-bead trajectory dots (crisp on both bright Sky Pop & dark themes!)
       for (let i = 2; i < pts.length; i += 2) {
@@ -1650,7 +1984,7 @@ export class BubblePopEngine {
     ctx.fill();
     ctx.restore();
 
-    this.drawOrb(sx, sy, this.bubbleR + 1.2, this.currentColor, this.fireballArmed);
+    this.drawOrb(sx, sy, this.bubbleR + 1.2, this.rainbowArmed ? RAINBOW_COLOR : this.currentColor, this.fireballArmed);
 
     // 3D Carved Ivory-Gold "NEXT" Pedestal (tap to swap!)
     const nx = sx + this.bubbleR * 2.95;

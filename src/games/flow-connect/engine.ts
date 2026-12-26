@@ -7,12 +7,14 @@ import './flow-connect.css';
 
 type ThemeId = 'neon-arcade' | 'pastel-candy' | 'mint-meadow';
 type ViewMode = 'home' | 'play';
-type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win';
+type PlayMode = 'campaign' | 'rush';
+type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win' | 'rush-over';
 
 interface SaveData {
   unlockedLevel: number;
   clearedLevels: number[];
   starsByLevel: Record<number, number>;
+  rushBest: number;
   theme: ThemeId;
   muted: boolean;
   sfxVolume: number;
@@ -55,7 +57,6 @@ const SVG_SOUND_OFF = `<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 const SVG_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 const SVG_GRID = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`;
 const SVG_PALETTE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>`;
-const SVG_HELP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
 const SVG_PLAY = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const SVG_HINT = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>`;
 const SVG_RESET = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
@@ -76,9 +77,14 @@ export class FlowConnectEngine {
   private save: SaveData;
 
   private view: ViewMode = 'home';
+  private playMode: PlayMode = 'campaign';
   private modal: ModalMode = 'none';
   private levelPage = 0;
   private currentLevelNum = 1;
+  private forcedSize: number | undefined = undefined;
+  private rushTime = 90;
+  private rushCleared = 0;
+  private rushInterval: number | null = null;
   private level: FlowLevel;
   private paths = new Map<number, GridPos[]>();
   private undoStack: Map<number, GridPos[]>[] = [];
@@ -86,6 +92,8 @@ export class FlowConnectEngine {
   private moves = 0;
   private freeHintsLeft = 1;
   private won = false;
+  private boardCache: HTMLCanvasElement | null = null;
+  private boardCacheKey = '';
 
   // DOM & canvas
   private canvas: HTMLCanvasElement | null = null;
@@ -229,9 +237,10 @@ export class FlowConnectEngine {
         if (sp.life <= 0) this.burstSparks.splice(i, 1);
       }
       this.clashVfx.update(dt);
-      this.clashVfx.update(dt);
       if (this.view === 'play') {
-        this.draw();
+        if (this.modal === 'none') {
+          this.draw();
+        }
         this.rafId = window.requestAnimationFrame(tick);
       } else {
         this.rafId = null;
@@ -256,6 +265,7 @@ export class FlowConnectEngine {
           unlockedLevel: typeof p.unlockedLevel === 'number' && p.unlockedLevel >= 1 ? p.unlockedLevel : 1,
           clearedLevels: Array.isArray(p.clearedLevels) ? p.clearedLevels : [],
           starsByLevel: p.starsByLevel && typeof p.starsByLevel === 'object' ? p.starsByLevel : {},
+          rushBest: typeof p.rushBest === 'number' ? p.rushBest : 0,
           theme: p.theme && THEMES.some((t) => t.id === p.theme) ? p.theme : 'neon-arcade',
           muted: Boolean(p.muted),
           sfxVolume: typeof p.sfxVolume === 'number' ? p.sfxVolume : 0.85,
@@ -270,12 +280,60 @@ export class FlowConnectEngine {
       unlockedLevel: 1,
       clearedLevels: [],
       starsByLevel: {},
+      rushBest: 0,
       theme: 'neon-arcade',
       muted: false,
       sfxVolume: 0.85,
       bgmVolume: 0.4,
       showLabels: false,
     };
+  }
+
+  private stopRushTimer(): void {
+    if (this.rushInterval !== null) {
+      window.clearInterval(this.rushInterval);
+      this.rushInterval = null;
+    }
+  }
+
+  private startRush(): void {
+    this.stopRushTimer();
+    this.playMode = 'rush';
+    this.rushTime = 90;
+    this.rushCleared = 0;
+    this.forcedSize = undefined;
+    this.startRushBoard();
+    this.rushInterval = window.setInterval(() => {
+      if (this.view !== 'play' || this.playMode !== 'rush' || this.modal !== 'none') return;
+      this.rushTime = Math.max(0, this.rushTime - 1);
+      const tEl = this.rootEl.querySelector<HTMLElement>('[data-ref="rush-timer"]');
+      if (tEl) tEl.textContent = `⏱ ${this.rushTime}s • Cleared ${this.rushCleared}`;
+      if (this.rushTime <= 0) {
+        this.stopRushTimer();
+        if (this.rushCleared > this.save.rushBest) {
+          this.save.rushBest = this.rushCleared;
+          this.persistSave();
+        }
+        this.audio.win();
+        this.modal = 'rush-over';
+        this.renderModalOnly();
+      }
+    }, 1000);
+  }
+
+  private startRushBoard(): void {
+    const size = this.rushCleared < 2 ? 5 : this.rushCleared < 5 ? 6 : 7;
+    this.level = generateFlowLevel(500 + this.rushCleared * 13 + Math.floor(Math.random() * 9), size);
+    this.paths.clear();
+    this.undoStack = [];
+    this.activePairId = null;
+    this.moves = 0;
+    this.freeHintsLeft = 1;
+    this.won = false;
+    this.boardCacheKey = '';
+    this.view = 'play';
+    this.modal = 'none';
+    this.render();
   }
 
   private persistSave(): void {
@@ -300,21 +358,26 @@ export class FlowConnectEngine {
     }, 1800);
   }
 
-  private startLevel(levelNum: number): void {
+  private startLevel(levelNum: number, forcedSize?: number): void {
+    this.stopRushTimer();
+    this.playMode = 'campaign';
+    this.forcedSize = forcedSize;
     this.currentLevelNum = Math.max(1, levelNum);
-    this.level = generateFlowLevel(this.currentLevelNum);
+    this.level = generateFlowLevel(this.currentLevelNum, forcedSize);
     this.paths.clear();
     this.undoStack = [];
     this.activePairId = null;
     this.moves = 0;
     this.freeHintsLeft = 1;
     this.won = false;
+    this.boardCacheKey = '';
     this.view = 'play';
     this.modal = 'none';
     this.render();
   }
 
   private goHome(): void {
+    this.stopRushTimer();
     this.view = 'home';
     this.modal = 'none';
     this.render();
@@ -329,7 +392,7 @@ export class FlowConnectEngine {
     this.rootEl.innerHTML = '';
     this.rootEl.dataset.theme = this.save.theme;
     const tDef = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-    this.rootEl.style.setProperty('--fc-bg-img', `url('${publicAssetUrl(tDef.bgImage)}')`);
+    this.rootEl.style.setProperty('--fc-bg-img', tDef.bgImage ? `url('${publicAssetUrl(tDef.bgImage)}')` : 'none');
 
     if (this.view === 'home') {
       this.renderHome();
@@ -368,15 +431,15 @@ export class FlowConnectEngine {
         </div>
         <h1 class="fc-title">FLOW CONNECT</h1>
         <p class="fc-subtitle">Link glowing neon orbs with blazing plasma conduits and energize 100% of the grid!</p>
-        <div class="fc-level-pill">🏆 Level ${this.save.unlockedLevel} • ${this.save.clearedLevels.length} Cleared</div>
+        <div class="fc-level-pill">🏆 Level ${this.save.unlockedLevel} • ${this.save.clearedLevels.length} Cleared${this.save.rushBest > 0 ? ` • ⚡ Rush ${this.save.rushBest}` : ''}</div>
       </div>
 
       <div class="fc-home-actions">
         <button class="fc-play-cta" data-act="play">${SVG_PLAY}<span>PLAY LEVEL ${this.save.unlockedLevel}</span></button>
         <div class="fc-home-grid">
-          <button class="fc-secondary-btn" data-act="levels">${SVG_GRID}<span>Levels</span></button>
+          <button class="fc-secondary-btn" data-act="rush"><span>⚡</span><span>90s Rush</span></button>
+          <button class="fc-secondary-btn" data-act="levels">${SVG_GRID}<span>Packs</span></button>
           <button class="fc-secondary-btn" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
-          <button class="fc-secondary-btn" data-act="how">${SVG_HELP}<span>How to Play</span></button>
         </div>
       </div>
     `;
@@ -389,6 +452,7 @@ export class FlowConnectEngine {
       const act = btn.dataset.act;
       if (act === 'hub') this.sdk.exitToHub?.();
       else if (act === 'play') this.startLevel(this.save.unlockedLevel);
+      else if (act === 'rush') this.startRush();
       else if (act === 'mute') this.toggleMute();
       else if (act === 'levels') {
         this.modal = 'levels';
@@ -415,11 +479,15 @@ export class FlowConnectEngine {
       <div class="fc-hud">
         <button class="fc-icon-btn fc-btn-home" data-act="home" aria-label="Home">${SVG_HOME}</button>
         <div class="fc-hud-center">
-          <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
+          ${
+            this.playMode === 'rush'
+              ? `<div class="fc-hud-level" data-ref="rush-timer">⏱ ${this.rushTime}s • Cleared ${this.rushCleared}</div>`
+              : `<div style="display:flex;align-items:center;justify-content:center;gap:8px;">
             <button style="padding:2px 6px;font-weight:900;opacity:${this.level.level > 1 ? 1 : 0.3};" data-act="prev-lvl" ${this.level.level <= 1 ? 'disabled' : ''} aria-label="Previous level">‹</button>
             <button class="fc-hud-level" data-act="levels">Level ${this.level.level} · ${this.level.size}×${this.level.size}</button>
             <button style="padding:2px 6px;font-weight:900;opacity:${this.level.level < this.save.unlockedLevel ? 1 : 0.3};" data-act="next-lvl" ${this.level.level >= this.save.unlockedLevel ? 'disabled' : ''} aria-label="Next level">›</button>
-          </div>
+          </div>`
+          }
           <div class="fc-hud-stats">
             <span data-ref="flows">Flows 0/${this.level.pairs.length}</span>
             <span>•</span>
@@ -538,8 +606,11 @@ export class FlowConnectEngine {
       }).join('');
       card.innerHTML = `
         <div class="fc-modal-head">
-          <h2 class="fc-modal-title">Select Level (${TOTAL_FLOW_LEVELS})</h2>
+          <h2 class="fc-modal-title">Levels &amp; Board Packs</h2>
           <button class="fc-close-btn" data-close="1">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;">
+          ${[5, 6, 7, 8, 9].map((sz) => `<button class="fc-page-tab" data-quick-size="${sz}">${sz}×${sz}</button>`).join('')}
         </div>
         <div class="fc-page-tabs">${tabs}</div>
         <div class="fc-level-grid">
@@ -554,6 +625,12 @@ export class FlowConnectEngine {
         </div>
       `;
       card.addEventListener('click', (e) => {
+        const qsz = (e.target as HTMLElement).closest<HTMLElement>('[data-quick-size]')?.dataset.quickSize;
+        if (qsz) {
+          this.audio.click();
+          this.startLevel(Math.floor(Math.random() * 100) + 20, Number(qsz));
+          return;
+        }
         const pg = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
         if (pg !== undefined) {
           this.audio.click();
@@ -594,7 +671,8 @@ export class FlowConnectEngine {
           this.audio.setTheme(this.save.theme);
           this.rootEl.dataset.theme = this.save.theme;
           const chosen = THEMES.find((t) => t.id === this.save.theme) ?? THEMES[0];
-          this.rootEl.style.setProperty('--fc-bg-img', `url('${publicAssetUrl(chosen.bgImage)}')`);
+          this.rootEl.style.setProperty('--fc-bg-img', chosen.bgImage ? `url('${publicAssetUrl(chosen.bgImage)}')` : 'none');
+          this.boardCacheKey = '';
           this.persistSave();
           this.draw();
           this.renderModalOnly();
@@ -673,6 +751,26 @@ export class FlowConnectEngine {
         </ul>
         <button class="fc-btn-primary" data-close="1">Got It!</button>
       `;
+    } else if (this.modal === 'rush-over') {
+      card.classList.add('fc-modal-banner');
+      card.innerHTML = `
+        <div class="fc-win-hero">
+          <div class="fc-win-stars"><span class="fc-win-star is-lit">⚡</span><span class="fc-win-star is-lit">★</span><span class="fc-win-star is-lit">⚡</span></div>
+          <h2 class="fc-win-title">RUSH COMPLETE!</h2>
+          <p class="fc-win-sub">Boards Cleared: ${this.rushCleared} • Best: ${this.save.rushBest}</p>
+        </div>
+        <div class="fc-win-body">
+          <button class="fc-btn-primary" data-act="retry-rush">⚡ Play 90s Rush Again</button>
+          <button class="fc-btn-secondary" data-act="go-home">Back to Home</button>
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+        if (!btn) return;
+        this.audio.click();
+        if (btn.dataset.act === 'retry-rush') this.startRush();
+        else if (btn.dataset.act === 'go-home') this.goHome();
+      });
     } else if (this.modal === 'win') {
       backdrop.classList.add('is-win');
       card.classList.add('fc-modal-banner');
@@ -713,7 +811,7 @@ export class FlowConnectEngine {
     }
 
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop && this.modal !== 'win') {
+      if (e.target === backdrop && this.modal !== 'win' && this.modal !== 'rush-over') {
         this.modal = 'none';
         this.renderModalOnly();
       } else if ((e.target as HTMLElement).closest('[data-close]')) {
@@ -960,12 +1058,25 @@ export class FlowConnectEngine {
     this.clashVfx.spawnBlast(this.boardPx * 0.5, this.boardPx * 0.5, this.boardPx * 0.34, '#ffd43b', 'fire');
     this.audio.win();
     this.sdk.vibrate?.('success');
+
+    if (this.playMode === 'rush') {
+      this.rushCleared += 1;
+      this.rushTime = Math.min(120, this.rushTime + 12);
+      this.showToast(`⚡ CLEAR #${this.rushCleared}! +12s BONUS!`);
+      window.setTimeout(() => {
+        if (this.view === 'play' && this.playMode === 'rush' && this.modal === 'none') {
+          this.startRushBoard();
+        }
+      }, 480);
+      return;
+    }
+
     const stars = this.moves <= this.level.pairs.length ? 3 : this.moves <= this.level.pairs.length + 3 ? 2 : 1;
     this.save.starsByLevel[this.level.level] = Math.max(this.save.starsByLevel[this.level.level] ?? 0, stars);
     if (!this.save.clearedLevels.includes(this.level.level)) {
       this.save.clearedLevels.push(this.level.level);
     }
-    if (this.level.level >= this.save.unlockedLevel) {
+    if (this.level.level >= this.save.unlockedLevel && !this.forcedSize) {
       this.save.unlockedLevel = this.level.level + 1;
     }
     this.sdk.reportScore(this.save.unlockedLevel);
@@ -1031,34 +1142,119 @@ export class FlowConnectEngine {
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // Sleek Frosted Smoked-Glass Circuit Board (lets neon energy conduit glow subtly through!)
-    const boardGrad = ctx.createLinearGradient(0, 0, 0, this.boardPx);
-    boardGrad.addColorStop(0, isDark ? 'rgba(14, 20, 44, 0.68)' : 'rgba(22, 18, 52, 0.66)');
-    boardGrad.addColorStop(1, 'rgba(8, 12, 28, 0.74)');
-    ctx.fillStyle = boardGrad;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
-    ctx.fill();
-
+    // Pre-baked Offscreen Static Board + Recessed Tile Grid + Orb Pedestals (1 drawImage per frame instead of 135+ gradients!)
     const pad = Math.max(2.5, cell * 0.06);
     const tileR = Math.max(7, cell * 0.2);
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const tx = c * cell + pad;
-        const ty = r * cell + pad;
-        const ts = cell - pad * 2;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-        ctx.beginPath();
-        ctx.roundRect(tx, ty + 1, ts, ts, tileR);
-        ctx.fill();
+    const dotR = cell * 0.275;
+    const cacheKey = `${this.save.theme}|${this.level.level}|${n}|${this.boardPx}|${this.save.showLabels ? 1 : 0}`;
+    if (!this.boardCache || this.boardCacheKey !== cacheKey) {
+      this.boardCacheKey = cacheKey;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const off = document.createElement('canvas');
+      off.width = Math.floor(this.boardPx * dpr);
+      off.height = Math.floor(this.boardPx * dpr);
+      const bctx = off.getContext('2d');
+      if (bctx) {
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const boardGrad = bctx.createLinearGradient(0, 0, 0, this.boardPx);
+        boardGrad.addColorStop(0, isDark ? 'rgba(14, 20, 44, 0.68)' : 'rgba(22, 18, 52, 0.66)');
+        boardGrad.addColorStop(1, 'rgba(8, 12, 28, 0.74)');
+        bctx.fillStyle = boardGrad;
+        bctx.beginPath();
+        bctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
+        bctx.fill();
 
-        const tileGrad = ctx.createLinearGradient(tx, ty, tx, ty + ts);
-        tileGrad.addColorStop(0, 'rgba(9, 14, 34, 0.72)');
-        tileGrad.addColorStop(1, 'rgba(22, 32, 62, 0.62)');
-        ctx.fillStyle = tileGrad;
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const tx = c * cell + pad;
+            const ty = r * cell + pad;
+            const ts = cell - pad * 2;
+            bctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            bctx.beginPath();
+            bctx.roundRect(tx, ty + 1, ts, ts, tileR);
+            bctx.fill();
+
+            const tileGrad = bctx.createLinearGradient(tx, ty, tx, ty + ts);
+            tileGrad.addColorStop(0, 'rgba(9, 14, 34, 0.72)');
+            tileGrad.addColorStop(1, 'rgba(22, 32, 62, 0.62)');
+            bctx.fillStyle = tileGrad;
+            bctx.beginPath();
+            bctx.roundRect(tx, ty, ts, ts, tileR);
+            bctx.fill();
+          }
+        }
+        // Pre-bake Metallic Orb Pedestal Sockets!
+        for (const pair of this.level.pairs) {
+          for (const ep of [pair.start, pair.end]) {
+            const cx = (ep.c + 0.5) * cell;
+            const cy = (ep.r + 0.5) * cell;
+            const pedGrad = bctx.createLinearGradient(cx, cy - dotR * 1.1, cx, cy + dotR * 1.2);
+            pedGrad.addColorStop(0, '#64748b');
+            pedGrad.addColorStop(0.5, '#1e293b');
+            pedGrad.addColorStop(1, '#090d1f');
+            bctx.fillStyle = pedGrad;
+            bctx.beginPath();
+            bctx.arc(cx, cy + 2.5, dotR * 1.14, 0, Math.PI * 2);
+            bctx.fill();
+          }
+        }
+      }
+      this.boardCache = off;
+    }
+
+    if (this.boardCache) {
+      ctx.drawImage(this.boardCache, 0, 0, this.boardPx, this.boardPx);
+    }
+
+    // Golden Energy Star Waypoint Nodes (light up brightly when energized by a drawn pipe!)
+    if (this.level.bonusStars?.length) {
+      const covered = new Set<number>();
+      for (const path of this.paths.values()) {
+        for (const p of path) covered.add(p.r * 16 + p.c);
+      }
+      for (const st of this.level.bonusStars) {
+        const lit = covered.has(st.r * 16 + st.c);
+        const sx = (st.c + 0.5) * cell;
+        const sy = (st.r + 0.5) * cell;
+        const sr = cell * (lit ? 0.24 : 0.19) * (1 + 0.08 * Math.sin(this.animPhase * 5.2));
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(this.animPhase * (lit ? 1.8 : 0.7));
+        ctx.fillStyle = lit ? '#fef08a' : 'rgba(250, 204, 21, 0.72)';
+        ctx.strokeStyle = lit ? '#ffffff' : '#92400e';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.roundRect(tx, ty, ts, ts, tileR);
+        for (let k = 0; k < 10; k++) {
+          const a = (k * Math.PI) / 5 - Math.PI / 2;
+          const rad = k % 2 === 0 ? sr : sr * 0.45;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Helpful golden pulse on unfilled gap cells if all flows are connected!
+    const allConnected = this.level.pairs.every((p) => this.isPairComplete(p.id));
+    if (allConnected && this.getCoverageCount() < n * n) {
+      const filled = new Set<number>();
+      for (const path of this.paths.values()) {
+        for (const p of path) filled.add(p.r * 16 + p.c);
+      }
+      const pulse = 0.25 + 0.25 * Math.sin(this.animPhase * 7);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${pulse + 0.35})`;
+      ctx.lineWidth = 2.4;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (!filled.has(r * 16 + c)) {
+            ctx.beginPath();
+            ctx.roundRect(c * cell + pad + 2, r * cell + pad + 2, cell - pad * 2 - 4, cell - pad * 2 - 4, tileR);
+            ctx.stroke();
+          }
+        }
       }
     }
 
@@ -1157,8 +1353,7 @@ export class FlowConnectEngine {
       ctx.restore();
     }
 
-    // 3D Sculpted Metallic-Pedestal Crystal Energy Orbs (zero thin wire outlines!)
-    const dotR = cell * 0.275;
+    // 3D Sculpted Crystal Energy Orbs (sockets already pre-baked into boardCache!)
     for (const pair of this.level.pairs) {
       const connected = this.isPairComplete(pair.id);
       const breathe = connected ? 1 + 0.08 * Math.sin(this.animPhase * 4.5 + pair.id) : 1;
@@ -1168,42 +1363,24 @@ export class FlowConnectEngine {
         const cy = (ep.r + 0.5) * cell;
 
         ctx.save();
-        // Soft ambient energy aura
-        const aura = ctx.createRadialGradient(cx, cy, dotR * 0.5, cx, cy, ringR * 1.15);
-        aura.addColorStop(0, `${pair.color}${connected ? '66' : '34'}`);
-        aura.addColorStop(1, `${pair.color}00`);
-        ctx.fillStyle = aura;
+        // Fast translucent energy aura (no per-frame radial gradient allocation!)
+        ctx.fillStyle = `${pair.color}${connected ? '44' : '22'}`;
         ctx.beginPath();
-        ctx.arc(cx, cy, ringR * 1.15, 0, Math.PI * 2);
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3D Sculpted Metallic Pedestal Socket under orb
-        const pedGrad = ctx.createLinearGradient(cx, cy - dotR * 1.1, cx, cy + dotR * 1.2);
-        pedGrad.addColorStop(0, '#64748b');
-        pedGrad.addColorStop(0.5, '#1e293b');
-        pedGrad.addColorStop(1, '#090d1f');
-        ctx.fillStyle = pedGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy + 2.5, dotR * 1.14, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 3D Spherical Crystal Gem Gradient (borderless & ZERO slow shadowBlur — aura already drawn above!)
-        const grad = ctx.createRadialGradient(
-          cx - dotR * 0.34,
-          cy - dotR * 0.36,
-          dotR * 0.06,
-          cx,
-          cy,
-          dotR,
-        );
-        grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.24, pair.color);
-        grad.addColorStop(0.8, pair.color);
-        grad.addColorStop(1, 'rgba(8, 10, 28, 0.62)');
-        ctx.fillStyle = grad;
+        // Crisp 3D crystal gem body
+        ctx.fillStyle = pair.color;
         ctx.beginPath();
         ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
         ctx.fill();
+
+        // Bottom ambient bevel shadow arc
+        ctx.strokeStyle = 'rgba(8, 10, 28, 0.42)';
+        ctx.lineWidth = Math.max(2, dotR * 0.22);
+        ctx.beginPath();
+        ctx.arc(cx, cy, dotR * 0.88, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
 
         // Curved top-left specular candy glaze + pinpoint sparkle
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -1280,6 +1457,7 @@ export class FlowConnectEngine {
   }
 
   destroy(): void {
+    this.stopRushTimer();
     this.stopIdleLoop();
     window.removeEventListener('keydown', this.onKeyDown);
     if (this.toastTimer !== null) {

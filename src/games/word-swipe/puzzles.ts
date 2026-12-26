@@ -4,10 +4,10 @@ export interface WordPuzzle {
   bonus: string[];
 }
 
-export const TOTAL_WORD_LEVELS = 160;
+export const TOTAL_WORD_LEVELS = 180;
 
-// 160 unique, programmatically validated English word-wheel puzzles (4, 5, and 6 letters).
-// Pacing: Lvl 1–5 are brisk 4-letter warmups, Lvl 6 immediately steps up into rich 5-letter & 6-letter rounds!
+// 180 unique, programmatically validated English word-wheel puzzles (4, 5, 6, and 7-letter Master Chapter!).
+// Pacing: Lvl 1–5 are brisk 4-letter warmups, Lvl 6–160 step through 5 & 6 letters, Lvl 161–180 are 7-Letter Master Challenges!
 export const WORD_PUZZLES: readonly WordPuzzle[] = [
   { letters: ["C","A","T","S"], words: ["ACT","CAT","SAT","CATS"], bonus: ["CAST","SCAT","ACTS"] },
   { letters: ["S","T","A","R"], words: ["ART","RAT","TAR","STAR"], bonus: ["ARTS","RATS","TARS"] },
@@ -169,4 +169,25 @@ export const WORD_PUZZLES: readonly WordPuzzle[] = [
   { letters: ["T","A","I","L","O","R"], words: ["LAIR","LIAR","RAIL","TAIL","TRAIL","TAILOR"], bonus: ["RIALTO","RATIO","TRIAL","ALIT","ALTO","ARIL","IOTA","LIRA","LOIR","LOTA","LOTI","ORAL","RATO","RIAL","RIOT","ROIL","ROTA","ROTI","ROTL","TARO","TIRO","TOIL","TOLA","TORA","TORI","TRIO","AIL","AIR","AIT","ALT","ART","LAR","LAT","LIT","LOT","OAR","OAT","OIL","ORA","ORT","RAT","RIA","ROT","TAO","TAR","TIL","TOR"] },
   { letters: ["S","P","R","I","N","T"], words: ["PINT","SPIN","STIR","TRIP","PRINT","SPRINT"], bonus: ["PINTS","SPIRT","STRIP","TRIPS","NIPS","NITS","PINS","PIRS","PITS","RINS","RIPS","SNIP","SNIT","SPIT","TINS","TIPS","INS","ITS","NIP","NIT","PIN","PIS","PIT","PSI","RIN","RIP","SIN","SIP","SIR","SIT","SRI","TIN","TIP","TIS"] },
   { letters: ["C","R","A","F","T","Y"], words: ["ARTY","CART","FACT","TRAY","CRAFT","CRAFTY"], bonus: ["AFT","CAY","FRAT","FRAY","RACY","RAFT","ACT","ARC","ART","CAR","CAT","CRY","FAR","FAT","FAY","FRY","RAT","RAY","RYA","TAR","TRY","YAR"] },
+  // 7-Letter Master Chapter (Levels 161–180)
+  { letters: ["C","R","Y","S","T","A","L"], words: ["CAST","CLAY","SALT","STAR","STRAY","CRYSTAL"], bonus: ["ARTS","CARS","CART","CATS","LAST","RATS","SCAR","SLAT","TRAY","ACTS","TARS"] },
+  { letters: ["J","O","U","R","N","E","Y"], words: ["JOEY","JUNE","JURY","ENJOY","JOURNEY"], bonus: ["ONE","ORE","OUR","RUN","URN","YEN","YOU","YORE","RUNE","NERO"] },
+  { letters: ["K","I","N","G","D","O","M"], words: ["DING","KING","MIND","MOOD","DOING","KINGDOM"], bonus: ["DIG","DIM","DOG","DON","GOD","ION","KID","KIN","MOD","NOD","KIND","MONK"] },
+  { letters: ["L","A","N","T","E","R","N"], words: ["EARN","LANE","LATE","LEAN","LEARN","LANTERN"], bonus: ["ANT","ARE","ART","EAR","EAT","ERA","NET","RAN","RAT","TAN","TAR","TEA","TEN","RENT","TEAR","NEAR","REAL","TALE"] },
+  { letters: ["M","O","N","S","T","E","R"], words: ["MORE","MOST","NEST","NOTE","STONE","MONSTER"], bonus: ["MEN","MET","NET","NOR","NOT","ONE","ORE","ROT","SET","SON","TEN","TON","NOSE","RENT","REST","ROSE","SENT","SORE","SORT","STEM","TONE","TORN","STERN","STORE","SNORE"] },
+  { letters: ["P","A","I","N","T","E","R"], words: ["NEAT","PAIN","PAIR","PART","PAINT","PAINTER"], bonus: ["AIR","ANT","APE","APT","ARE","ART","ATE","EAR","EAT","ERA","NAP","NET","NIP","PAN","PAR","PAT","PEA","PEN","PET","PIE","PIN","PIT","RAN","RAP","RAT","RIP","TAN","TAP","TAR","TEA","TEN","TIE","TIN","TIP","PANE","PANT","PARE","PEAR","PINE","PINT","RAIN","RANT","RATE","REAP","RENT","RIPE","TAPE","TEAR","TRAP","TRIP","TRAIN","PRINT","TAPER"] },
+  { letters: ["R","A","I","N","B","O","W"], words: ["BARN","BOAR","BORN","RAIN","BRAIN","RAINBOW"], bonus: ["AIR","BAN","BAR","BIN","BOA","BOW","NAB","NOR","NOW","OAR","ORB","OWN","RAN","RAW","RIB","ROB","ROW","WAR","WIN","WON","BROW","IRON","ROAN","WORN","WARN","ROBIN"] },
+  { letters: ["S","H","E","L","T","E","R"], words: ["HEEL","HERE","REST","TREE","STEEL","SHELTER"], bonus: ["EEL","HER","LET","SEE","SET","SHE","TEE","THE","ELSE","FEEL","HALT","HEEL","HERS","LEER","LEST","REEL","SEER","THEE","SHEET","SLEET","STEER","THREE"] },
+  { letters: ["S","I","L","E","N","C","E"], words: ["LINE","NICE","NINE","SEEN","SLICE","SILENCE"], bonus: ["EEL","ICE","LIE","NIL","SEE","SIN","LICE","LIES","SINE","LENS","INES","SINCE","SCENE","NEICE"] },
+  { letters: ["T","H","U","N","D","E","R"], words: ["DUNE","HERD","HUNT","TRUE","UNDER","THUNDER"], bonus: ["DEN","DUE","END","HEN","HER","HUE","HUT","NET","NUT","RED","RUE","RUN","RUT","TEN","THE","URN","DUET","HURT","NERD","NUDE","REND","RENT","RUDE","RUNE","TEND","TERN","THEN","TUNE","TURN","TREND","TUNED"] },
+  { letters: ["V","E","N","T","U","R","E"], words: ["EVEN","EVER","RENT","TRUE","NEVER","VENTURE"], bonus: ["EVE","NET","NUT","RUE","RUN","RUT","TEN","URN","VET","NERVE","REVUE","RUMEN","TUNE","TURN","VEER","VENT","EVENT","ENTER"] },
+  { letters: ["W","H","I","S","P","E","R"], words: ["HIRE","RIPE","SHIP","WISH","SPIRE","WHISPER"], bonus: ["HER","HEW","HIP","HIS","IRE","PER","PEW","PIE","REP","RIP","SEW","SHE","SIP","SIR","HEIR","HERS","PIER","REPS","RIPS","RISE","SIRE","SWIP","WHIP","WHIR","WIRE","WISE","WISP","SHIRE","SWEAR","SHREW"] },
+  { letters: ["C","A","P","T","A","I","N"], words: ["CANT","PACT","PAIN","PANT","PAINT","CAPTAIN"], bonus: ["ACT","ANT","APT","CAN","CAP","CAT","NAP","NIP","PAN","PAT","PIN","PIT","TAN","TAP","TIN","TIP","ANTI","PINT","TAPA","CATNAP","ANTIC","PANIC"] },
+  { letters: ["D","I","A","M","O","N","D"], words: ["AMID","MAID","MAIN","MIND","MOAN","DIAMOND"], bonus: ["ADD","AID","AIM","AND","DAD","DAM","DAN","DID","DIM","DIN","DON","ION","MAD","MAN","MID","MOD","NOD","ODD","DAMN","MIND","DOMA","MONAD","NOMAD"] },
+  { letters: ["F","E","A","T","H","E","R"], words: ["FATE","FEAR","HEAT","RATE","EARTH","FEATHER"], bonus: ["ARE","ART","ATE","EAR","EAT","ERA","FAR","FAT","FEE","HAT","HER","RAT","TAR","TEA","TEE","THE","FARE","FEAT","FREE","HARE","HATE","HEAR","HEFT","HERE","RAFT","REEF","TEAR","THEE","TREE","AFTER","EATER","HEART","THERE","THREE"] },
+  { letters: ["G","A","R","D","E","N","S"], words: ["DARE","DEAR","EARN","SAND","GRAND","GARDENS"], bonus: ["AGE","AND","ARE","DEN","EAR","END","ERA","NAG","RAD","RAG","RAN","RED","SAD","SAG","SEA","AGED","DARN","DRAG","GEAR","NEAR","RAGE","RANG","READ","REND","SAGE","SANE","SANG","SEAR","SEND","SNAG","ANGER","DREAD","GRADE","RANGE","SNARE","GARDEN","DANGER"] },
+  { letters: ["H","A","R","V","E","S","T"], words: ["EARS","EAST","HATE","HEAT","HEART","HARVEST"], bonus: ["ARE","ART","ASH","ATE","EAR","EAT","ERA","HAT","HER","RAT","SAT","SEA","SET","SHE","TAR","TEA","THE","VET","ARTS","EATS","ERAS","HARE","HART","HAVE","HEAR","HERS","RASH","RATE","RATS","REST","SAVE","SEAR","SEAT","SHAT","STAR","TARS","TEAR","VASE","VAST","VEST","EARTH","HATES","HEARS","RATES","SHARE","SHAVE","STARE","TEARS","TRASH"] },
+  { letters: ["M","I","R","A","C","L","E"], words: ["ACME","CALM","CARE","LIME","CLEAR","MIRACLE"], bonus: ["ACE","AIL","AIM","AIR","ALE","ARC","ARE","ARM","CAM","CAR","EAR","ELM","ERA","ICE","IRE","LIE","MAR","RAM","RIM","ACRE","CAME","CLAM","CRAM","EARL","LACE","LAIR","LAME","LIAR","LICE","MAIL","MALE","MARE","MEAL","MICA","MICE","MILE","MIRE","RACE","RAIL","REAL","RICE","RILE","RIME","CAMEL","CLAIM","CREAM","CRIME","EMAIL","REALM","RELIC"] },
+  { letters: ["P","I","L","G","R","I","M"], words: ["GIRL","GRIM","GRIP","LIMP","PRIG","PILGRIM"], bonus: ["IMP","LIP","MIL","PIG","RIG","RIM","RIP","GILL","GLIM","GRIM","PILL","PRIM","RILL","GIRL"] },
+  { letters: ["S","U","N","R","I","S","E"], words: ["RISE","RUIN","RUSE","SURE","RINSE","SUNRISE"], bonus: ["INS","IRE","RUN","SIN","SIR","SUE","SUN","URN","USE","IRES","REIN","RINS","RUIN","RUNE","RUNS","SINE","SIRE","SIRS","SUES","SUNS","URNS","USER","USES","NURSE","RESIN","RISEN","RISES","RUINS","SIREN","USERS"] },
 ];

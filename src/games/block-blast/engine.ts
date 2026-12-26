@@ -127,6 +127,7 @@ const BB_ICONS = {
   howto: `<svg class="bb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.7 2.7 0 0 1 5.1.9c0 1.8-2.6 2.2-2.6 3.7"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor"/></svg>`,
   restart: `<svg class="bb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
   reroll: `<svg class="bb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`,
+  bomb: `<svg class="bb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="14" r="7"/><path d="M15.5 9.5L18 7"/><path d="M19 3v2"/><path d="M21 5h-2"/><path d="M17.5 4.5l1 1"/></svg>`,
   crown: `<svg class="bb-svg" style="width:14px;height:14px" viewBox="0 0 24 24" fill="#fbbf24"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18z"/></svg>`,
   play: `<svg class="bb-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 4.8c0-1.1 1.2-1.8 2.1-1.2l11.4 7.2c.9.6.9 1.9 0 2.4L8.6 20.4c-.9.6-2.1-.1-2.1-1.2V4.8z"/></svg>`,
   heart: `<svg class="bb-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-8.5C.8 9.6 2.2 5.5 6 4.7c2.1-.4 4.2.5 6 2.4 1.8-1.9 3.9-2.8 6-2.4 3.8.8 5.2 4.9 3.5 7.8C19 16.5 12 21 12 21z"/></svg>`,
@@ -143,14 +144,15 @@ const STORAGE_DIFF_KEY = 'difficulty';
 const INTERSTITIAL_COOLDOWN_MS = 60_000;
 const INTERSTITIAL_EVERY_N_GAME_OVERS = 2;
 
-type BbDifficultyId = 'chill' | 'classic' | 'master';
+type BbDifficultyId = 'chill' | 'classic' | 'master' | 'quest';
 type BbViewMode = 'home' | 'play';
 type BbModalType = 'none' | 'themes' | 'howto' | 'settings';
 
-const BB_DIFFS: readonly { id: BbDifficultyId; label: string; desc: string; rerolls: number; mult: number }[] = [
-  { id: 'chill', label: 'Chill', desc: 'Open board • 2 Free Rerolls', rerolls: 2, mult: 1 },
-  { id: 'classic', label: 'Classic', desc: 'Standard 8×8 Arcade', rerolls: 1, mult: 1 },
-  { id: 'master', label: 'Master', desc: 'Pre-seeded gems • 1.5× Score!', rerolls: 1, mult: 1.5 },
+const BB_DIFFS: readonly { id: BbDifficultyId; label: string; desc: string; rerolls: number; bombs: number; mult: number }[] = [
+  { id: 'chill', label: 'Chill', desc: 'Open board • 2 Rerolls & 2 Bombs', rerolls: 2, bombs: 2, mult: 1 },
+  { id: 'classic', label: 'Classic', desc: '8×8 Arcade • Star Gems refill Bombs!', rerolls: 1, bombs: 1, mult: 1 },
+  { id: 'quest', label: 'Quest', desc: 'Clear sparkling Star Gems to advance Stages!', rerolls: 1, bombs: 1, mult: 1.25 },
+  { id: 'master', label: 'Master', desc: 'Pre-seeded board • 1.5× Score!', rerolls: 1, bombs: 1, mult: 1.5 },
 ];
 
 export class BlockBlastEngine {
@@ -181,8 +183,11 @@ export class BlockBlastEngine {
   private scoreValEl!: HTMLDivElement;
   private bestValEl!: HTMLSpanElement;
   private streakPillEl!: HTMLSpanElement;
+  private questPillEl!: HTMLSpanElement;
   private rerollBtn!: HTMLButtonElement;
   private rerollBadgeEl!: HTMLSpanElement;
+  private bombBtn!: HTMLButtonElement;
+  private bombBadgeEl!: HTMLSpanElement;
   private soundBtn!: HTMLButtonElement;
   private stageEl!: HTMLDivElement;
   private canvas!: HTMLCanvasElement;
@@ -194,6 +199,16 @@ export class BlockBlastEngine {
   // Core game state
   private grid: BoardGrid = createEmptyGrid();
   private dock: (DockPiece | null)[] = [null, null, null];
+  private dockCanFit: [boolean, boolean, boolean] = [true, true, true];
+  private gemCells = new Set<string>();
+  private gemsCollectedRun = 0;
+  private gemsTowardReward = 0;
+  private handsDealt = 0;
+  private questStage = 1;
+  private questStageTotalGems = 0;
+  private bombsLeft = 1;
+  private bombMode = false;
+  private bombHoverCell: { r: number; c: number } | null = null;
   private score = 0;
   private bestAtRunStart = 0;
   private newBestCelebrated = false;
@@ -238,6 +253,11 @@ export class BlockBlastEngine {
   private boardRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private cellSize = 0;
   private dockRects: Rect[] = [];
+
+  // Offscreen render caches (eliminates ~130 gradients/frame)
+  private boardBgCache: HTMLCanvasElement | null = null;
+  private boardBgCacheKey = '';
+  private blockSpriteCache = new Map<string, HTMLCanvasElement>();
 
   // Lifecycle & cleanup
   private rafId: number | null = null;
@@ -646,24 +666,24 @@ export class BlockBlastEngine {
     this.rerollBtn.className = 'bb-icon-btn bb-reroll-btn bb-btn-reroll';
     this.rerollBtn.innerHTML = BB_ICONS.reroll;
     this.rerollBtn.setAttribute('aria-label', 'Reroll dock pieces');
-    this.rerollBtn.title = 'Reroll dock (1× per run)';
+    this.rerollBtn.title = 'Reroll dock pieces';
     this.rerollBadgeEl = document.createElement('span');
     this.rerollBadgeEl.className = 'bb-reroll-badge';
     this.rerollBtn.appendChild(this.rerollBadgeEl);
     this.rerollBtn.addEventListener('click', this.onRerollClick);
 
-    const playThemesBtn = document.createElement('button');
-    playThemesBtn.type = 'button';
-    playThemesBtn.className = 'bb-icon-btn bb-btn-themes';
-    playThemesBtn.innerHTML = BB_ICONS.themes;
-    playThemesBtn.setAttribute('aria-label', 'Themes');
-    playThemesBtn.title = 'Themes & Block Styles';
-    playThemesBtn.addEventListener('click', () => {
-      this.audio.playTap();
-      this.openModal('themes');
-    });
+    this.bombBtn = document.createElement('button');
+    this.bombBtn.type = 'button';
+    this.bombBtn.className = 'bb-icon-btn bb-reroll-btn bb-btn-bomb';
+    this.bombBtn.innerHTML = BB_ICONS.bomb;
+    this.bombBtn.setAttribute('aria-label', '3×3 Bomb Booster');
+    this.bombBtn.title = '3×3 Bomb: Tap board to blast a 3×3 crater';
+    this.bombBadgeEl = document.createElement('span');
+    this.bombBadgeEl.className = 'bb-reroll-badge bb-bomb-badge';
+    this.bombBtn.appendChild(this.bombBadgeEl);
+    this.bombBtn.addEventListener('click', this.onBombClick);
 
-    left.append(homeBtn, playThemesBtn, this.rerollBtn);
+    left.append(homeBtn, this.bombBtn, this.rerollBtn);
 
     const center = document.createElement('div');
     center.className = 'bb-score-center';
@@ -682,11 +702,15 @@ export class BlockBlastEngine {
     this.bestValEl.textContent = this.sdk.getBestScore().toLocaleString();
     bestPill.appendChild(this.bestValEl);
 
+    this.questPillEl = document.createElement('span');
+    this.questPillEl.className = 'bb-quest-pill';
+    this.questPillEl.style.display = 'none';
+
     this.streakPillEl = document.createElement('span');
     this.streakPillEl.className = 'bb-streak-pill';
     this.streakPillEl.style.display = 'none';
 
-    metaRow.append(bestPill, this.streakPillEl);
+    metaRow.append(bestPill, this.questPillEl, this.streakPillEl);
     center.append(this.scoreValEl, metaRow);
 
     const right = document.createElement('div');
@@ -759,8 +783,12 @@ export class BlockBlastEngine {
   private applyTheme(): void {
     const theme = getBbTheme(this.selectedTheme);
     this.rootEl.style.background = theme.cssGradient;
-    this.rootEl.style.setProperty('--bb-bg-img', `url('${publicAssetUrl(theme.bgImage)}')`);
+    this.rootEl.style.setProperty(
+      '--bb-bg-img',
+      theme.bgImage ? `url('${publicAssetUrl(theme.bgImage)}')` : 'none'
+    );
     this.rootEl.classList.toggle('bb-theme-light', theme.isLight);
+    this.boardBgCacheKey = '';
     this.audio.setTheme(theme.id);
   }
 
@@ -1045,8 +1073,8 @@ export class BlockBlastEngine {
     const steps = [
       'Drag blocks from the dock (or tap a piece, then tap the board) to place them onto the 8×8 grid.',
       'Fill any complete row or column to blast it clear. Clearing multiple lines at once scores huge COMBO bonuses!',
-      'Keep your Combo Streak alive by clearing at least one line in every 3-piece hand.',
-      'Use your 1× Reroll button in the top bar for a fresh hand, or Continue / Revive once per run if you run out of space.',
+      'Clear blocks sparkling with Golden Star Gems for +150 bonus! Collect 3 Star Gems to earn a FREE 3×3 Bomb, or play Gem Quest mode to advance through handcrafted stages!',
+      'Tap the Bomb button in the top bar and click anywhere on the board to blast a 3×3 crater, or use Reroll for a fresh hand.',
     ];
     steps.forEach((txt, idx) => {
       const item = document.createElement('div');
@@ -1193,12 +1221,108 @@ export class BlockBlastEngine {
   // =========================
   // RUN LIFECYCLE & HELPERS
   // =========================
+  private refreshDockFitCache(): void {
+    for (let i = 0; i < 3; i++) {
+      const p = this.dock[i];
+      this.dockCanFit[i] = p ? canPieceFitAnywhere(this.grid, p) : false;
+    }
+  }
+
+  private getPieceGenDiff(): 'chill' | 'classic' | 'master' {
+    return this.difficulty === 'quest' ? 'classic' : this.difficulty;
+  }
+
+  private seedQuestStage(stage: number): void {
+    this.grid = createEmptyGrid();
+    this.gemCells.clear();
+    const colors = ['#38bdf8', '#f59e0b', '#ec4899', '#a855f7', '#22c55e', '#fbbf24'];
+    const patterns: [number, number][][] = [
+      [[2, 2], [2, 3], [2, 4], [2, 5], [5, 2], [5, 3], [5, 4], [5, 5], [3, 2], [4, 2], [3, 5], [4, 5]],
+      [[1, 3], [1, 4], [2, 2], [2, 5], [3, 1], [3, 6], [4, 1], [4, 6], [5, 2], [5, 5], [6, 3], [6, 4]],
+      [[1, 1], [1, 6], [2, 2], [2, 5], [3, 3], [3, 4], [4, 3], [4, 4], [5, 2], [5, 5], [6, 1], [6, 6]],
+      [[1, 2], [1, 5], [2, 1], [2, 2], [2, 5], [2, 6], [4, 2], [4, 3], [4, 4], [4, 5], [5, 3], [5, 4], [6, 2], [6, 5]],
+    ];
+    const pat = patterns[(stage - 1) % patterns.length];
+    pat.forEach(([r, c], idx) => {
+      this.grid[r][c] = colors[(idx + stage) % colors.length];
+    });
+    // Place sparkling Star Gems on 5..8 target cells
+    const targetGems = Math.min(pat.length, 4 + Math.min(4, stage));
+    for (let i = 0; i < targetGems; i++) {
+      const idx = Math.floor((i * pat.length) / targetGems);
+      const [r, c] = pat[idx];
+      this.gemCells.add(`${r},${c}`);
+    }
+    this.questStageTotalGems = this.gemCells.size;
+  }
+
+  private maybeSpawnArcadeGem(): void {
+    if (this.difficulty === 'quest' || this.gemCells.size >= 2) return;
+    const filled: [number, number][] = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        if (this.grid[r][c] !== null && !this.gemCells.has(`${r},${c}`)) {
+          filled.push([r, c]);
+        }
+      }
+    }
+    if (filled.length >= 6) {
+      const [gr, gc] = filled[Math.floor(Math.random() * filled.length)];
+      this.gemCells.add(`${gr},${gc}`);
+    }
+  }
+
+  private advanceQuestStage(): void {
+    const bonus = 400 * this.questStage;
+    this.score += bonus;
+    this.questStage += 1;
+    this.bombsLeft = Math.min(3, this.bombsLeft + 1);
+    const centerX = this.boardRect.x + this.boardRect.w / 2;
+    const centerY = this.boardRect.y + this.boardRect.h / 2;
+    this.shockRings.push({
+      x: centerX,
+      y: centerY,
+      radius: this.cellSize * 0.6,
+      maxRadius: this.boardRect.w * 0.85,
+      color: '#ffd400',
+      life: 0,
+      maxLife: 540,
+    });
+    this.floatingTexts.push({
+      x: centerX,
+      y: centerY - 12,
+      text: `STAGE ${this.questStage - 1} CLEAR!`,
+      subText: `+${bonus} • +1 💣 BOMB!`,
+      color: '#fde047',
+      life: 0,
+      maxLife: 1350,
+      scale: 1.24,
+      banner: true,
+    });
+    this.audio.playCombo(6, this.selectedBlockStyle);
+    this.triggerBoardShake(280, 8);
+    this.seedQuestStage(this.questStage);
+    this.dock = generateDockPieces(this.grid, this.getPieceGenDiff(), this.score);
+    this.refreshDockFitCache();
+  }
+
   private startFreshRun(): void {
     const diffSpec = BB_DIFFS.find((d) => d.id === this.difficulty) ?? BB_DIFFS[1];
     this.runToken++;
     this.grid = createEmptyGrid();
-    // Master difficulty pre-seeds a symmetrical jewel puzzle challenge on the 8x8 board!
-    if (this.difficulty === 'master') {
+    this.gemCells.clear();
+    this.gemsCollectedRun = 0;
+    this.gemsTowardReward = 0;
+    this.handsDealt = 0;
+    this.questStage = 1;
+    this.questStageTotalGems = 0;
+    this.bombsLeft = diffSpec.bombs;
+    this.bombMode = false;
+    this.bombHoverCell = null;
+
+    if (this.difficulty === 'quest') {
+      this.seedQuestStage(1);
+    } else if (this.difficulty === 'master') {
       const seedColors = ['#38bdf8', '#f59e0b', '#ec4899', '#a855f7'];
       const coords: [number, number][] = [
         [2, 2], [2, 5], [5, 2], [5, 5],
@@ -1207,8 +1331,11 @@ export class BlockBlastEngine {
       coords.forEach(([r, c], idx) => {
         this.grid[r][c] = seedColors[idx % seedColors.length];
       });
+      this.gemCells.add('3,3');
+      this.gemCells.add('4,4');
     }
-    this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
+    this.dock = generateDockPieces(this.grid, this.getPieceGenDiff(), this.score);
+    this.refreshDockFitCache();
     this.score = 0;
     this.bestAtRunStart = this.sdk.getBestScore();
     this.newBestCelebrated = false;
@@ -1240,10 +1367,96 @@ export class BlockBlastEngine {
     this.sdk.reportScore(0, { streak: 0 });
   }
 
+  private onBombClick = (): void => {
+    if (this.gameOver || this.bombsLeft <= 0 || this.drag) return;
+    this.bombMode = !this.bombMode;
+    this.bombHoverCell = null;
+    this.selectedDockIndex = null;
+    this.hoverBoardPos = null;
+    this.audio.playTap();
+    this.syncHud(false);
+    if (this.bombMode) {
+      this.floatingTexts.push({
+        x: this.boardRect.x + this.boardRect.w / 2,
+        y: this.boardRect.y + 32,
+        text: 'TAP BOARD TO BLAST 3×3!',
+        color: '#fb923c',
+        life: 0,
+        maxLife: 1050,
+        scale: 0.9,
+      });
+    }
+  };
+
+  private detonateBombAt(cr: number, cc: number): void {
+    if (!this.bombMode || this.bombsLeft <= 0) return;
+    this.bombMode = false;
+    this.bombHoverCell = null;
+    this.bombsLeft -= 1;
+
+    let cleared = 0;
+    let gemsHit = 0;
+    for (let r = Math.max(0, cr - 1); r <= Math.min(GRID_SIZE - 1, cr + 1); r++) {
+      for (let c = Math.max(0, cc - 1); c <= Math.min(GRID_SIZE - 1, cc + 1); c++) {
+        const col = this.grid[r][c];
+        if (col !== null) {
+          cleared++;
+          const key = `${r},${c}`;
+          if (this.gemCells.delete(key)) {
+            gemsHit++;
+            this.gemsCollectedRun++;
+          }
+          this.clearFlashes.push({ r, c, color: col, life: 0, maxLife: 380 });
+          this.spawnCellParticles(r, c, col, 7);
+          this.grid[r][c] = null;
+        }
+      }
+    }
+
+    const bx = this.boardRect.x + (cc + 0.5) * this.cellSize;
+    const by = this.boardRect.y + (cr + 0.5) * this.cellSize;
+    this.clashVfx.spawnBlast(bx, by, this.cellSize * 2.1, '#ff6d00', 'fire');
+    this.shockRings.push({
+      x: bx,
+      y: by,
+      radius: this.cellSize * 0.4,
+      maxRadius: this.cellSize * 2.8,
+      color: '#ff6d00',
+      life: 0,
+      maxLife: 440,
+    });
+    this.triggerBoardShake(260, 8.5);
+    this.audio.playCombo(4, this.selectedBlockStyle);
+    this.sdk.vibrate?.('heavy');
+
+    const gained = cleared * 25 + gemsHit * 150;
+    this.score += gained;
+    this.sdk.reportScore(this.score, { streak: this.streak });
+    this.floatingTexts.push({
+      x: bx,
+      y: by - 8,
+      text: '3×3 BOMB!',
+      subText: gained > 0 ? `+${gained}${gemsHit > 0 ? ` • 💎×${gemsHit}` : ''}` : 'CRATER CLEARED!',
+      color: '#ff9500',
+      life: 0,
+      maxLife: 1050,
+      scale: 1.15,
+      banner: true,
+    });
+
+    if (this.difficulty === 'quest' && this.gemCells.size === 0) {
+      this.advanceQuestStage();
+    }
+    this.refreshDockFitCache();
+    this.syncHud(true);
+  }
+
   private onRerollClick = (): void => {
     if (this.gameOver || this.rerollsLeft <= 0 || this.drag) return;
     this.rerollsLeft--;
-    this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
+    this.bombMode = false;
+    this.dock = generateDockPieces(this.grid, this.getPieceGenDiff(), this.score);
+    this.refreshDockFitCache();
     this.selectedDockIndex = null;
     this.hoverBoardPos = null;
     this.audio.playRevive();
@@ -1278,6 +1491,17 @@ export class BlockBlastEngine {
       this.timers.add(tid);
     }
 
+    if (this.difficulty === 'quest') {
+      const done = Math.max(0, this.questStageTotalGems - this.gemCells.size);
+      this.questPillEl.textContent = `STG ${this.questStage} • 💎${done}/${this.questStageTotalGems}`;
+      this.questPillEl.style.display = 'inline-flex';
+    } else if (this.gemsCollectedRun > 0) {
+      this.questPillEl.textContent = `💎 ${this.gemsCollectedRun}`;
+      this.questPillEl.style.display = 'inline-flex';
+    } else {
+      this.questPillEl.style.display = 'none';
+    }
+
     if (this.streak >= 2) {
       this.streakPillEl.textContent = `x${this.streak} STREAK`;
       this.streakPillEl.style.display = 'inline-flex';
@@ -1288,6 +1512,11 @@ export class BlockBlastEngine {
     this.rerollBtn.disabled = this.rerollsLeft <= 0 || this.gameOver;
     this.rerollBadgeEl.textContent = String(this.rerollsLeft);
     this.rerollBadgeEl.style.display = this.rerollsLeft > 0 ? 'grid' : 'none';
+
+    this.bombBtn.disabled = this.bombsLeft <= 0 || this.gameOver;
+    this.bombBtn.classList.toggle('is-armed', this.bombMode);
+    this.bombBadgeEl.textContent = String(this.bombsLeft);
+    this.bombBadgeEl.style.display = this.bombsLeft > 0 ? 'grid' : 'none';
   }
 
   private showGameOverOverlay(): void {
@@ -1329,7 +1558,7 @@ export class BlockBlastEngine {
     statsRow.className = 'bb-stats-row';
     statsRow.innerHTML = `
       <div class="bb-mini-stat"><span>Lines</span><strong>${this.linesClearedRun}</strong></div>
-      <div class="bb-mini-stat"><span>Best Combo</span><strong>${this.bestComboRun > 1 ? `×${this.bestComboRun}` : '—'}</strong></div>
+      <div class="bb-mini-stat"><span>${this.difficulty === 'quest' ? 'Stage' : 'Gems'}</span><strong>${this.difficulty === 'quest' ? `S${this.questStage}` : `💎 ${this.gemsCollectedRun}`}</strong></div>
       <div class="bb-mini-stat"><span>Best Streak</span><strong>${this.bestStreakRun > 1 ? `×${this.bestStreakRun}` : '—'}</strong></div>
     `;
 
@@ -1405,6 +1634,7 @@ export class BlockBlastEngine {
 
     const cleared = clearReviveZone(this.grid);
     for (const cell of cleared) {
+      this.gemCells.delete(`${cell.r},${cell.c}`);
       this.spawnCellParticles(cell.r, cell.c, cell.color, 5);
       this.clearFlashes.push({
         r: cell.r,
@@ -1416,8 +1646,9 @@ export class BlockBlastEngine {
     }
 
     if (!hasAnyValidMove(this.grid, this.dock)) {
-      this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
+      this.dock = generateDockPieces(this.grid, this.getPieceGenDiff(), this.score);
     }
+    this.refreshDockFitCache();
 
     this.triggerBoardShake(220, 6);
     this.audio.playRevive();
@@ -1459,7 +1690,12 @@ export class BlockBlastEngine {
 
     this.width = rect.width;
     this.height = rect.height;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (nextDpr !== this.dpr) {
+      this.blockSpriteCache.clear();
+    }
+    this.dpr = nextDpr;
+    this.boardBgCacheKey = '';
 
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
@@ -1594,11 +1830,25 @@ export class BlockBlastEngine {
     const { x, y } = this.getCanvasPoint(e);
     this.snapBack = null;
 
+    // 3×3 Bomb Booster tap-to-detonate on the board!
+    if (this.bombMode) {
+      const col = Math.floor((x - this.boardRect.x) / this.cellSize);
+      const row = Math.floor((y - this.boardRect.y) / this.cellSize);
+      if (row >= 0 && row < GRID_SIZE && col >= 0 && col < GRID_SIZE) {
+        this.detonateBombAt(row, col);
+        return;
+      }
+      this.bombMode = false;
+      this.bombHoverCell = null;
+      this.syncHud(false);
+      return;
+    }
+
     const dockIdx = this.hitTestDock(x, y);
     if (dockIdx !== -1 && this.dock[dockIdx]) {
       const piece = this.dock[dockIdx]!;
       // Lock unplaceable (dimmed) pieces with a clear shake + slide feedback
-      if (!canPieceFitAnywhere(this.grid, piece)) {
+      if (!this.dockCanFit[dockIdx]) {
         this.dockShake = { index: dockIdx, timeLeft: 260 };
         this.audio.playSlideBack();
         return;
@@ -1668,6 +1918,17 @@ export class BlockBlastEngine {
       return;
     }
     const { x, y } = this.getCanvasPoint(e);
+
+    if (this.bombMode) {
+      const col = Math.floor((x - this.boardRect.x) / this.cellSize);
+      const row = Math.floor((y - this.boardRect.y) / this.cellSize);
+      if (row >= 0 && row < GRID_SIZE && col >= 0 && col < GRID_SIZE) {
+        this.bombHoverCell = { r: row, c: col };
+      } else {
+        this.bombHoverCell = null;
+      }
+      return;
+    }
 
     if (this.drag && this.drag.pointerId === e.pointerId) {
       const dist = Math.hypot(x - this.drag.startX, y - this.drag.startY);
@@ -1802,11 +2063,17 @@ export class BlockBlastEngine {
         for (let r = 0; r < GRID_SIZE; r++) toClear.add(`${r},${c}`);
       }
 
+      let gemsCleared = 0;
       for (const key of toClear) {
         const [rStr, cStr] = key.split(',');
         const r = Number(rStr);
         const c = Number(cStr);
         const color = this.grid[r][c] ?? piece.color;
+        if (this.gemCells.delete(key)) {
+          gemsCleared++;
+          this.gemsCollectedRun++;
+          this.gemsTowardReward++;
+        }
         this.clearFlashes.push({ r, c, color, life: 0, maxLife: 380 });
         this.spawnCellParticles(r, c, color, totalLines > 1 ? 8 : 5);
         this.grid[r][c] = null;
@@ -1815,7 +2082,23 @@ export class BlockBlastEngine {
       const diffMult = (BB_DIFFS.find((d) => d.id === this.difficulty) ?? BB_DIFFS[1]).mult;
       const linePoints = totalLines * 100 * totalLines;
       const streakBonus = this.streak > 1 ? (this.streak - 1) * 50 : 0;
-      gained = Math.round((gained + linePoints + streakBonus) * diffMult);
+      const gemBonus = gemsCleared * 150;
+      gained = Math.round((gained + linePoints + streakBonus + gemBonus) * diffMult);
+
+      if (gemsCleared > 0 && this.difficulty !== 'quest' && this.gemsTowardReward >= 3) {
+        this.gemsTowardReward -= 3;
+        this.bombsLeft = Math.min(3, this.bombsLeft + 1);
+        this.floatingTexts.push({
+          x: this.boardRect.x + this.boardRect.w / 2,
+          y: this.boardRect.y + 42,
+          text: '+1 FREE BOMB!',
+          subText: '3 Star Gems Collected!',
+          color: '#ff9500',
+          life: 0,
+          maxLife: 1180,
+          scale: 1.06,
+        });
+      }
 
       const boardEmpty = this.grid.every((row) => row.every((cell) => cell === null));
       if (boardEmpty) {
@@ -1924,18 +2207,30 @@ export class BlockBlastEngine {
       });
     }
 
+    // Check Quest Stage Clear!
+    if (this.difficulty === 'quest' && this.gemCells.size === 0) {
+      this.advanceQuestStage();
+      this.syncHud(true);
+      return;
+    }
+
     // Refill dock when all 3 pieces are placed; reset turn-based streak only if 0 lines cleared in the 3-piece hand
     if (this.dock.every((p) => p === null)) {
       if (!this.clearedInCurrentHand) {
         this.streak = 0;
       }
       this.clearedInCurrentHand = false;
-      this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
+      this.handsDealt++;
+      if (this.handsDealt % 2 === 0) {
+        this.maybeSpawnArcadeGem();
+      }
+      this.dock = generateDockPieces(this.grid, this.getPieceGenDiff(), this.score);
     }
+    this.refreshDockFitCache();
 
     this.syncHud(true);
 
-    if (!hasAnyValidMove(this.grid, this.dock)) {
+    if (!this.dockCanFit[0] && !this.dockCanFit[1] && !this.dockCanFit[2]) {
       this.handleGameOver();
     }
   }
@@ -2127,7 +2422,9 @@ export class BlockBlastEngine {
         }
       }
 
-      this.render();
+      if (this.activeModal === 'none') {
+        this.render();
+      }
     }
 
     this.rafId = requestAnimationFrame(this.tick);
@@ -2367,6 +2664,79 @@ export class BlockBlastEngine {
     ctx.restore();
   }
 
+  private ensureBoardBgCache(theme: BbThemeDef): HTMLCanvasElement {
+    const { w, h } = this.boardRect;
+    const cs = this.cellSize;
+    const pad = 12;
+    const key = `${theme.id}|${Math.round(w)}|${Math.round(h)}|${this.dpr}`;
+    if (this.boardBgCache && this.boardBgCacheKey === key) {
+      return this.boardBgCache;
+    }
+    const cw = Math.ceil((w + pad * 2) * this.dpr);
+    const ch = Math.ceil((h + pad * 2 + 6) * this.dpr);
+    const off = this.boardBgCache ?? document.createElement('canvas');
+    off.width = Math.max(1, cw);
+    off.height = Math.max(1, ch);
+    const bctx = off.getContext('2d');
+    if (bctx) {
+      bctx.save();
+      bctx.scale(this.dpr, this.dpr);
+      const bx = pad;
+      const by = pad;
+
+      bctx.fillStyle = 'rgba(6, 3, 24, 0.34)';
+      bctx.beginPath();
+      bctx.roundRect(bx - 8, by - 2, w + 16, h + 18, 24);
+      bctx.fill();
+
+      bctx.beginPath();
+      bctx.roundRect(bx - 9, by - 9, w + 18, h + 18, 22);
+      const rimGrad = bctx.createLinearGradient(bx - 9, by - 9, bx - 9, by + h + 9);
+      rimGrad.addColorStop(0, theme.isLight ? '#fffdf8' : '#2e386d');
+      rimGrad.addColorStop(1, theme.isLight ? '#d8c9ae' : '#14193a');
+      bctx.fillStyle = rimGrad;
+      bctx.fill();
+
+      bctx.beginPath();
+      bctx.roundRect(bx - 6, by - 6, w + 12, h + 12, 17);
+      bctx.fillStyle = theme.boardOuter;
+      bctx.fill();
+
+      bctx.beginPath();
+      bctx.roundRect(bx - 2, by - 2, w + 4, h + 4, 14);
+      bctx.fillStyle = theme.boardInner;
+      bctx.fill();
+
+      const gap = Math.max(2.5, cs * 0.085);
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const cx = bx + c * cs + gap / 2;
+          const cy = by + r * cs + gap / 2;
+          const size = cs - gap;
+          const rCell = Math.max(5, size * 0.2);
+          bctx.beginPath();
+          bctx.roundRect(cx, cy, size, size, rCell);
+          bctx.fillStyle = theme.cellEmpty;
+          bctx.fill();
+
+          const sockGrad = bctx.createLinearGradient(cx, cy, cx, cy + size);
+          sockGrad.addColorStop(0, 'rgba(4, 6, 22, 0.36)');
+          sockGrad.addColorStop(0.28, 'rgba(4, 6, 22, 0)');
+          sockGrad.addColorStop(0.82, 'rgba(255, 255, 255, 0)');
+          sockGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+          bctx.fillStyle = sockGrad;
+          bctx.beginPath();
+          bctx.roundRect(cx, cy, size, size, rCell);
+          bctx.fill();
+        }
+      }
+      bctx.restore();
+    }
+    this.boardBgCache = off;
+    this.boardBgCacheKey = key;
+    return off;
+  }
+
   private drawBoard(
     theme: BbThemeDef,
     ghostPiece: DockPiece | null,
@@ -2378,40 +2748,29 @@ export class BlockBlastEngine {
     const { x, y, w, h } = this.boardRect;
     const cs = this.cellSize;
 
-    // Low-space danger pulse when only 1 dock piece fits
-    const activePieces = this.dock.filter((p): p is DockPiece => p !== null);
-    const fittingCount = activePieces.filter((p) => canPieceFitAnywhere(this.grid, p)).length;
-    const inDanger = activePieces.length > 1 && fittingCount === 1 && !this.gameOver;
+    // Cached fit count — O(3) instead of O(3 * 64) every frame!
+    let activeCount = 0;
+    let fittingCount = 0;
+    for (let i = 0; i < 3; i++) {
+      if (this.dock[i] !== null) {
+        activeCount++;
+        if (this.dockCanFit[i]) fittingCount++;
+      }
+    }
+    const inDanger = activeCount > 1 && fittingCount === 1 && !this.gameOver;
 
     ctx.save();
-    // Sculpted borderless Clash stone/slate 3D board bevel (fast offset drop shadow — ZERO shadowBlur!)
-    ctx.fillStyle = 'rgba(6, 3, 24, 0.34)';
-    ctx.beginPath();
-    ctx.roundRect(x - 8, y - 2, w + 16, h + 18, 24);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.roundRect(x - 9, y - 9, w + 18, h + 18, 22);
-    const rimGrad = ctx.createLinearGradient(x - 9, y - 9, x - 9, y + h + 9);
-    rimGrad.addColorStop(0, theme.isLight ? '#fffdf8' : '#2e386d');
-    rimGrad.addColorStop(1, theme.isLight ? '#d8c9ae' : '#14193a');
-    ctx.fillStyle = rimGrad;
-    ctx.fill();
+    // 1 single drawImage() for the entire 3D frame + all 64 recessed sockets!
+    const bgCanvas = this.ensureBoardBgCache(theme);
+    ctx.drawImage(bgCanvas, x - 12, y - 12, bgCanvas.width / this.dpr, bgCanvas.height / this.dpr);
 
     if (inDanger) {
+      ctx.beginPath();
+      ctx.roundRect(x - 9, y - 9, w + 18, h + 18, 22);
       ctx.lineWidth = 3;
       ctx.strokeStyle = `rgba(255, 56, 56, ${0.55 + 0.45 * Math.sin(this.timeSec * 8)})`;
       ctx.stroke();
     }
-
-    ctx.beginPath();
-    ctx.roundRect(x - 6, y - 6, w + 12, h + 12, 17);
-    ctx.fillStyle = theme.boardOuter;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 14);
-    ctx.fillStyle = theme.boardInner;
-    ctx.fill();
 
     const gap = Math.max(2.5, cs * 0.085);
     const popMap = new Map<string, number>();
@@ -2425,45 +2784,85 @@ export class BlockBlastEngine {
 
     for (let r = 0; r < GRID_SIZE; r++) {
       for (let c = 0; c < GRID_SIZE; c++) {
+        const color = this.grid[r][c];
+        if (!color) continue;
         const cx = x + c * cs + gap / 2;
         const cy = y + r * cs + gap / 2;
         const size = cs - gap;
 
-        const color = this.grid[r][c];
-        if (color) {
-          const popP = popMap.get(`${r},${c}`);
-          const baseScale =
-            popP !== undefined ? 0.85 + Math.sin(popP * Math.PI) * 0.2 + popP * 0.15 : 1;
-          const willClear = previewRowSet.has(r) || previewColSet.has(c);
-          const scale = willClear ? baseScale * (1 + 0.07 * clearPulse) : baseScale;
-          this.drawGlossyBlock(
-            cx,
-            cy,
-            size,
-            willClear && ghostPiece ? ghostPiece.color : color,
-            1,
-            scale,
-            willClear ? 0.6 + clearPulse * 0.4 : 0
-          );
-        } else {
-          // 3D carved recessed stone socket (top inner shadow + bottom catchlight lip)
-          const rCell = Math.max(5, size * 0.2);
-          ctx.beginPath();
-          ctx.roundRect(cx, cy, size, size, rCell);
-          ctx.fillStyle = theme.cellEmpty;
-          ctx.fill();
+        const popP = popMap.get(`${r},${c}`);
+        const baseScale =
+          popP !== undefined ? 0.85 + Math.sin(popP * Math.PI) * 0.2 + popP * 0.15 : 1;
+        const willClear = previewRowSet.has(r) || previewColSet.has(c);
+        const scale = willClear ? baseScale * (1 + 0.07 * clearPulse) : baseScale;
+        this.drawGlossyBlock(
+          cx,
+          cy,
+          size,
+          willClear && ghostPiece ? ghostPiece.color : color,
+          1,
+          scale,
+          willClear ? 0.6 + clearPulse * 0.4 : 0
+        );
 
-          const sockGrad = ctx.createLinearGradient(cx, cy, cx, cy + size);
-          sockGrad.addColorStop(0, 'rgba(4, 6, 22, 0.36)');
-          sockGrad.addColorStop(0.28, 'rgba(4, 6, 22, 0)');
-          sockGrad.addColorStop(0.82, 'rgba(255, 255, 255, 0)');
-          sockGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
-          ctx.fillStyle = sockGrad;
+        // Sparkling Golden Star Gem overlay!
+        if (this.gemCells.has(`${r},${c}`)) {
+          const gcx = cx + size / 2;
+          const gcy = cy + size / 2;
+          const spin = Math.sin(this.timeSec * 4.5 + r + c) * 0.14;
+          const gr = size * (0.28 + 0.04 * Math.sin(this.timeSec * 6.5 + r * 2));
+          ctx.save();
+          ctx.translate(gcx, gcy);
+          ctx.rotate(spin);
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.roundRect(cx, cy, size, size, rCell);
+          for (let k = 0; k < 8; k++) {
+            const ang = (k * Math.PI) / 4 - Math.PI / 2;
+            const rad = k % 2 === 0 ? gr : gr * 0.42;
+            if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          }
+          ctx.closePath();
           ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-gr * 0.15, -gr * 0.18, gr * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
+    }
+
+    // 3×3 Bomb Booster armed pulsing blast reticle preview!
+    if (this.bombMode) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.timeSec * 10);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 136, 0, ${0.55 + 0.4 * pulse})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x - 5, y - 5, w + 10, h + 10, 18);
+      ctx.stroke();
+      if (this.bombHoverCell) {
+        const minR = Math.max(0, this.bombHoverCell.r - 1);
+        const maxR = Math.min(GRID_SIZE - 1, this.bombHoverCell.r + 1);
+        const minC = Math.max(0, this.bombHoverCell.c - 1);
+        const maxC = Math.min(GRID_SIZE - 1, this.bombHoverCell.c + 1);
+        const rx = x + minC * cs + 2;
+        const ry = y + minR * cs + 2;
+        const rw = (maxC - minC + 1) * cs - 4;
+        const rh = (maxR - minR + 1) * cs - 4;
+        ctx.fillStyle = `rgba(255, 92, 0, ${0.22 + 0.16 * pulse})`;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, rw, rh, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#ffd400';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     if (previewClear.rows.length > 0 || previewClear.cols.length > 0) {
@@ -2613,7 +3012,7 @@ export class BlockBlastEngine {
       }
 
       if (piece && !isDragged && !isSnapping) {
-        const fits = canPieceFitAnywhere(this.grid, piece);
+        const fits = this.dockCanFit[i];
         const maxTile = Math.min(
           (slot.w - 18) / Math.max(piece.cols, 3),
           (slot.h - 18) / Math.max(piece.rows, 3),
@@ -2677,6 +3076,32 @@ export class BlockBlastEngine {
     ctx.restore();
   }
 
+  private getOrBakeBlockSprite(
+    size: number,
+    colorHex: string,
+    style: BbBlockStyleId
+  ): HTMLCanvasElement | null {
+    const qSize = Math.max(10, Math.round(size));
+    const key = `${style}|${colorHex}|${qSize}|${this.patternAssist ? 1 : 0}`;
+    const existing = this.blockSpriteCache.get(key);
+    if (existing) return existing;
+    if (this.blockSpriteCache.size >= 110) {
+      this.blockSpriteCache.clear();
+    }
+    const pad = 2;
+    const off = document.createElement('canvas');
+    off.width = Math.ceil((qSize + pad * 2) * this.dpr);
+    off.height = Math.ceil((qSize + pad * 2) * this.dpr);
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+    octx.save();
+    octx.scale(this.dpr, this.dpr);
+    this.drawBlockToCtxRaw(octx, pad, pad, qSize, colorHex, 1, 1, 0, style);
+    octx.restore();
+    this.blockSpriteCache.set(key, off);
+    return off;
+  }
+
   private drawGlossyBlock(
     x: number,
     y: number,
@@ -2686,7 +3111,28 @@ export class BlockBlastEngine {
     scale = 1,
     glowAmount = 0
   ): void {
-    this.drawBlockToCtx(
+    // Fast pre-baked sprite path (0 gradients per frame!)
+    if (glowAmount <= 0.01 && colorHex !== '#ffffff' && size >= 12) {
+      const sprite = this.getOrBakeBlockSprite(size, colorHex, this.selectedBlockStyle);
+      if (sprite) {
+        const ctx = this.ctx;
+        const pad = 2;
+        const drawW = size + pad * 2;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (scale !== 1) {
+          const cx = x + size / 2;
+          const cy = y + size / 2;
+          ctx.translate(cx, cy);
+          ctx.scale(scale, scale);
+          ctx.translate(-cx, -cy);
+        }
+        ctx.drawImage(sprite, x - pad, y - pad, drawW, drawW);
+        ctx.restore();
+        return;
+      }
+    }
+    this.drawBlockToCtxRaw(
       this.ctx,
       x,
       y,
@@ -2700,6 +3146,20 @@ export class BlockBlastEngine {
   }
 
   private drawBlockToCtx(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    colorHex: string,
+    alpha: number,
+    scale: number,
+    glowAmount: number,
+    style: BbBlockStyleId
+  ): void {
+    this.drawBlockToCtxRaw(ctx, x, y, size, colorHex, alpha, scale, glowAmount, style);
+  }
+
+  private drawBlockToCtxRaw(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
@@ -2994,6 +3454,8 @@ export class BlockBlastEngine {
     this.unsubGamepad?.();
     this.unsubGamepad = null;
 
+    this.blockSpriteCache.clear();
+    this.boardBgCache = null;
     this.sdk.setBanner?.(false);
     this.audio.dispose();
 
