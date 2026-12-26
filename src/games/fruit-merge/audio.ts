@@ -17,6 +17,7 @@ export class FruitMergeAudio {
   private themeId = 'sunny-picnic';
   private bgmTimer: number | null = null;
   private bgmStep = 0;
+  private lastBounceMs = 0;
   private disposed = false;
 
   constructor(muted: boolean, sfxVolume: number, bgmVolume: number) {
@@ -227,88 +228,166 @@ export class FruitMergeAudio {
     });
   }
 
-  drop(): void {
+  drop(tier = 1): void {
     this.withSfx((ctx, dest, now) => {
-      clashWhoosh(ctx, dest, now, null, false, 0.14);
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(420, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.085);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.11);
+      // Soft falling breeze whoosh + cute pitch-scaled plump release pop!
+      const pitchScale = Math.max(0.68, 1.18 - tier * 0.08);
+      clashWhoosh(ctx, dest, now, null, false, 0.13);
+
+      // Gentle descending falling whistle (gives weight to the drop!)
+      const fall = ctx.createOscillator();
+      const fallGain = ctx.createGain();
+      fall.type = 'sine';
+      fall.frequency.setValueAtTime(520 * pitchScale, now);
+      fall.frequency.exponentialRampToValueAtTime(215 * pitchScale, now + 0.14);
+      fallGain.gain.setValueAtTime(0.0001, now);
+      fallGain.gain.linearRampToValueAtTime(0.14, now + 0.018);
+      fallGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      fall.connect(fallGain);
+      fallGain.connect(dest);
+      fall.start(now);
+      fall.stop(now + 0.16);
+
+      // Tiny bubble-release pluck right at launch
+      const pluck = ctx.createOscillator();
+      const pg = ctx.createGain();
+      pluck.type = 'triangle';
+      pluck.frequency.setValueAtTime(340 * pitchScale, now);
+      pluck.frequency.exponentialRampToValueAtTime(610 * pitchScale, now + 0.042);
+      pg.gain.setValueAtTime(0.16, now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      pluck.connect(pg);
+      pg.connect(dest);
+      pluck.start(now);
+      pluck.stop(now + 0.065);
     });
   }
 
-  bounce(intensity = 0.5): void {
-    const vol = Math.min(0.16, Math.max(0.03, intensity * 0.12));
+  bounce(intensity = 0.5, tier = 2, surface: 'floor' | 'fruit' | 'wall' = 'fruit'): void {
+    const perfNow = performance.now();
+    if (perfNow - this.lastBounceMs < 36) return;
+    this.lastBounceMs = perfNow;
+
+    const clamped = Math.min(1, Math.max(0.12, intensity));
+    const sizePitch = Math.max(0.56, 1.28 - tier * 0.075);
+
     this.withSfx((ctx, dest, now) => {
+      if (surface === 'wall') {
+        // Delicate crystal glass-jar clink + soft fruit brush
+        const glass = ctx.createOscillator();
+        const gg = ctx.createGain();
+        glass.type = 'sine';
+        glass.frequency.setValueAtTime(1480 * (0.9 + sizePitch * 0.18), now);
+        glass.frequency.exponentialRampToValueAtTime(1920 * (0.9 + sizePitch * 0.15), now + 0.045);
+        gg.gain.setValueAtTime(clamped * 0.085, now);
+        gg.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+        glass.connect(gg);
+        gg.connect(dest);
+        glass.start(now);
+        glass.stop(now + 0.085);
+      }
+
+      // Juicy plump rubbery fruit bonk (pitch dips on squash, bounces up on rebound!)
+      const baseF = (surface === 'floor' ? 148 : 205) * sizePitch;
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      body.type = surface === 'fruit' ? 'sine' : 'triangle';
+      body.frequency.setValueAtTime(baseF * 1.12, now);
+      body.frequency.exponentialRampToValueAtTime(baseF * 0.68, now + 0.032);
+      body.frequency.exponentialRampToValueAtTime(baseF * 1.04, now + 0.078);
+      bg.gain.setValueAtTime(0.0001, now);
+      bg.gain.linearRampToValueAtTime(clamped * (surface === 'fruit' ? 0.24 : 0.21), now + 0.008);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      body.connect(bg);
+      bg.connect(dest);
+      body.start(now);
+      body.stop(now + 0.105);
+
+      // Soft watery squish-pop harmonic for juicy tactile fruit contact!
+      if (surface === 'fruit' && clamped > 0.22) {
+        const pop = ctx.createOscillator();
+        const pg = ctx.createGain();
+        pop.type = 'sine';
+        pop.frequency.setValueAtTime(baseF * 2.1, now + 0.006);
+        pop.frequency.exponentialRampToValueAtTime(baseF * 3.1, now + 0.048);
+        pg.gain.setValueAtTime(clamped * 0.11, now + 0.006);
+        pg.gain.exponentialRampToValueAtTime(0.0008, now + 0.056);
+        pop.connect(pg);
+        pg.connect(dest);
+        pop.start(now + 0.006);
+        pop.stop(now + 0.062);
+      }
+    });
+  }
+
+  mergeZip(tier: number): void {
+    this.withSfx((ctx, dest, now) => {
+      // Quick magnetic pull-in suction zip right before the juicy pop!
+      const startF = 240 + Math.min(tier, 9) * 34;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(165, now);
-      osc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(startF, now);
+      osc.frequency.exponentialRampToValueAtTime(startF * 2.15, now + 0.095);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.105);
       osc.connect(gain);
       gain.connect(dest);
       osc.start(now);
-      osc.stop(now + 0.075);
+      osc.stop(now + 0.115);
     });
   }
 
   merge(tier: number, combo: number): void {
     this.withSfx((ctx, dest, now) => {
-      // Juicy ascending pop + harmonic sparkle
-      const scale = [293.66, 329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66];
-      const base = scale[Math.min(scale.length - 1, tier)] * (1 + Math.min(combo - 1, 4) * 0.04);
+      // Juicy wet-pop + sparkling ascending marimba/kalimba chord!
+      const scale = [329.63, 369.99, 440.0, 493.88, 554.37, 659.25, 739.99, 880.0, 987.77, 1108.73, 1318.51];
+      const base = scale[Math.min(scale.length - 1, tier)] * (1 + Math.min(combo - 1, 5) * 0.055);
 
+      // 1. Elastic juicy fruit-pop transient
       const pop = ctx.createOscillator();
       const popGain = ctx.createGain();
       pop.type = 'sine';
-      pop.frequency.setValueAtTime(base * 0.65, now);
-      pop.frequency.exponentialRampToValueAtTime(base * 1.15, now + 0.075);
+      pop.frequency.setValueAtTime(base * 0.52, now);
+      pop.frequency.exponentialRampToValueAtTime(base * 1.28, now + 0.055);
       pop.frequency.exponentialRampToValueAtTime(base, now + 0.16);
-      popGain.gain.setValueAtTime(0.32, now);
-      popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      popGain.gain.setValueAtTime(0.36, now);
+      popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
       pop.connect(popGain);
       popGain.connect(dest);
       pop.start(now);
-      pop.stop(now + 0.24);
+      pop.stop(now + 0.26);
 
-      // High sparkle chord for bigger merges or combos
-      if (tier >= 2 || combo >= 2) {
-        [1.5, 2].forEach((mult, idx) => {
-          const bell = ctx.createOscillator();
-          const bellGain = ctx.createGain();
-          bell.type = idx === 0 ? 'triangle' : 'sine';
-          const t = now + 0.035 + idx * 0.04;
-          bell.frequency.setValueAtTime(base * mult, t);
-          bellGain.gain.setValueAtTime(idx === 0 ? 0.2 : 0.12, t);
-          bellGain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-          bell.connect(bellGain);
-          bellGain.connect(dest);
-          bell.start(t);
-          bell.stop(t + 0.36);
-        });
-      }
+      // 2. Crisp sparkling harmonic arpeggio (bright joyful kid celebration!)
+      const intervals = tier >= 4 || combo >= 2 ? [1.25, 1.5, 2.0] : [1.5, 2.0];
+      intervals.forEach((mult, idx) => {
+        const bell = ctx.createOscillator();
+        const bellGain = ctx.createGain();
+        bell.type = idx === 0 ? 'triangle' : 'sine';
+        const t = now + 0.028 + idx * 0.036;
+        bell.frequency.setValueAtTime(base * mult, t);
+        bellGain.gain.setValueAtTime(idx === 0 ? 0.22 : 0.14, t);
+        bellGain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        bell.connect(bellGain);
+        bellGain.connect(dest);
+        bell.start(t);
+        bell.stop(t + 0.36);
+      });
+
       if (tier >= 4 || combo >= 2) {
-        clashMortarBlast(ctx, dest, now, null, Math.min(1.25, 0.55 + tier * 0.08 + combo * 0.12));
+        clashMortarBlast(ctx, dest, now, null, Math.min(1.15, 0.45 + tier * 0.075 + combo * 0.1));
       } else {
-        clashWoodblock(ctx, dest, now, base * 1.1, 0.15);
+        clashWoodblock(ctx, dest, now, base * 1.12, 0.18);
       }
-      if (tier >= 6) {
+      if (tier >= 5) {
         const sub = ctx.createOscillator();
         const sg = ctx.createGain();
         sub.type = 'sine';
-        sub.frequency.setValueAtTime(150, now);
-        sub.frequency.exponentialRampToValueAtTime(46, now + 0.18);
-        sg.gain.setValueAtTime(0.32, now);
-        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        sub.frequency.setValueAtTime(160, now);
+        sub.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+        sg.gain.setValueAtTime(0.30, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
         sub.connect(sg);
         sg.connect(dest);
         sub.start(now);

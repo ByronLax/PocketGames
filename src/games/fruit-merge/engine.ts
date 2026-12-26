@@ -24,6 +24,21 @@ function preloadFruitSprites(onLoad?: () => void): void {
   }
 }
 
+// Measured pixel-exact sprite-to-hitbox fit per tier so EVERY fruit rests flush on the floor, walls & neighbors (zero floating gap!)
+const FRUIT_SPRITE_FIT: readonly { scale: number; yShift: number }[] = [
+  { scale: 3.16, yShift: 0.12 },  // 0: Cherry
+  { scale: 3.08, yShift: 0.02 },  // 1: Strawberry
+  { scale: 3.22, yShift: -0.02 }, // 2: Grape
+  { scale: 3.04, yShift: 0.07 },  // 3: Tangerine
+  { scale: 3.08, yShift: 0.09 },  // 4: Apple
+  { scale: 3.45, yShift: -0.18 }, // 5: Pear
+  { scale: 3.06, yShift: -0.02 }, // 6: Peach
+  { scale: 3.62, yShift: -0.28 }, // 7: Pineapple
+  { scale: 3.08, yShift: 0.02 },  // 8: Melon
+  { scale: 3.04, yShift: 0.04 },  // 9: Watermelon
+  { scale: 3.22, yShift: -0.04 }, // 10: Crown Melon
+];
+
 function getFruitSprite(tier: number): HTMLImageElement | null {
   if (!fruitSpritesStarted) preloadFruitSprites();
   const img = fruitSprites[tier];
@@ -87,9 +102,37 @@ interface FruitBody {
   angle: number;
   va: number;
   scale: number;
+  popT: number; // 0..1 elastic merge pop-in progress (1 = settled)
   squash: number;
   bornAt: number;
+  happyUntil: number;
   aboveTime: number;
+}
+
+interface MergeFusionAnim {
+  tier: number; // source tier merging into tier+1
+  ax: number;
+  ay: number;
+  aAngle: number;
+  bx: number;
+  by: number;
+  bAngle: number;
+  mx: number;
+  my: number;
+  vx: number;
+  vy: number;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
+interface MergeFlash {
+  x: number;
+  y: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 interface Particle {
@@ -102,6 +145,7 @@ interface Particle {
   life: number;
   maxLife: number;
   star?: boolean;
+  droplet?: boolean;
   rot?: number;
 }
 
@@ -185,6 +229,8 @@ export class FruitMergeEngine {
 
   // Game state
   private bodies: FruitBody[] = [];
+  private fusions: MergeFusionAnim[] = [];
+  private mergeFlashes: MergeFlash[] = [];
   private particles: Particle[] = [];
   private rings: MergeRing[] = [];
   private texts: FloatingText[] = [];
@@ -380,6 +426,8 @@ export class FruitMergeEngine {
     this.view = 'play';
     this.modal = 'none';
     this.bodies = [];
+    this.fusions = [];
+    this.mergeFlashes = [];
     this.particles = [];
     this.rings = [];
     this.texts = [];
@@ -506,11 +554,11 @@ export class FruitMergeEngine {
         hctx.setTransform(2, 0, 0, 2, 0, 0);
         hctx.clearRect(0, 0, 210, 104);
         // Showcase 5 iconic Blender 3D shaped fruits (Grape, Pear, Strawberry, Apple & Pineapple!)
-        this.drawFruit(hctx, 32, 60, 22, FRUITS[2], -0.14, 1);
-        this.drawFruit(hctx, 178, 59, 23, FRUITS[5], 0.14, 1);
-        this.drawFruit(hctx, 68, 62, 26, FRUITS[1], -0.08, 1);
-        this.drawFruit(hctx, 144, 62, 26, FRUITS[4], 0.08, 1);
-        this.drawFruit(hctx, 105, 58, 30, FRUITS[7], 0, 1);
+        this.drawFruit(hctx, 32, 60, 22, FRUITS[2], -0.14, 1, 0, false, false, false, true);
+        this.drawFruit(hctx, 178, 59, 23, FRUITS[5], 0.14, 1, 0, false, false, false, true);
+        this.drawFruit(hctx, 68, 62, 26, FRUITS[1], -0.08, 1, 0, false, false, false, true);
+        this.drawFruit(hctx, 144, 62, 26, FRUITS[4], 0.08, 1, 0, false, false, false, true);
+        this.drawFruit(hctx, 105, 58, 30, FRUITS[7], 0, 1, 0, false, false, false, true);
       }
     }
   }
@@ -632,7 +680,7 @@ export class FruitMergeEngine {
         for (let i = 0; i < count; i++) {
           const cx = step * (i + 0.5);
           const rad = 7.8 + i * 0.42;
-          this.drawFruit(ectx, cx, 18.5, rad, FRUITS[i], 0, 1);
+          this.drawFruit(ectx, cx, 18.5, rad, FRUITS[i], 0, 1, 0, false, false, false, true);
           if (i < count - 1) {
             ectx.fillStyle = 'rgba(255, 255, 255, 0.55)';
             ectx.font = '900 10px Nunito, sans-serif';
@@ -760,7 +808,7 @@ export class FruitMergeEngine {
         const ectx = cv.getContext('2d');
         if (ectx && FRUITS[tier]) {
           ectx.setTransform(2, 0, 0, 2, 0, 0);
-          this.drawFruit(ectx, 18, 20.5, 12.2, FRUITS[tier], 0, 1);
+          this.drawFruit(ectx, 18, 20.5, 12.2, FRUITS[tier], 0, 1, 0, false, false, false, true);
         }
       });
     } else if (this.modal === 'how') {
@@ -931,19 +979,21 @@ export class FruitMergeEngine {
       tier: this.currentTier,
       x,
       y: this.jarTop - 16,
-      vx: (Math.random() - 0.5) * 14,
-      vy: 40,
+      vx: (Math.random() - 0.5) * 10,
+      vy: 65,
       r: rad,
       angle: 0,
-      va: (Math.random() - 0.5) * 0.8,
+      va: (Math.random() - 0.5) * 0.6,
       scale: 1,
-      squash: -0.14,
+      popT: 1,
+      squash: -0.16,
       bornAt: performance.now(),
+      happyUntil: 0,
       aboveTime: 0,
     });
-    this.audio.drop();
+    this.audio.drop(this.currentTier);
     this.sdk.vibrate?.('light');
-    this.dropCooldown = 0.42;
+    this.dropCooldown = 0.40;
     this.currentTier = this.nextTier;
     this.nextTier = this.pickSpawnTier();
     this.drawNextPreview();
@@ -1044,24 +1094,28 @@ export class FruitMergeEngine {
 
   private spawnBurst(x: number, y: number, color: string, count: number, ringR = 0): void {
     if (ringR > 0) {
-      this.rings.push({ x, y, maxR: ringR, color, life: 0, maxLife: 0.38 });
-      this.clashVfx.spawnBlast(x, y, Math.max(32, ringR * 0.55), color, 'fire');
+      this.rings.push({ x, y, maxR: ringR * 1.15, color, life: 0, maxLife: 0.44 });
+      this.rings.push({ x, y, maxR: ringR * 0.72, color: '#fff8c5', life: 0, maxLife: 0.28 });
+      this.mergeFlashes.push({ x, y, maxR: ringR * 0.88, color, life: 0, maxLife: 0.24 });
+      this.clashVfx.spawnBlast(x, y, Math.max(34, ringR * 0.58), color, 'fire');
     } else {
       this.clashVfx.spawnHit(x, y, color, 1.15);
     }
     for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = 85 + Math.random() * 170;
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const spd = 110 + Math.random() * 210;
+      const isDroplet = i % 3 !== 0;
       this.particles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 55,
-        r: 3.5 + Math.random() * 4.8,
-        color: i % 3 === 0 ? '#fff59d' : color,
+        vy: Math.sin(ang) * spd - 75,
+        r: isDroplet ? 4.2 + Math.random() * 5.2 : 4.0 + Math.random() * 4.5,
+        color: i % 4 === 0 ? '#fff7a6' : color,
         life: 0,
-        maxLife: 0.5 + Math.random() * 0.28,
-        star: i % 2 === 0,
+        maxLife: 0.52 + Math.random() * 0.3,
+        star: !isDroplet,
+        droplet: isDroplet,
         rot: Math.random() * Math.PI * 2,
       });
     }
@@ -1120,6 +1174,10 @@ export class FruitMergeEngine {
       this.rings[i].life += dt;
       if (this.rings[i].life >= this.rings[i].maxLife) this.rings.splice(i, 1);
     }
+    for (let i = this.mergeFlashes.length - 1; i >= 0; i--) {
+      this.mergeFlashes[i].life += dt;
+      if (this.mergeFlashes[i].life >= this.mergeFlashes[i].maxLife) this.mergeFlashes.splice(i, 1);
+    }
     this.clashVfx.update(dt);
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const t = this.texts[i];
@@ -1129,6 +1187,16 @@ export class FruitMergeEngine {
     }
 
     if (this.gameOverTriggered || this.modal !== 'none') return;
+
+    // Advance Act-1 Magnetic Merge Fusions and pop into the bigger fruit at peak!
+    for (let i = this.fusions.length - 1; i >= 0; i--) {
+      const f = this.fusions[i];
+      f.life += dt;
+      if (f.life >= f.maxLife) {
+        this.fusions.splice(i, 1);
+        this.completeMergeFusion(f, now);
+      }
+    }
 
     // Smooth analog stick aiming for controllers & handhelds
     const gp = this.sdk.getGamepadState?.();
@@ -1140,12 +1208,11 @@ export class FruitMergeEngine {
       );
     }
 
-    // 6-substep 2D circle physics for crisp, jitter-free stacking
-    const substeps = 6;
+    // 8-substep weighty Suika 2D circle physics with rolling friction & snug positional relaxation
+    const substeps = 8;
     const sdt = dt / substeps;
-    const gravity = 980;
+    const gravity = 1340;
     const mergedIds = new Set<number>();
-    const newMerges: { tier: number; x: number; y: number; vx: number; vy: number }[] = [];
 
     for (let step = 0; step < substeps; step++) {
       for (const b of this.bodies) {
@@ -1153,99 +1220,166 @@ export class FruitMergeEngine {
         b.x += b.vx * sdt;
         b.y += b.vy * sdt;
         b.angle += b.va * sdt;
-        b.vx *= 0.996;
-        b.vy *= 0.998;
-        b.va *= 0.985;
-        if (b.scale > 1) {
-          b.scale = Math.max(1, b.scale - sdt * 2.2);
-        }
-        b.squash *= Math.pow(0.06, sdt);
+        b.vx *= 0.9985;
+        b.vy *= 0.9992;
+        b.va *= 0.988;
 
-        // Jar walls & floor
-        if (b.x - b.r < this.jarLeft) {
-          b.x = this.jarLeft + b.r;
-          b.vx = Math.abs(b.vx) * 0.25;
-        } else if (b.x + b.r > this.jarRight) {
-          b.x = this.jarRight - b.r;
-          b.vx = -Math.abs(b.vx) * 0.25;
+        // Elastic overshoot pop-in spring curve when freshly merged!
+        if (b.popT < 1) {
+          b.popT = Math.min(1, b.popT + sdt * 3.8);
+          const t = b.popT;
+          // Springy Suika pop: 0.36 -> 1.30 -> 0.93 -> 1.05 -> 1.0
+          b.scale = t >= 1 ? 1 : 1 - Math.exp(-t * 6.5) * Math.cos(t * Math.PI * 3.1) * 0.64;
+        } else if (b.scale !== 1) {
+          b.scale = 1;
         }
+        // Subtle airborne stretch when falling quickly, damped jello decay on impact
+        if (b.vy > 360 && b.y + b.r < this.jarBottom - 8) {
+          const airStretch = -Math.min(0.11, (b.vy - 360) / 3800);
+          b.squash += (airStretch - b.squash) * Math.min(1, sdt * 16);
+        } else {
+          b.squash *= Math.pow(0.035, sdt);
+        }
+
+        // Jar walls with crystal clink sound & wall rolling
+        if (b.x - b.r < this.jarLeft) {
+          const impact = Math.abs(b.vx);
+          if (impact > 95 && step === 0) {
+            this.audio.bounce(impact / 420, b.tier, 'wall');
+            b.squash = Math.max(b.squash, Math.min(0.18, impact / 1600));
+          }
+          b.x = this.jarLeft + b.r;
+          b.vx = Math.abs(b.vx) * 0.24;
+          b.va += (b.vy * 0.015) / Math.max(14, b.r);
+        } else if (b.x + b.r > this.jarRight) {
+          const impact = Math.abs(b.vx);
+          if (impact > 95 && step === 0) {
+            this.audio.bounce(impact / 420, b.tier, 'wall');
+            b.squash = Math.max(b.squash, Math.min(0.18, impact / 1600));
+          }
+          b.x = this.jarRight - b.r;
+          b.vx = -Math.abs(b.vx) * 0.24;
+          b.va -= (b.vy * 0.015) / Math.max(14, b.r);
+        }
+
+        // Jar floor with cushioned thump, jello squash & true rolling traction!
         if (b.y + b.r > this.jarBottom) {
-          if (b.vy > 180 && step === 0) {
-            this.audio.bounce(b.vy / 650);
-            b.squash = Math.min(0.24, b.vy / 1500);
+          if (b.vy > 115 && step === 0) {
+            this.audio.bounce(b.vy / 560, b.tier, 'floor');
+            b.squash = Math.min(0.28, b.vy / 1280);
           }
           b.y = this.jarBottom - b.r;
-          b.vy = -Math.abs(b.vy) * 0.16;
-          b.vx *= 0.88;
+          const floorBounce = Math.min(0.24, this.getDiff().bounce + 0.04);
+          b.vy = Math.abs(b.vy) > 48 ? -Math.abs(b.vy) * floorBounce : 0;
+          b.vx *= 0.945;
+          // Sync spin cleanly to horizontal ground speed so fruits visibly roll!
+          const targetVa = b.vx / Math.max(12, b.r);
+          b.va += (targetVa - b.va) * 0.45;
+          if (Math.abs(b.vx) < 2.2) {
+            b.vx = 0;
+            b.va *= 0.7;
+          }
         }
       }
 
-      // Circle-circle collisions
-      for (let i = 0; i < this.bodies.length; i++) {
-        const a = this.bodies[i];
-        if (mergedIds.has(a.id)) continue;
-        for (let j = i + 1; j < this.bodies.length; j++) {
-          const b = this.bodies[j];
-          if (mergedIds.has(b.id)) continue;
+      // Circle-circle collisions (2 solver passes for rock-solid zero-gap snug stacking!)
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < this.bodies.length; i++) {
+          const a = this.bodies[i];
+          if (mergedIds.has(a.id)) continue;
+          for (let j = i + 1; j < this.bodies.length; j++) {
+            const b = this.bodies[j];
+            if (mergedIds.has(b.id)) continue;
 
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const minDist = a.r + b.r;
-          const distSq = dx * dx + dy * dy;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const distSq = dx * dx + dy * dy;
 
-          if (distSq < minDist * minDist) {
-            // Check merge!
-            if (a.tier === b.tier && a.tier < FRUITS.length - 1) {
-              mergedIds.add(a.id);
-              mergedIds.add(b.id);
-              newMerges.push({
-                tier: a.tier + 1,
-                x: (a.x + b.x) * 0.5,
-                y: (a.y + b.y) * 0.5,
-                vx: (a.vx + b.vx) * 0.35,
-                vy: Math.min(0, (a.vy + b.vy) * 0.35) - 65,
-              });
-              break;
-            }
-
-            const dist = Math.sqrt(distSq) || 0.001;
-            const nx = dx / dist;
-            const ny = dy / dist;
-            const overlap = minDist - dist;
-
-            const massA = a.r * a.r;
-            const massB = b.r * b.r;
-            const totalMass = massA + massB;
-            const pushA = (overlap * massB) / totalMass;
-            const pushB = (overlap * massA) / totalMass;
-
-            a.x -= nx * pushA;
-            a.y -= ny * pushA;
-            b.x += nx * pushB;
-            b.y += ny * pushB;
-
-            const rvx = b.vx - a.vx;
-            const rvy = b.vy - a.vy;
-            const velAlongNormal = rvx * nx + rvy * ny;
-            if (velAlongNormal < 0) {
-              if (-velAlongNormal > 150 && step === 0) {
-                const jello = Math.min(0.2, -velAlongNormal / 1600);
-                a.squash = Math.max(a.squash, jello);
-                b.squash = Math.max(b.squash, jello);
+            if (distSq < minDist * minDist) {
+              // Trigger 2-Act Magnetic Merge Fusion when two matching fruits kiss!
+              if (a.tier === b.tier && a.tier < FRUITS.length - 1) {
+                mergedIds.add(a.id);
+                mergedIds.add(b.id);
+                const mx = (a.x + b.x) * 0.5;
+                const my = (a.y + b.y) * 0.5;
+                this.fusions.push({
+                  tier: a.tier,
+                  ax: a.x,
+                  ay: a.y,
+                  aAngle: a.angle,
+                  bx: b.x,
+                  by: b.y,
+                  bAngle: b.angle,
+                  mx,
+                  my,
+                  vx: (a.vx + b.vx) * 0.35,
+                  vy: Math.min(0, (a.vy + b.vy) * 0.35) - 95,
+                  r: a.r,
+                  life: 0,
+                  maxLife: 0.115,
+                });
+                this.audio.mergeZip(a.tier);
+                break;
               }
-              const restitution = this.getDiff().bounce;
-              const jImp = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
-              a.vx -= (jImp * nx) / massA;
-              a.vy -= (jImp * ny) / massA;
-              b.vx += (jImp * nx) / massB;
-              b.vy += (jImp * ny) / massB;
 
-              // Gentle tangential roll
-              const tx = -ny;
-              const ty = nx;
-              const vt = rvx * tx + rvy * ty;
-              a.va += (vt * 0.004) / Math.max(14, a.r);
-              b.va -= (vt * 0.004) / Math.max(14, b.r);
+              const dist = Math.sqrt(distSq) || 0.001;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = minDist - dist;
+
+              const massA = a.r * a.r;
+              const massB = b.r * b.r;
+              const totalMass = massA + massB;
+              const pushA = (overlap * massB) / totalMass;
+              const pushB = (overlap * massA) / totalMass;
+
+              a.x -= nx * pushA;
+              a.y -= ny * pushA;
+              b.x += nx * pushB;
+              b.y += ny * pushB;
+
+              // Keep inside walls/floor during relaxation so nothing pokes out
+              a.x = Math.max(this.jarLeft + a.r, Math.min(this.jarRight - a.r, a.x));
+              a.y = Math.min(this.jarBottom - a.r, a.y);
+              b.x = Math.max(this.jarLeft + b.r, Math.min(this.jarRight - b.r, b.x));
+              b.y = Math.min(this.jarBottom - b.r, b.y);
+
+              if (pass === 0) {
+                const rvx = b.vx - a.vx;
+                const rvy = b.vy - a.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
+                if (velAlongNormal < 0) {
+                  const impactSpeed = -velAlongNormal;
+                  if (impactSpeed > 110 && step === 0) {
+                    const jello = Math.min(0.26, impactSpeed / 1350);
+                    a.squash = Math.max(a.squash, jello);
+                    b.squash = Math.max(b.squash, jello);
+                    this.audio.bounce(impactSpeed / 540, Math.min(a.tier, b.tier), 'fruit');
+                  }
+                  const restitution = impactSpeed > 65 ? this.getDiff().bounce : 0.02;
+                  const jImp = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
+                  a.vx -= (jImp * nx) / massA;
+                  a.vy -= (jImp * ny) / massA;
+                  b.vx += (jImp * nx) / massB;
+                  b.vy += (jImp * ny) / massB;
+
+                  // Real tangential friction + rolling torque so fruits tumble naturally off shoulders!
+                  const tx = -ny;
+                  const ty = nx;
+                  const vt = rvx * tx + rvy * ty;
+                  const mu = 0.22;
+                  const jt = Math.max(-Math.abs(jImp) * mu, Math.min(Math.abs(jImp) * mu, (-vt * 0.42) / (1 / massA + 1 / massB)));
+                  a.vx -= (jt * tx) / massA;
+                  a.vy -= (jt * ty) / massA;
+                  b.vx += (jt * tx) / massB;
+                  b.vy += (jt * ty) / massB;
+
+                  const spinTransfer = (vt * 0.012);
+                  a.va += spinTransfer / Math.max(14, a.r);
+                  b.va -= spinTransfer / Math.max(14, b.r);
+                }
+              }
             }
           }
         }
@@ -1254,49 +1388,6 @@ export class FruitMergeEngine {
 
     if (mergedIds.size > 0) {
       this.bodies = this.bodies.filter((b) => !mergedIds.has(b.id));
-      for (const m of newMerges) {
-        const spec = FRUITS[m.tier];
-        const mRad = this.fruitR(m.tier);
-        this.comboCount += 1;
-        this.comboTimer = 1.15;
-        const clampedX = Math.max(this.jarLeft + mRad, Math.min(this.jarRight - mRad, m.x));
-        const clampedY = Math.min(this.jarBottom - mRad, m.y);
-        this.bodies.push({
-          id: this.nextId++,
-          tier: m.tier,
-          x: clampedX,
-          y: clampedY,
-          vx: m.vx,
-          vy: m.vy,
-          r: mRad,
-          angle: 0,
-          va: 0,
-          scale: 1.26,
-          squash: 0.24,
-          bornAt: now,
-          aboveTime: 0,
-        });
-        const basePts = this.comboCount > 1 ? Math.round(spec.points * (1 + (this.comboCount - 1) * 0.35)) : spec.points;
-        const bonus = Math.round(basePts * this.getDiff().scoreMult);
-        const bigMerge = this.comboCount >= 2 || m.tier >= 5;
-        const bannerText = m.tier >= 9 ? `${spec.name.toUpperCase()}!` : this.comboCount > 1 ? `JUICY ×${this.comboCount}!` : m.tier >= 5 ? `${spec.name.toUpperCase()}!` : undefined;
-        this.addScore(bonus, clampedX, clampedY - mRad * 0.5, bannerText, bigMerge);
-        const diffId = this.getDiff().id;
-        if (this.score > (this.save.bestByDiff[diffId] ?? 0)) {
-          this.save.bestByDiff[diffId] = this.score;
-          this.persistSave();
-        }
-        if (m.tier >= 5 || this.comboCount >= 2) {
-          this.jarShakeAmt = Math.max(this.jarShakeAmt, Math.min(9, 3.5 + m.tier * 0.7));
-        }
-        this.spawnBurst(clampedX, clampedY, spec.color, 12 + m.tier * 2, mRad * 2.1);
-        this.audio.merge(m.tier, this.comboCount);
-        this.sdk.vibrate?.(m.tier >= 7 ? 'heavy' : 'medium');
-        if (m.tier >= 9) {
-          this.showToast(`🎉 ${spec.name.toUpperCase()} MASTER!`);
-          this.sdk.vibrate?.('success');
-        }
-      }
     }
 
     // Check overflow danger line (forgiving 2.2s grace for settled fruits)
@@ -1314,6 +1405,77 @@ export class FruitMergeEngine {
     }
   }
 
+  private completeMergeFusion(f: MergeFusionAnim, now: number): void {
+    const nextTier = Math.min(FRUITS.length - 1, f.tier + 1);
+    const spec = FRUITS[nextTier];
+    const mRad = this.fruitR(nextTier);
+    this.comboCount += 1;
+    this.comboTimer = 1.35;
+    const clampedX = Math.max(this.jarLeft + mRad, Math.min(this.jarRight - mRad, f.mx));
+    const clampedY = Math.min(this.jarBottom - mRad, f.my);
+
+    // Subtle Suika radial shock-nudge to neighboring fruits so big merges feel physically alive!
+    const pushRange = mRad * 2.55;
+    for (const other of this.bodies) {
+      const dx = other.x - clampedX;
+      const dy = other.y - clampedY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.1 && dist < pushRange) {
+        const strength = (1 - dist / pushRange) * (115 + nextTier * 16);
+        other.vx += (dx / dist) * strength;
+        other.vy += (dy / dist) * strength - 32;
+        other.squash = Math.max(other.squash, 0.14);
+      }
+    }
+
+    this.bodies.push({
+      id: this.nextId++,
+      tier: nextTier,
+      x: clampedX,
+      y: clampedY,
+      vx: f.vx,
+      vy: f.vy,
+      r: mRad,
+      angle: 0,
+      va: 0,
+      scale: 0.36,
+      popT: 0,
+      squash: 0.28,
+      bornAt: now,
+      happyUntil: now + 760,
+      aboveTime: 0,
+    });
+
+    const basePts = this.comboCount > 1 ? Math.round(spec.points * (1 + (this.comboCount - 1) * 0.35)) : spec.points;
+    const bonus = Math.round(basePts * this.getDiff().scoreMult);
+    const bigMerge = this.comboCount >= 2 || nextTier >= 5;
+    const bannerText =
+      nextTier >= 9
+        ? `${spec.name.toUpperCase()}!`
+        : this.comboCount > 1
+          ? `JUICY ×${this.comboCount}!`
+          : nextTier >= 4
+            ? `${spec.name.toUpperCase()}!`
+            : undefined;
+    this.addScore(bonus, clampedX, clampedY - mRad * 0.55, bannerText, bigMerge);
+
+    const diffId = this.getDiff().id;
+    if (this.score > (this.save.bestByDiff[diffId] ?? 0)) {
+      this.save.bestByDiff[diffId] = this.score;
+      this.persistSave();
+    }
+    if (nextTier >= 4 || this.comboCount >= 2) {
+      this.jarShakeAmt = Math.max(this.jarShakeAmt, Math.min(10, 3.8 + nextTier * 0.72));
+    }
+    this.spawnBurst(clampedX, clampedY, spec.color, 14 + nextTier * 2, mRad * 2.15);
+    this.audio.merge(nextTier, this.comboCount);
+    this.sdk.vibrate?.(nextTier >= 7 ? 'heavy' : 'medium');
+    if (nextTier >= 9) {
+      this.showToast(`🎉 ${spec.name.toUpperCase()} MASTER!`);
+      this.sdk.vibrate?.('success');
+    }
+  }
+
   private triggerGameOver(): void {
     this.gameOverTriggered = true;
     this.audio.gameOver();
@@ -1328,7 +1490,7 @@ export class FruitMergeEngine {
     if (!ctx) return;
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 56, 56);
-    this.drawFruit(ctx, 28, 32, 16.5, FRUITS[this.nextTier], 0, 1);
+    this.drawFruit(ctx, 28, 32, 16.5, FRUITS[this.nextTier], 0, 1, 0, false, false, false, true);
   }
 
   private draw(now: number): void {
@@ -1480,11 +1642,12 @@ export class FruitMergeEngine {
       this.drawFruit(ctx, clampedAim, this.jarTop - 22, aimRad, spec, 0, 1);
     }
 
-    // Active fruits with jelly squash-and-stretch + danger expressions
+    // Active fruits with jelly squash-and-stretch + danger & fresh-merge happy expressions!
     for (const b of this.bodies) {
       const isNervous = now - b.bornAt > 950 && b.y - b.r < this.dangerY + 24;
-      const isBlinking = !isNervous && ((Math.floor(now / 140) + b.id * 7) % 29 === 0);
-      this.drawFruit(ctx, b.x, b.y, b.r, FRUITS[b.tier], b.angle, b.scale, b.squash, isNervous, isBlinking);
+      const isHappy = !isNervous && now < b.happyUntil;
+      const isBlinking = !isNervous && !isHappy && ((Math.floor(now / 140) + b.id * 7) % 29 === 0);
+      this.drawFruit(ctx, b.x, b.y, b.r, FRUITS[b.tier], b.angle, b.scale, b.squash, isNervous, isBlinking, isHappy);
       if (b.aboveTime > 0.35) {
         const ratio = Math.min(1, b.aboveTime / 2.2);
         ctx.save();
@@ -1495,6 +1658,66 @@ export class FruitMergeEngine {
         ctx.stroke();
         ctx.restore();
       }
+    }
+
+    // Act-1 Magnetic Pull-In Merge Fusions (fruits visibly zip & swirl into each other with glowing energy!)
+    for (const f of this.fusions) {
+      const t = Math.min(1, f.life / f.maxLife);
+      const ease = t * t * (3 - 2 * t);
+      const ax = f.ax + (f.mx - f.ax) * ease;
+      const ay = f.ay + (f.my - f.ay) * ease;
+      const bx = f.bx + (f.mx - f.bx) * ease;
+      const by = f.by + (f.my - f.by) * ease;
+      const spec = FRUITS[f.tier];
+      const nextSpec = FRUITS[Math.min(FRUITS.length - 1, f.tier + 1)];
+
+      ctx.save();
+      // Glowing fusion energy ribbon linking the two merging fruits
+      ctx.strokeStyle = '#fff9c4';
+      ctx.shadowColor = nextSpec.color;
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = Math.max(4, f.r * 0.5 * (1 - t * 0.4));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.restore();
+
+      const shrink = 1 - ease * 0.35;
+      const spin = ease * 1.4;
+      this.drawFruit(ctx, ax, ay, f.r, spec, f.aAngle + spin, shrink, ease * 0.25, false, false, true);
+      this.drawFruit(ctx, bx, by, f.r, spec, f.bAngle - spin, shrink, ease * 0.25, false, false, true);
+
+      // Rising luminous white-gold flash core at midpoint right as they fuse!
+      ctx.save();
+      const fg = ctx.createRadialGradient(f.mx, f.my, 2, f.mx, f.my, f.r * (0.6 + ease * 1.15));
+      fg.addColorStop(0, `rgba(255, 255, 255, ${0.4 + ease * 0.6})`);
+      fg.addColorStop(0.55, `${nextSpec.color}aa`);
+      fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(f.mx, f.my, f.r * (0.6 + ease * 1.15), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Act-2 Radiant Merge Flash Blooms
+    for (const fl of this.mergeFlashes) {
+      const t = fl.life / fl.maxLife;
+      const rad = fl.maxR * (0.45 + 0.65 * (1 - Math.pow(1 - t, 3)));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.85);
+      const fg = ctx.createRadialGradient(fl.x, fl.y, 1, fl.x, fl.y, rad);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.42, '#fff5a8');
+      fg.addColorStop(0.75, fl.color);
+      fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // Expanding merge shockwave rings
@@ -1513,7 +1736,7 @@ export class FruitMergeEngine {
       ctx.restore();
     }
 
-    // Juice droplets & spinning star confetti
+    // Glossy teardrop juice splash droplets & spinning star confetti
     for (const p of this.particles) {
       const alpha = Math.max(0, 1 - p.life / p.maxLife);
       ctx.save();
@@ -1522,7 +1745,7 @@ export class FruitMergeEngine {
       ctx.fillStyle = p.color;
       if (p.star) {
         ctx.rotate(p.rot ?? 0);
-        const rr = p.r * 1.35 * (0.5 + 0.5 * alpha);
+        const rr = p.r * 1.45 * (0.45 + 0.55 * alpha);
         ctx.beginPath();
         for (let k = 0; k < 4; k++) {
           const a = (k * Math.PI) / 2;
@@ -1530,6 +1753,19 @@ export class FruitMergeEngine {
           ctx.lineTo(Math.cos(a + Math.PI / 4) * rr * 0.35, Math.sin(a + Math.PI / 4) * rr * 0.35);
         }
         ctx.closePath();
+        ctx.fill();
+      } else if (p.droplet) {
+        // Glossy teardrop juice droplet stretched along its flight trajectory!
+        const ang = Math.atan2(p.vy, p.vx);
+        const spdStretch = Math.min(2.2, 1.15 + Math.hypot(p.vx, p.vy) / 280);
+        const dr = p.r * (0.35 + 0.65 * alpha);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, dr * spdStretch, dr * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(dr * 0.28, -dr * 0.18, dr * 0.45, dr * 0.22, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.beginPath();
@@ -1734,6 +1970,8 @@ export class FruitMergeEngine {
     squash = 0,
     nervous = false,
     blinking = false,
+    happy = false,
+    iconMode = false,
   ): void {
     ctx.save();
     ctx.translate(x, y);
@@ -1743,18 +1981,19 @@ export class FruitMergeEngine {
     // Primary Path: Genuine Blender 5.3 Cycles borderless 3D sculpted fruit + live expressive Pixar eyes!
     const sprite = getFruitSprite(spec.tier);
     if (sprite) {
-      const sz = r * (spec.tier === 7 || spec.tier === 10 ? 2.62 : 2.48);
-      const yShift = spec.tier === 7 || spec.tier === 10 ? -r * 0.14 : -r * 0.06;
+      const fit = FRUIT_SPRITE_FIT[spec.tier] ?? { scale: 3.05, yShift: 0 };
+      const sz = iconMode ? r * (spec.tier === 7 || spec.tier === 10 ? 2.65 : 2.52) : r * fit.scale;
+      const yShift = iconMode ? (spec.tier === 7 || spec.tier === 10 ? -r * 0.14 : -r * 0.05) : r * fit.yShift;
       ctx.save();
-      ctx.shadowColor = 'rgba(32, 18, 6, 0.28)';
-      ctx.shadowBlur = Math.max(3, r * 0.2);
-      ctx.shadowOffsetY = r * 0.1;
+      ctx.shadowColor = 'rgba(32, 18, 6, 0.26)';
+      ctx.shadowBlur = Math.max(3, r * 0.18);
+      ctx.shadowOffsetY = r * 0.08;
       ctx.drawImage(sprite, -sz * 0.5, -sz * 0.5 + yShift, sz, sz);
       ctx.restore();
 
-      const faceY = spec.tier === 0 ? 0.28 : spec.tier === 5 ? 0.22 : spec.tier === 7 || spec.tier === 10 ? 0.1 : 0.05;
-      const faceScale = spec.tier === 0 ? 0.72 : 0.96;
-      this.drawFruitFace(ctx, r * faceScale, faceY, nervous, blinking);
+      const faceY = spec.tier === 0 ? 0.24 : spec.tier === 5 ? 0.18 : spec.tier === 7 || spec.tier === 10 ? 0.06 : 0.04;
+      const faceScale = spec.tier === 0 ? 0.76 : 0.98;
+      this.drawFruitFace(ctx, r * faceScale, faceY, nervous, blinking, happy);
       ctx.restore();
       return;
     }
@@ -2237,6 +2476,7 @@ export class FruitMergeEngine {
     yOff: number,
     nervous: boolean,
     blinking: boolean,
+    happy = false,
   ): void {
     const eyeX = r * 0.29;
     const eyeY = r * (yOff - 0.04);
@@ -2246,12 +2486,33 @@ export class FruitMergeEngine {
     for (const sx of [-eyeX * 1.42, eyeX * 1.42]) {
       const cy = eyeY + r * 0.18;
       const cg = ctx.createRadialGradient(sx, cy, r * 0.01, sx, cy, r * 0.17);
-      cg.addColorStop(0, 'rgba(255, 82, 138, 0.56)');
+      cg.addColorStop(0, happy ? 'rgba(255, 62, 130, 0.78)' : 'rgba(255, 82, 138, 0.56)');
       cg.addColorStop(1, 'rgba(255, 82, 138, 0)');
       ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(sx, cy, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, cy, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    if (happy) {
+      // Joyful fresh-merge "^ ^" beaming eyes & open happy grin!
+      ctx.strokeStyle = '#1f102e';
+      ctx.lineWidth = Math.max(1.8, r * 0.08);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-eyeX, eyeY + eyeR * 0.25, eyeR * 0.95, Math.PI + 0.2, -0.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY + eyeR * 0.25, eyeR * 0.95, Math.PI + 0.2, -0.2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff2b6a';
+      ctx.beginPath();
+      ctx.arc(0, eyeY + r * 0.12, r * 0.17, 0.1, Math.PI - 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      return;
     }
 
     if (nervous) {

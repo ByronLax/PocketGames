@@ -1,5 +1,5 @@
 /* PocketGames Offline-First Service Worker (PWA / TWA Play Store ready) */
-const CACHE_NAME = 'pocketgames-v14';
+const CACHE_NAME = 'pocketgames-v15';
 const CORE_ASSETS = [
   '/',
   '/index.html',
