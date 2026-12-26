@@ -849,31 +849,45 @@ export class FruitMergeEngine {
     const w = Math.max(240, Math.floor(rect.width));
     const h = Math.max(300, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    this.canvas.width = Math.floor(w * dpr);
-    this.canvas.height = Math.floor(h * dpr);
-    if (this.ctx) {
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
+    const targetW = Math.floor(w * dpr);
+    const targetH = Math.floor(h * dpr);
 
     const oldW = this.worldW;
+    const oldJarLeft = this.jarLeft;
+    const oldJarW = Math.max(1, this.jarRight - this.jarLeft);
+    const dimsChanged = this.canvas.width !== targetW || this.canvas.height !== targetH || this.worldW !== w || this.worldH !== h;
+
+    if (dimsChanged) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+      if (this.ctx) {
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
     this.worldW = w;
     this.worldH = h;
-    const padX = Math.max(12, Math.floor(w * 0.05));
-    this.jarLeft = padX;
-    this.jarRight = w - padX;
+    // Keep crisp portrait-proportioned crystal jar on widescreen/desktop while filling mobile cleanly!
+    const padX = Math.max(12, Math.floor(w * 0.04));
+    const maxJarW = Math.min(w - padX * 2, Math.max(336, Math.floor(h * 0.78)));
+    const jarW = Math.max(220, maxJarW);
+    this.jarLeft = Math.floor((w - jarW) / 2);
+    this.jarRight = this.jarLeft + jarW;
     this.jarTop = 64;
     this.jarBottom = h - 12;
     this.dangerY = this.jarTop + 34;
 
-    if (oldW > 0 && this.bodies.length > 0) {
-      const ratio = w / oldW;
+    if (oldW > 0 && this.bodies.length > 0 && dimsChanged) {
       for (const b of this.bodies) {
-        b.x = Math.max(this.jarLeft + b.r, Math.min(this.jarRight - b.r, b.x * ratio));
+        const rel = (b.x - oldJarLeft) / oldJarW;
+        b.x = Math.max(this.jarLeft + b.r, Math.min(this.jarRight - b.r, this.jarLeft + rel * jarW));
         b.y = Math.min(this.jarBottom - b.r, b.y);
       }
     }
     this.aimX = Math.max(this.jarLeft + 24, Math.min(this.jarRight - 24, this.aimX));
+    if (dimsChanged) {
+      this.draw(performance.now());
+    }
   }
 
   private getCanvasX(e: PointerEvent): number {
@@ -1329,51 +1343,77 @@ export class FruitMergeEngine {
 
     const isDark = this.save.theme === 'midnight-neon';
 
-    // Open-top 3D Royal Crystal Glass Jar with golden bezel rim & rich contrast backdrop!
+    // Open-top Sculpted Frosted-Crystal Orchard Vessel with optical glass sheen & drifting sunlit motes!
     const jarW = this.jarRight - this.jarLeft;
     const jarH = this.jarBottom - this.jarTop;
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 6, 30, 0.38)';
+    // Subtle sunlit drifting orchard dust motes
+    for (let i = 0; i < 8; i++) {
+      const mx = ((i * 79.3 + 24) % Math.max(1, this.worldW - 24)) + 12 + Math.sin(now * 0.0012 + i) * 9;
+      const my = this.worldH - (((now * 0.015 * (0.7 + (i % 3) * 0.3) + i * 87) % (this.worldH + 20)) - 10);
+      const ma = 0.16 + 0.16 * Math.sin(now * 0.0028 + i * 1.7);
+      ctx.fillStyle = isDark ? `rgba(255, 220, 130, ${ma})` : `rgba(255, 255, 230, ${ma + 0.12})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft grounded shadow under crystal jar base
+    ctx.fillStyle = 'rgba(20, 12, 6, 0.24)';
     ctx.beginPath();
-    ctx.ellipse(this.jarLeft + jarW / 2, this.jarBottom + 5, jarW * 0.48, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(this.jarLeft + jarW / 2, this.jarBottom + 5, jarW * 0.45, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Bright warm sunlit frosted crystal orchard jar (matches Parking Jam & Clash of Clans daylight!)
+    // Translucent orchard crystal glass body (lets sunlit orchard & juice splash shine softly through!)
     const jarGrad = ctx.createLinearGradient(0, this.jarTop, 0, this.jarBottom);
-    jarGrad.addColorStop(0, isDark ? 'rgba(20, 12, 56, 0.72)' : 'rgba(255, 251, 240, 0.54)');
-    jarGrad.addColorStop(1, isDark ? 'rgba(10, 6, 34, 0.84)' : 'rgba(235, 246, 255, 0.68)');
+    jarGrad.addColorStop(0, isDark ? 'rgba(22, 14, 58, 0.56)' : 'rgba(255, 252, 244, 0.34)');
+    jarGrad.addColorStop(0.55, isDark ? 'rgba(16, 10, 44, 0.64)' : 'rgba(255, 248, 232, 0.42)');
+    jarGrad.addColorStop(1, isDark ? 'rgba(10, 6, 34, 0.76)' : 'rgba(240, 249, 255, 0.56)');
     ctx.beginPath();
-    ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [6, 6, 26, 26]);
+    ctx.roundRect(this.jarLeft, this.jarTop, jarW, jarH, [6, 6, 28, 28]);
     ctx.fillStyle = jarGrad;
     ctx.fill();
 
-    // Sculpted warm Clash-timber & sunlit gold jar lip
-    ctx.lineWidth = 7;
+    // Soft crystal glass edge rim (warm sunlit amber refraction + crisp specular glass lip)
+    const traceVessel = () => {
+      ctx.beginPath();
+      ctx.moveTo(this.jarLeft - 6, this.jarTop);
+      ctx.lineTo(this.jarLeft, this.jarTop + 6);
+      ctx.lineTo(this.jarLeft, this.jarBottom - 26);
+      ctx.quadraticCurveTo(this.jarLeft, this.jarBottom, this.jarLeft + 26, this.jarBottom);
+      ctx.lineTo(this.jarRight - 26, this.jarBottom);
+      ctx.quadraticCurveTo(this.jarRight, this.jarBottom, this.jarRight, this.jarBottom - 26);
+      ctx.lineTo(this.jarRight, this.jarTop + 6);
+      ctx.lineTo(this.jarRight + 6, this.jarTop);
+    };
+
     ctx.lineCap = 'round';
-    ctx.strokeStyle = isDark ? '#ffd43b' : '#d98a24';
-    ctx.shadowColor = 'rgba(42, 24, 6, 0.32)';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.moveTo(this.jarLeft - 7, this.jarTop);
-    ctx.lineTo(this.jarLeft, this.jarTop + 6);
-    ctx.lineTo(this.jarLeft, this.jarBottom - 22);
-    ctx.quadraticCurveTo(this.jarLeft, this.jarBottom, this.jarLeft + 22, this.jarBottom);
-    ctx.lineTo(this.jarRight - 22, this.jarBottom);
-    ctx.quadraticCurveTo(this.jarRight, this.jarBottom, this.jarRight, this.jarBottom - 22);
-    ctx.lineTo(this.jarRight, this.jarTop + 6);
-    ctx.lineTo(this.jarRight + 7, this.jarTop);
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = isDark ? 'rgba(253, 224, 71, 0.46)' : 'rgba(255, 255, 255, 0.58)';
+    ctx.shadowColor = isDark ? 'rgba(253, 224, 71, 0.28)' : 'rgba(67, 20, 7, 0.22)';
+    ctx.shadowBlur = 12;
+    traceVessel();
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = isDark ? 'rgba(255, 248, 200, 0.88)' : 'rgba(255, 255, 255, 0.94)';
+    traceVessel();
     ctx.stroke();
 
-    // Crystal glass specular streaks
+    // Curved optical glass specular streaks along left & right inner glass walls
+    const specL = ctx.createLinearGradient(this.jarLeft + 8, this.jarTop, this.jarLeft + 22, this.jarTop);
+    specL.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+    specL.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = specL;
+    ctx.beginPath();
+    ctx.roundRect(this.jarLeft + 9, this.jarTop + 14, 12, jarH - 40, 6);
+    ctx.fill();
+
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.fillRect(this.jarLeft + 11, this.jarTop + 14, 10, jarH - 36);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(this.jarRight - 18, this.jarTop + 22, 6, jarH - 46);
+    ctx.beginPath();
+    ctx.roundRect(this.jarRight - 16, this.jarTop + 24, 5, jarH - 56, 3);
+    ctx.fill();
     ctx.restore();
 
     // Danger dashed line

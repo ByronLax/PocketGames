@@ -1498,9 +1498,9 @@ export class WaterSortEngine {
     const gapY = rows === 2 ? Math.min(46, Math.max(26, availH * 0.095)) : 0;
 
     let tubeW = (availW - gapX * (maxCols - 1)) / maxCols;
-    tubeW = Math.min(72, Math.max(30, tubeW));
+    tubeW = Math.min(92, Math.max(32, tubeW));
 
-    let tubeH = rows === 1 ? Math.min(235, availH * 0.62) : (availH - gapY) / 2;
+    let tubeH = rows === 1 ? Math.min(290, availH * 0.66) : (availH - gapY) / 2;
     tubeH = Math.min(tubeW * 3.2, Math.max(116, tubeH));
     tubeW = Math.min(tubeW, tubeH / 2.45);
 

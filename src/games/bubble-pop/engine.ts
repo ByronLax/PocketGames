@@ -161,6 +161,8 @@ export class BubblePopEngine {
   private w = 320;
   private h = 420;
   private bubbleR = 16;
+  private wallLeft = 0;
+  private wallRight = 320;
 
   private rafId: number | null = null;
   private lastTs = 0;
@@ -682,6 +684,9 @@ export class BubblePopEngine {
     this.canvas.height = Math.floor(this.h * dpr);
     this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.bubbleR = Math.min(this.w / (COLS * 2 + 1), this.h / ((ROWS + 3) * 1.8));
+    const gridSpan = COLS * (this.bubbleR * 2) + this.bubbleR;
+    this.wallLeft = Math.max(0, Math.floor((this.w - gridSpan) / 2));
+    this.wallRight = Math.min(this.w, Math.ceil((this.w + gridSpan) / 2));
     this.draw();
   }
 
@@ -1054,13 +1059,15 @@ export class BubblePopEngine {
 
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      if (s.x < this.bubbleR) {
-        s.x = this.bubbleR;
+      if (s.x < this.wallLeft + this.bubbleR) {
+        s.x = this.wallLeft + this.bubbleR;
         s.vx = Math.abs(s.vx);
+        this.rings.push({ x: this.wallLeft + 2, y: s.y, maxR: this.bubbleR * 1.6, color: '#bae6fd', life: 0, maxLife: 0.24 });
         this.audio.click();
-      } else if (s.x > this.w - this.bubbleR) {
-        s.x = this.w - this.bubbleR;
+      } else if (s.x > this.wallRight - this.bubbleR) {
+        s.x = this.wallRight - this.bubbleR;
         s.vx = -Math.abs(s.vx);
+        this.rings.push({ x: this.wallRight - 2, y: s.y, maxR: this.bubbleR * 1.6, color: '#bae6fd', life: 0, maxLife: 0.24 });
         this.audio.click();
       }
 
@@ -1324,12 +1331,38 @@ export class BubblePopEngine {
     const sx = this.w / 2;
     const sy = this.h - 34;
 
-    // 1. Subtle glossy top ceiling bar inside stage
-    const barGrad = ctx.createLinearGradient(0, 0, 0, 10);
-    barGrad.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
-    barGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
-    ctx.fillStyle = barGrad;
-    ctx.fillRect(0, 0, this.w, 10);
+    // 1. Open-stage shimmering starlight bank-shot rails tightly hugging the bubble column + drifting fairy sparkles!
+    const railAlpha = 0.26 + 0.14 * Math.sin(this.animTime * 3.4);
+    for (const side of [0, 1]) {
+      const rx = side === 0 ? this.wallLeft : this.wallRight;
+      const rg = ctx.createLinearGradient(rx, 0, side === 0 ? rx + 12 : rx - 12, 0);
+      rg.addColorStop(0, `rgba(186, 230, 253, ${railAlpha})`);
+      rg.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(side === 0 ? rx : rx - 12, 6, 12, this.h - 12);
+
+      // Hairline luminous starlight filament + subtle energy pulse bead
+      ctx.fillStyle = `rgba(224, 242, 254, ${railAlpha + 0.18})`;
+      ctx.fillRect(side === 0 ? rx : rx - 1.5, 6, 1.5, this.h - 12);
+      const pulseY = ((this.animTime * 95 + side * 210) % Math.max(40, this.h - 24)) + 12;
+      const pg = ctx.createRadialGradient(rx, pulseY, 0.5, rx, pulseY, 10);
+      pg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      pg.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(rx, pulseY, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 10; i++) {
+      const span = Math.max(40, this.wallRight - this.wallLeft - 24);
+      const fx = this.wallLeft + 12 + ((i * 89.7 + 29) % span) + Math.sin(this.animTime * 1.4 + i) * 8;
+      const fy = this.h - (((this.animTime * (14 + (i % 3) * 6) + i * 97) % (this.h + 24)) - 12);
+      const fa = 0.18 + 0.22 * Math.sin(this.animTime * 2.8 + i * 2.1);
+      ctx.fillStyle = `rgba(224, 242, 254, ${fa})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.8 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 2. Full-length wall-bounce bank-shot aim guide + landing target ghost orb!
     if (!this.shot && this.modal === 'none') {
@@ -1343,11 +1376,11 @@ export class BubblePopEngine {
       for (let step = 0; step < 125; step++) {
         ax += vx * 8;
         ay += vy * 8;
-        if (ax < this.bubbleR) {
-          ax = this.bubbleR;
+        if (ax < this.wallLeft + this.bubbleR) {
+          ax = this.wallLeft + this.bubbleR;
           vx = -vx;
-        } else if (ax > this.w - this.bubbleR) {
-          ax = this.w - this.bubbleR;
+        } else if (ax > this.wallRight - this.bubbleR) {
+          ax = this.wallRight - this.bubbleR;
           vx = -vx;
         }
         pts.push({ x: ax, y: ay });

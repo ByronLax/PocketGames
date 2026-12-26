@@ -1477,7 +1477,7 @@ export class BlockBlastEngine {
     const dockH = Math.max(104, Math.min(146, this.height * 0.24));
     const maxBoardW = this.width - padX * 2;
     const maxBoardH = this.height - padTop - padBottom - gapBetween - dockH;
-    const boardSide = Math.max(160, Math.min(maxBoardW, maxBoardH, 460));
+    const boardSide = Math.max(160, Math.min(maxBoardW, maxBoardH, 600));
 
     const totalH = boardSide + gapBetween + dockH;
     const startY = Math.max(padTop, (this.height - totalH) / 2);

@@ -1273,16 +1273,19 @@ export class BrickBreakerEngine {
           if (b.x < r) {
             b.x = r;
             b.vx = Math.abs(b.vx);
+            this.rings.push({ x: 2, y: b.y, maxR: 18, color: b.fire ? '#ffd400' : '#00f5ff', life: 0, maxLife: 0.2 });
             this.audio.wallBounce();
           }
           if (b.x > this.w - r) {
             b.x = this.w - r;
             b.vx = -Math.abs(b.vx);
+            this.rings.push({ x: this.w - 2, y: b.y, maxR: 18, color: b.fire ? '#ffd400' : '#00f5ff', life: 0, maxLife: 0.2 });
             this.audio.wallBounce();
           }
           if (b.y < r) {
             b.y = r;
             b.vy = Math.abs(b.vy);
+            this.rings.push({ x: b.x, y: 2, maxR: 18, color: b.fire ? '#ffd400' : '#00f5ff', life: 0, maxLife: 0.2 });
             this.audio.wallBounce();
           }
 
@@ -2152,37 +2155,63 @@ export class BrickBreakerEngine {
     const t = this.getThemeMeta();
     const rgb = this.overdriveActive ? '255, 212, 0' : t.accentRgb;
 
-    // Deep glossy obsidian playfield glass so neon bricks & lasers blaze!
+    // Open translucent atmospheric wash (NO opaque dark box hiding the scenic skyline!)
     const bg = ctx.createLinearGradient(0, 0, 0, this.h);
-    bg.addColorStop(0, 'rgba(10, 6, 34, 0.78)');
-    bg.addColorStop(0.55, 'rgba(14, 10, 44, 0.72)');
-    bg.addColorStop(1, 'rgba(8, 4, 28, 0.84)');
+    bg.addColorStop(0, 'rgba(8, 10, 32, 0.20)');
+    bg.addColorStop(0.55, 'rgba(10, 12, 38, 0.14)');
+    bg.addColorStop(1, 'rgba(6, 8, 28, 0.30)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    // Neon energy side rails
+    // Sleek animated plasma laser bounce rails along left, right & top ceiling
+    const railPulse = 0.52 + 0.22 * Math.sin(this.animTime * 4.5);
+    const topGlow = ctx.createLinearGradient(0, 0, 0, 10);
+    topGlow.addColorStop(0, `rgba(${rgb}, ${railPulse * 0.85})`);
+    topGlow.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, this.w, 10);
+    ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, railPulse + 0.22)})`;
+    ctx.fillRect(0, 0, this.w, 1.8);
+
     for (const side of [0, 1]) {
       const x0 = side === 0 ? 0 : this.w;
-      const g = ctx.createLinearGradient(x0, 0, side === 0 ? 16 : this.w - 16, 0);
-      g.addColorStop(0, `rgba(${rgb}, 0.65)`);
+      const g = ctx.createLinearGradient(x0, 0, side === 0 ? 12 : this.w - 12, 0);
+      g.addColorStop(0, `rgba(${rgb}, ${railPulse})`);
       g.addColorStop(1, `rgba(${rgb}, 0)`);
       ctx.fillStyle = g;
-      ctx.fillRect(side === 0 ? 0 : this.w - 16, 0, 16, this.h);
+      ctx.fillRect(side === 0 ? 0 : this.w - 12, 0, 12, this.h);
+
+      // Hairline luminous laser wire + rising plasma charge pulse bead
+      ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, railPulse + 0.22)})`;
+      ctx.fillRect(side === 0 ? 0 : this.w - 2, 0, 2, this.h);
+
+      const pY = this.h - ((this.animTime * 155 + side * 260) % Math.max(40, this.h));
+      const pg = ctx.createRadialGradient(side === 0 ? 1 : this.w - 1, pY, 0.5, side === 0 ? 1 : this.w - 1, pY, 14);
+      pg.addColorStop(0, '#ffffff');
+      pg.addColorStop(0.45, `rgba(${rgb}, 0.85)`);
+      pg.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(side === 0 ? 1 : this.w - 1, pY, 14, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Subtle crisp cyber grid lanes
-    ctx.strokeStyle = `rgba(${rgb}, 0.11)`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let c = 1; c < COLS; c++) {
-      ctx.moveTo(c * this.cellW, 0);
-      ctx.lineTo(c * this.cellW, this.h);
+    // Subtle animated rising cyber energy motes for living atmospheric depth
+    ctx.save();
+    for (let i = 0; i < 10; i++) {
+      const px = ((i * 97.3 + 41) % Math.max(1, this.w - 24)) + 12;
+      const py = this.h - (((this.animTime * (22 + (i % 4) * 9) + i * 113) % (this.h + 40)) - 20);
+      const a = 0.14 + 0.18 * Math.sin(this.animTime * 3.2 + i * 1.9);
+      ctx.fillStyle = `rgba(${rgb}, ${a})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.8 + (i % 3) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.stroke();
+    ctx.restore();
 
-    // Smooth full-canvas radial launch pad spotlight (zero horizontal seam!)
-    const fg = ctx.createRadialGradient(this.launchX, this.h, 6, this.launchX, this.h, Math.min(this.w * 0.65, this.h * 0.48));
-    fg.addColorStop(0, `rgba(${rgb}, ${this.overdriveActive || this.fireVolleyArmed ? 0.5 : 0.34})`);
+    // Smooth radial launch pad spotlight at bottom cannon
+    const fg = ctx.createRadialGradient(this.launchX, this.h, 6, this.launchX, this.h, Math.min(this.w * 0.58, this.h * 0.42));
+    fg.addColorStop(0, `rgba(${rgb}, ${this.overdriveActive || this.fireVolleyArmed ? 0.48 : 0.30})`);
     fg.addColorStop(1, `rgba(${rgb}, 0)`);
     ctx.fillStyle = fg;
     ctx.fillRect(0, 0, this.w, this.h);

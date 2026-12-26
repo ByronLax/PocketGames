@@ -738,25 +738,25 @@ export class TileMatchEngine {
 
   private computeLayout(): void {
     const padX = 12;
-    const trayH = 72;
-    const trayW = Math.min(this.width - padX * 2, 416);
-    const totalContentMaxH = 520;
+    const trayH = Math.min(82, Math.max(68, this.height * 0.1));
+    const trayW = Math.min(this.width - padX * 2, 580);
+    const totalContentMaxH = 600;
     const extraVert = Math.max(0, this.height - totalContentMaxH);
     this.trayRect = {
       x: (this.width - trayW) / 2,
-      y: this.height - trayH - Math.max(12, extraVert * 0.28),
+      y: this.height - trayH - Math.max(12, extraVert * 0.25),
       w: trayW,
       h: trayH,
     };
 
-    const availW = Math.min(this.width - padX * 2, 396);
-    const availH = Math.max(180, this.trayRect.y - 26);
+    const availW = Math.min(this.width - padX * 2, 560);
+    const availH = Math.max(180, this.trayRect.y - 24);
     const maxGx = this.tiles.reduce((m, t) => Math.max(m, t.gx), 8);
     const maxGy = this.tiles.reduce((m, t) => Math.max(m, t.gy), 6);
     const colsSpan = maxGx / 2 + 1;
     const rowsSpan = maxGy / 2 + 1;
 
-    this.tileW = Math.max(40, Math.min(66, availW / (colsSpan + 0.25), availH / (rowsSpan * 1.18 + 0.35)));
+    this.tileW = Math.max(40, Math.min(82, availW / (colsSpan + 0.25), availH / (rowsSpan * 1.18 + 0.35)));
     this.tileH = Math.round(this.tileW * 1.14);
 
     const boardW = colsSpan * this.tileW;

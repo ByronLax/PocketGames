@@ -1031,13 +1031,13 @@ export class FlowConnectEngine {
 
     ctx.clearRect(0, 0, this.boardPx, this.boardPx);
 
-    // Deep Sculpted Borderless Royal Board (zero harsh thin outline!)
+    // Sleek Frosted Smoked-Glass Circuit Board (lets neon energy conduit glow subtly through!)
     const boardGrad = ctx.createLinearGradient(0, 0, 0, this.boardPx);
-    boardGrad.addColorStop(0, isDark ? 'rgba(18, 22, 54, 0.94)' : 'rgba(26, 22, 62, 0.92)');
-    boardGrad.addColorStop(1, 'rgba(9, 10, 28, 0.96)');
+    boardGrad.addColorStop(0, isDark ? 'rgba(14, 20, 44, 0.68)' : 'rgba(22, 18, 52, 0.66)');
+    boardGrad.addColorStop(1, 'rgba(8, 12, 28, 0.74)');
     ctx.fillStyle = boardGrad;
     ctx.beginPath();
-    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 24);
+    ctx.roundRect(0, 0, this.boardPx, this.boardPx, 20);
     ctx.fill();
 
     const pad = Math.max(2.5, cell * 0.06);
@@ -1047,16 +1047,14 @@ export class FlowConnectEngine {
         const tx = c * cell + pad;
         const ty = r * cell + pad;
         const ts = cell - pad * 2;
-        // 3D recessed carved socket lip
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
         ctx.beginPath();
-        ctx.roundRect(tx, ty + 1.5, ts, ts, tileR);
+        ctx.roundRect(tx, ty + 1, ts, ts, tileR);
         ctx.fill();
 
         const tileGrad = ctx.createLinearGradient(tx, ty, tx, ty + ts);
-        tileGrad.addColorStop(0, 'rgba(11, 14, 38, 0.92)');
-        tileGrad.addColorStop(0.28, 'rgba(24, 30, 68, 0.88)');
-        tileGrad.addColorStop(1, 'rgba(30, 38, 82, 0.84)');
+        tileGrad.addColorStop(0, 'rgba(9, 14, 34, 0.72)');
+        tileGrad.addColorStop(1, 'rgba(22, 32, 62, 0.62)');
         ctx.fillStyle = tileGrad;
         ctx.beginPath();
         ctx.roundRect(tx, ty, ts, ts, tileR);
