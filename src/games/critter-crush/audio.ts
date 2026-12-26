@@ -8,7 +8,19 @@ import {
   clashWoodenClick,
 } from '../../sdk/clashSfx';
 
-const CORE_VOICE_KEYS = ['sweet', 'tasty', 'delicious', 'divine', 'sugar_crush', 'mega_blast', 'sweet_victory'] as const;
+const CORE_VOICE_KEYS = [
+  'sweet',
+  'tasty',
+  'delicious',
+  'divine',
+  'sugar_crush',
+  'mega_blast',
+  'sweet_victory',
+  'propeller',
+  'crown_drop',
+  'crate_smash',
+  'color_zap',
+] as const;
 const THEME_VOICE_KEYS: Record<CrushThemeId, readonly string[]> = {
   farm: ['fox_dash', 'bunny_carrot', 'chick_cyclone', 'frog_tongue', 'piggy_wreck', 'owl_beams'],
   space: ['rocket_barrage', 'saturn_saw', 'supernova', 'tractor_beam', 'plasma_cannon', 'meteor_shower'],
@@ -721,6 +733,49 @@ export class CritterCrushAudio {
       this.voice(ctx, dest, 2240, 'sine', now, 0.002, 0.12, 0.14);
       this.voice(ctx, dest, 3180, 'triangle', now + 0.02, 0.002, 0.1, 0.1);
       this.noise(ctx, dest, now, 0.07, 0.13, 'highpass', 5400);
+    });
+  }
+
+  /** Chunky 3D oak crate thwack & splinter shatter! */
+  woodCrack(destroyed: boolean): void {
+    this.withSfx((ctx, dest, now) => {
+      clashWoodblock(ctx, dest, now, destroyed ? 520 : 380, 0.22);
+      this.noise(ctx, dest, now, destroyed ? 0.14 : 0.08, destroyed ? 0.24 : 0.16, 'bandpass', 1400, 1.2);
+      this.kick(ctx, dest, now, destroyed ? 0.28 : 0.18);
+      if (destroyed) {
+        this.voice(ctx, dest, 659.25, 'triangle', now + 0.03, 0.004, 0.18, 0.14);
+        this.voice(ctx, dest, 987.77, 'sine', now + 0.06, 0.004, 0.2, 0.12);
+      }
+    });
+  }
+
+  /** Metallic golden cage lock snap & sparkle unlock! */
+  lockSnap(): void {
+    this.withSfx((ctx, dest, now) => {
+      this.sweep(ctx, dest, 1480, 620, 'triangle', now, 0.06, 0.22);
+      this.noise(ctx, dest, now, 0.06, 0.16, 'highpass', 4200);
+      this.voice(ctx, dest, 1174.66, 'sine', now + 0.03, 0.003, 0.22, 0.16);
+      this.voice(ctx, dest, 1567.98, 'sine', now + 0.065, 0.003, 0.24, 0.14);
+    });
+  }
+
+  /** Playful spinning Magic Propeller whirring takeoff & homing pop! */
+  propellerFly(): void {
+    this.withSfx((ctx, dest, now) => {
+      for (let i = 0; i < 5; i++) {
+        this.sweep(ctx, dest, 460 + i * 110, 740 + i * 130, 'triangle', now + i * 0.055, 0.065, 0.16);
+      }
+      this.noise(ctx, dest, now, 0.28, 0.12, 'bandpass', 2600, 1.5);
+    });
+  }
+
+  /** Triumphant Royal Golden Crown collected harp chime! */
+  crownDrop(): void {
+    this.withSfx((ctx, dest, now) => {
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
+      notes.forEach((f, i) => {
+        this.voice(ctx, dest, f, 'sine', now + i * 0.04, 0.003, 0.32, 0.17);
+      });
     });
   }
 

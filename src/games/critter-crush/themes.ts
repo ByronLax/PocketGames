@@ -1,7 +1,7 @@
 import { publicAssetUrl } from '../../sdk/assetUrl';
 
 export type CrushThemeId = 'farm' | 'pets' | 'candy' | 'ocean' | 'space' | 'gems';
-export type PowerUpType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';
+export type PowerUpType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow' | 'propeller';
 
 // Preloaded Blender 5.3 Cycles-rendered borderless 3D sculpted sprites across 4 themes (24 models)!
 // Each sprite is baked ONCE on load into a crisp 192x192 offscreen canvas with a color-coded
@@ -875,6 +875,13 @@ export function drawCrushPiece(
   // Rainbow Color Bomb (Match 5!)
   if (power === 'rainbow') {
     drawRainbowPowerUp(ctx, themeId, radius, timeSec);
+    ctx.restore();
+    return;
+  }
+
+  // Homing Magic Propeller (2x2 Square Match!)
+  if (power === 'propeller') {
+    drawPropellerVisual(ctx, 0, 0, radius * 0.98, timeSec, spec.color, spec.accent);
     ctx.restore();
     return;
   }
@@ -2147,4 +2154,516 @@ function drawGemPiece(
     ctx.stroke();
     ctx.restore();
   }
+}
+
+/**
+ * 3D Spinning Homing Magic Propeller (created by 2x2 Square matches!)
+ * Also used directly for the live parabolic flying homing projectile in engine.ts!
+ * Pure gradients & crisp contours — ZERO ctx.shadowBlur for locked 60 FPS!
+ */
+export function drawPropellerVisual(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  timeSec: number,
+  jewelColor = '#00c4ff',
+  jewelAccent = '#a5f3fc',
+  spinSpeed = 5.4,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // 1. Soft radiant sky-gold flying aura + subtle ambient contact shadow
+  draw3DCastAO(ctx, 0, r * 0.16, r * 0.92, r * 0.84, 0, 0.34);
+  const aura = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.18);
+  aura.addColorStop(0, 'rgba(255, 250, 200, 0.92)');
+  aura.addColorStop(0.55, `${jewelColor}66`);
+  aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Subtle high-speed rotor wind-ring streaks
+  ctx.save();
+  ctx.rotate(timeSec * spinSpeed * 0.8);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.lineWidth = Math.max(1.8, r * 0.085);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.88, a, a + 0.68);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 3. Three 3D Sculpted Aerodynamic Glossy Rotor Blades!
+  ctx.save();
+  ctx.rotate(timeSec * spinSpeed);
+  for (let i = 0; i < 3; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI * 2) / 3);
+    const bladeGrad = ctx.createLinearGradient(0, -r * 0.24, r * 0.96, r * 0.24);
+    bladeGrad.addColorStop(0, '#fff7cc');
+    bladeGrad.addColorStop(0.28, '#ffd400');
+    bladeGrad.addColorStop(0.68, '#ff9100');
+    bladeGrad.addColorStop(1, '#c2410c');
+    ctx.fillStyle = bladeGrad;
+    ctx.strokeStyle = '#5c1d00';
+    ctx.lineWidth = Math.max(1.5, r * 0.075);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.12);
+    ctx.bezierCurveTo(r * 0.36, -r * 0.44, r * 0.98, -r * 0.36, r * 1.0, 0);
+    ctx.bezierCurveTo(r * 0.96, r * 0.28, r * 0.44, r * 0.22, 0, r * 0.12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner bright color-stripe accent on each propeller blade
+    ctx.fillStyle = jewelAccent;
+    ctx.beginPath();
+    ctx.ellipse(r * 0.54, -r * 0.06, r * 0.26, r * 0.085, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp glossy highlight on blade leading edge
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.56, -r * 0.14, r * 0.24, r * 0.045, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 4. Sculpted 3D Metallic Spinner Hub with Color-Coded Jewel Center!
+  const hubR = r * 0.42;
+  const hubG = ctx.createRadialGradient(-hubR * 0.32, -hubR * 0.34, hubR * 0.08, 0, 0, hubR);
+  hubG.addColorStop(0, '#ffffff');
+  hubG.addColorStop(0.32, jewelAccent);
+  hubG.addColorStop(0.7, jewelColor);
+  hubG.addColorStop(1, '#1e1b4b');
+  ctx.fillStyle = hubG;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1.8, r * 0.09);
+  ctx.beginPath();
+  ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Twinkling sparkle on center hub
+  const glint = 0.72 + 0.28 * Math.sin(timeSec * 12);
+  drawMiniStar(ctx, -hubR * 0.25, -hubR * 0.25, hubR * 0.58 * glint, '#ffffff');
+  ctx.restore();
+}
+
+/**
+ * 3D Beveled Wooden Treasure Crate Blocker (HP 1 = cracked oak, HP 2 = iron-banded reinforced crate!).
+ * Smashed by adjacent matches or direct power-up blasts. ZERO ctx.shadowBlur!
+ */
+export function drawWoodCrate(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  s: number,
+  hp: number,
+  isDark: boolean,
+): void {
+  ctx.save();
+  const rad = Math.max(6, s * 0.16);
+  const frameW = Math.max(4.5, s * 0.15);
+
+  // Subtle grounded 3D drop-lip underneath crate
+  ctx.fillStyle = 'rgba(18, 8, 2, 0.52)';
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 3.5, s - 2, s - 1.5, rad);
+  ctx.fill();
+
+  // Outer carved oak timber bevel body
+  const outerG = ctx.createLinearGradient(x, y, x + s, y + s);
+  outerG.addColorStop(0, hp >= 2 ? '#f5b95b' : '#eab054');
+  outerG.addColorStop(0.5, hp >= 2 ? '#c97a26' : '#b8681f');
+  outerG.addColorStop(1, '#78350f');
+  ctx.fillStyle = outerG;
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 1, s - 2, s - 2, rad);
+  ctx.fill();
+
+  // Recessed interior wood slats
+  const ix = x + frameW;
+  const iy = y + frameW;
+  const is = s - frameW * 2;
+  const innerG = ctx.createLinearGradient(ix, iy, ix, iy + is);
+  innerG.addColorStop(0, '#9a5218');
+  innerG.addColorStop(0.5, '#b96924');
+  innerG.addColorStop(1, '#7c3a0f');
+  ctx.fillStyle = innerG;
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, is, is, Math.max(3, rad * 0.45));
+  ctx.fill();
+
+  // Plank horizontal slat groove lines
+  ctx.strokeStyle = 'rgba(58, 22, 4, 0.65)';
+  ctx.lineWidth = Math.max(1.2, s * 0.032);
+  ctx.beginPath();
+  ctx.moveTo(ix + 1, iy + is * 0.34);
+  ctx.lineTo(ix + is - 1, iy + is * 0.34);
+  ctx.moveTo(ix + 1, iy + is * 0.67);
+  ctx.lineTo(ix + is - 1, iy + is * 0.67);
+  ctx.stroke();
+
+  // Diagonal 3D cross-brace plank inside crate
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, is, is, Math.max(3, rad * 0.45));
+  ctx.clip();
+  ctx.strokeStyle = '#d98a36';
+  ctx.lineWidth = Math.max(4.5, s * 0.14);
+  ctx.beginPath();
+  ctx.moveTo(ix - 2, iy + is + 2);
+  ctx.lineTo(ix + is + 2, iy - 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = Math.max(1.2, s * 0.035);
+  ctx.beginPath();
+  ctx.moveTo(ix - 2, iy + is - 2);
+  ctx.lineTo(ix + is - 2, iy - 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Inner wood-frame top sheen & crisp outline
+  ctx.strokeStyle = isDark ? 'rgba(254, 240, 138, 0.85)' : '#451a03';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.roundRect(x + 1.5, y + 1.5, s - 3, s - 3, rad);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255, 250, 220, 0.36)';
+  ctx.beginPath();
+  ctx.roundRect(x + 4, y + 2.5, s - 8, Math.max(3, s * 0.09), 3);
+  ctx.fill();
+
+  if (hp >= 2) {
+    // Reinforced Iron Corner Brackets + Steel Center Band + Bold "2" Shield Pip!
+    const bw = Math.max(6, s * 0.22);
+    const steelG = ctx.createLinearGradient(x, y, x + s, y + s);
+    steelG.addColorStop(0, '#e2e8f0');
+    steelG.addColorStop(0.5, '#64748b');
+    steelG.addColorStop(1, '#1e293b');
+    ctx.fillStyle = steelG;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+
+    // Horizontal forged iron strap across center
+    const strapH = Math.max(5.5, s * 0.16);
+    ctx.beginPath();
+    ctx.roundRect(x + 1.5, y + s * 0.5 - strapH * 0.5, s - 3, strapH, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4 Iron Corner Caps with bright rivets
+    const corners: [number, number][] = [
+      [x + 2, y + 2],
+      [x + s - bw - 2, y + 2],
+      [x + 2, y + s - bw - 2],
+      [x + s - bw - 2, y + s - bw - 2],
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.fillStyle = steelG;
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, bw, bw, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(cx + bw * 0.5, cy + bw * 0.5, Math.max(1.4, bw * 0.19), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Center metallic "2" Armor Pip so 2-hit crates read instantly!
+    const pr = Math.max(7, s * 0.185);
+    const px = x + s * 0.5;
+    const py = y + s * 0.5;
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(px, py, pr + 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.font = `900 ${Math.round(pr * 1.45)}px Fredoka, Nunito, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('2', px, py + 0.6);
+  } else {
+    // Cracked HP=1 visual splits so player sees it's 1 hit from shattering!
+    ctx.strokeStyle = '#2c1002';
+    ctx.lineWidth = Math.max(2, s * 0.055);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + s * 0.22, y + s * 0.14);
+    ctx.lineTo(x + s * 0.44, y + s * 0.42);
+    ctx.lineTo(x + s * 0.36, y + s * 0.62);
+    ctx.lineTo(x + s * 0.62, y + s * 0.84);
+    ctx.moveTo(x + s * 0.44, y + s * 0.42);
+    ctx.lineTo(x + s * 0.72, y + s * 0.34);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 232, 168, 0.72)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x + s * 0.24, y + s * 0.14);
+    ctx.lineTo(x + s * 0.46, y + s * 0.42);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * 3D Golden Lattice Cage Lock wrapped OVER a playable critter!
+ * Keeps the critter face visible in the center while unmistakably showing golden bars + padlock.
+ */
+export function drawGoldenLock(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  s: number,
+): void {
+  ctx.save();
+  const rad = Math.max(8, s * 0.2);
+
+  // 1. Metallic Gold Outer Cage Rim (dark bronze outline + bright gold core)
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = Math.max(4.6, s * 0.115);
+  ctx.beginPath();
+  ctx.roundRect(x + 2.5, y + 2.5, s - 5, s - 5, rad);
+  ctx.stroke();
+
+  const goldG = ctx.createLinearGradient(x, y, x + s, y + s);
+  goldG.addColorStop(0, '#fff7b0');
+  goldG.addColorStop(0.45, '#facc15');
+  goldG.addColorStop(0.8, '#d97706');
+  goldG.addColorStop(1, '#fef08a');
+  ctx.strokeStyle = goldG;
+  ctx.lineWidth = Math.max(2.6, s * 0.068);
+  ctx.beginPath();
+  ctx.roundRect(x + 2.5, y + 2.5, s - 5, s - 5, rad);
+  ctx.stroke();
+
+  // 2. Corner Diagonal Chain Straps (frame corners without obscuring the animal face!)
+  const cornerLen = s * 0.28;
+  const drawBar = (x1: number, y1: number, x2: number, y2: number) => {
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = Math.max(4.4, s * 0.11);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = goldG;
+    ctx.lineWidth = Math.max(2.4, s * 0.062);
+    ctx.stroke();
+  };
+  drawBar(x + 4, y + cornerLen, x + cornerLen, y + 4);
+  drawBar(x + s - cornerLen, y + 4, x + s - 4, y + cornerLen);
+  drawBar(x + 4, y + s - cornerLen, x + cornerLen, y + s - 4);
+  drawBar(x + s - cornerLen, y + s - 4, x + s - 4, y + s - cornerLen);
+
+  // 3. Gleaming 3D Miniature Golden Padlock at Bottom-Center!
+  const lw = Math.max(12, s * 0.34);
+  const lh = Math.max(10, s * 0.27);
+  const lx = x + s * 0.5 - lw * 0.5;
+  const ly = y + s - lh - 2.5;
+
+  // Padlock shackle arch
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = Math.max(3.6, s * 0.09);
+  ctx.beginPath();
+  ctx.arc(x + s * 0.5, ly + 1, lw * 0.3, Math.PI, 0);
+  ctx.stroke();
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = Math.max(2.0, s * 0.05);
+  ctx.stroke();
+
+  // Padlock 3D gold body
+  ctx.fillStyle = goldG;
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(lx, ly, lw, lh, Math.max(3, lw * 0.22));
+  ctx.fill();
+  ctx.stroke();
+
+  // Keyhole dot + slot
+  ctx.fillStyle = '#451a03';
+  ctx.beginPath();
+  ctx.arc(x + s * 0.5, ly + lh * 0.44, Math.max(1.6, lw * 0.13), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(x + s * 0.5 - Math.max(0.9, lw * 0.07), ly + lh * 0.46, Math.max(1.8, lw * 0.14), lh * 0.32);
+
+  // Gloss shine on padlock
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.beginPath();
+  ctx.roundRect(lx + 2, ly + 1.5, lw * 0.42, Math.max(2, lh * 0.18), 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * 3D Faceted Royal Golden Crown (Drop-Down Collectible!)
+ * Unmistakable high-contrast silhouette with ruby/sapphire jewels & twinkling highlight.
+ */
+export function drawGoldenCrown(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  timeSec: number,
+  scaleX = 1,
+  scaleY?: number,
+): void {
+  const sy = scaleY ?? scaleX;
+  const bob = Math.sin(timeSec * 4.2) * r * 0.06;
+  ctx.save();
+  ctx.translate(cx, cy + bob);
+  ctx.scale(scaleX, sy);
+
+  // Soft dark contact shadow + warm royal sunburst aura (pops on both white AND black boards!)
+  draw3DCastAO(ctx, 0, r * 0.34, r * 0.94, r * 0.52, 0, 0.42);
+  const aura = ctx.createRadialGradient(0, 0, r * 0.18, 0, 0, r * 1.15);
+  aura.addColorStop(0, 'rgba(255, 248, 175, 0.78)');
+  aura.addColorStop(0.55, 'rgba(250, 204, 21, 0.34)');
+  aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Royal Crimson Velvet Cushion Dome behind the gold peaks
+  const velvetG = ctx.createRadialGradient(-r * 0.15, -r * 0.25, r * 0.06, 0, 0, r * 0.72);
+  velvetG.addColorStop(0, '#ff4d6d');
+  velvetG.addColorStop(0.55, '#dc2626');
+  velvetG.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = velvetG;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.05, r * 0.64, r * 0.48, 0, Math.PI, 0);
+  ctx.lineTo(r * 0.64, r * 0.42);
+  ctx.lineTo(-r * 0.64, r * 0.42);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sculpted 3D Royal Gold Crown Peaks + Base Rim
+  const goldG = ctx.createLinearGradient(-r * 0.85, -r * 0.72, r * 0.85, r * 0.68);
+  goldG.addColorStop(0, '#fff9c4');
+  goldG.addColorStop(0.28, '#ffd400');
+  goldG.addColorStop(0.68, '#f59e0b');
+  goldG.addColorStop(1, '#b45309');
+
+  ctx.fillStyle = goldG;
+  ctx.strokeStyle = '#5c2400';
+  ctx.lineWidth = Math.max(2, r * 0.095);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.74, r * 0.56);
+  ctx.lineTo(-r * 0.88, -r * 0.44);
+  ctx.lineTo(-r * 0.38, -r * 0.04);
+  ctx.lineTo(0, -r * 0.76);
+  ctx.lineTo(r * 0.38, -r * 0.04);
+  ctx.lineTo(r * 0.88, -r * 0.44);
+  ctx.lineTo(r * 0.74, r * 0.56);
+  ctx.quadraticCurveTo(0, r * 0.74, -r * 0.74, r * 0.56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 3 Glossy Gold Crown Peak Orbs
+  for (const [ox, oy, or] of [
+    [-r * 0.88, -r * 0.48, r * 0.14],
+    [0, -r * 0.8, r * 0.17],
+    [r * 0.88, -r * 0.48, r * 0.14],
+  ]) {
+    const og = ctx.createRadialGradient(ox - or * 0.3, oy - or * 0.3, or * 0.1, ox, oy, or);
+    og.addColorStop(0, '#ffffff');
+    og.addColorStop(0.4, '#fde047');
+    og.addColorStop(1, '#b45309');
+    ctx.fillStyle = og;
+    ctx.strokeStyle = '#5c2400';
+    ctx.lineWidth = Math.max(1.2, r * 0.06);
+    ctx.beginPath();
+    ctx.arc(ox, oy, or, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Ornate Beveled Crown Band + Center Ruby + Side Sapphires!
+  ctx.strokeStyle = '#fff9c4';
+  ctx.lineWidth = Math.max(1.5, r * 0.065);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.66, r * 0.28);
+  ctx.quadraticCurveTo(0, r * 0.44, r * 0.66, r * 0.28);
+  ctx.stroke();
+
+  // Center faceted ruby diamond
+  ctx.fillStyle = '#ff1e56';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.14);
+  ctx.lineTo(r * 0.18, r * 0.36);
+  ctx.lineTo(0, r * 0.58);
+  ctx.lineTo(-r * 0.18, r * 0.36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Left & Right royal sapphire studs
+  for (const sx of [-r * 0.42, r * 0.42]) {
+    ctx.fillStyle = '#00aeff';
+    ctx.beginPath();
+    ctx.arc(sx, r * 0.36, r * 0.105, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Twinkling crown peak glint!
+  const glint = 0.62 + 0.42 * Math.sin(timeSec * 8.5);
+  drawMiniStar(ctx, -r * 0.04, -r * 0.8, r * 0.26 * glint, '#ffffff');
+  ctx.restore();
+}
+
+/**
+ * Animated Glowing Golden Exit Chevron marking Drop-Down Crown Exits at bottom of active columns!
+ */
+export function drawCrownExitArrow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  bottomY: number,
+  size: number,
+  timeSec: number,
+): void {
+  const pulse = Math.sin(timeSec * 6.2) * (size * 0.12);
+  const y = bottomY - size * 0.34 + pulse;
+  ctx.save();
+  ctx.translate(cx, y);
+
+  // Dark contrast outline + bright royal gold arrow
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#5c2400';
+  ctx.lineWidth = Math.max(2, size * 0.11);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.48, -size * 0.24);
+  ctx.lineTo(0, size * 0.34);
+  ctx.lineTo(size * 0.48, -size * 0.24);
+  ctx.lineTo(size * 0.24, -size * 0.24);
+  ctx.lineTo(0, size * 0.06);
+  ctx.lineTo(-size * 0.24, -size * 0.24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }

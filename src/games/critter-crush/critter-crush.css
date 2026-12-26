@@ -574,11 +574,11 @@
   touch-action: none;
 }
 
-/* Vibrant Glossy 3D Candy Medallion Bottom Dock */
+/* Vibrant Glossy 3D Candy Medallion 4-Button Bottom Dock */
 .cc-dock {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
 }
 
 .cc-dock-btn {
@@ -586,28 +586,33 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 12px 6px;
-  border-radius: 20px;
+  gap: 4px;
+  padding: 11px 4px;
+  border-radius: 18px;
   color: #ffffff;
   border: 2.5px solid #fff3b0;
-  font-size: 0.84rem;
+  font-size: 0.74rem;
   font-weight: 900;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.32);
-  box-shadow: 0 6px 0 rgba(18, 6, 46, 0.48), inset 0 3px 0 rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.36);
+  box-shadow: 0 5px 0 rgba(18, 6, 46, 0.48), inset 0 3px 0 rgba(255, 255, 255, 0.48);
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 
 .cc-dock-hammer {
-  background: linear-gradient(180deg, #ff9924 0%, #eb3b00 100%);
+  background: linear-gradient(180deg, #ea580c 0%, #b91c1c 100%);
+}
+
+.cc-dock-zap {
+  background: linear-gradient(180deg, #e11d74 0%, #831843 100%);
 }
 
 .cc-dock-shuffle {
-  background: linear-gradient(180deg, #24d2ff 0%, #0066e6 100%);
+  background: linear-gradient(180deg, #0284c7 0%, #1d4ed8 100%);
 }
 
 .cc-dock-themes {
-  background: linear-gradient(180deg, #d64aff 0%, #7a00db 100%);
+  background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 100%);
 }
 
 .cc-dock-btn:active {

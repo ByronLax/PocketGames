@@ -2,7 +2,7 @@ export const CRUSH_GRID = 8;
 export const TOTAL_CRUSH_LEVELS = 120;
 
 export interface CrushLevelGoalDef {
-  kind: 'collect' | 'jelly';
+  kind: 'collect' | 'jelly' | 'crate' | 'lock' | 'crown';
   typeId?: number;
   target: number;
 }
@@ -17,6 +17,12 @@ export interface CrushLevelDef {
   mask: boolean[][];
   /** 0 = no ice/jelly, 1 = single glossy frosting, 2 = thick double-layer crystal glacier */
   jelly: number[][];
+  /** 0 = no crate, 1 = wood crate, 2 = reinforced iron-band wood crate (blocks gravity, smashed by adjacent matches/blasts!) */
+  crates: number[][];
+  /** true = piece inside cell is locked in a golden lattice cage (must match or blast to free!) */
+  locks: boolean[][];
+  /** Initial drop-down Royal Crown collectible positions (clear underneath to drop to bottom exit!) */
+  crowns: { r: number; c: number }[];
   goals: CrushLevelGoalDef[];
 }
 
@@ -251,12 +257,126 @@ export function generateCrushLevel(levelNum: number): CrushLevelDef {
     Array.from({ length: CRUSH_GRID }, (_, c) => shape.rows[r]?.[c] === '#'),
   );
   const jelly = Array.from({ length: CRUSH_GRID }, () => Array<number>(CRUSH_GRID).fill(0));
+  const crates = Array.from({ length: CRUSH_GRID }, () => Array<number>(CRUSH_GRID).fill(0));
+  const locks = Array.from({ length: CRUSH_GRID }, () => Array<boolean>(CRUSH_GRID).fill(false));
+  const crowns: { r: number; c: number }[] = [];
   const goals: CrushLevelGoalDef[] = [];
 
-  // Mode 1: Collect featured characters | Mode 2: Clear Frosting Jelly | Mode 0: Mixed!
-  const mode = safe % 3;
+  // Rich 6-mode Campaign Showcase so players experience EVERY mechanic early & continuously!
+  // Lvl 1: Collect | Lvl 2: Glacier Ice | Lvl 3: Wooden Crates | Lvl 4: Drop-Down Golden Crowns
+  // Lvl 5: Golden Cage Locks + Ice | Lvl 6+: Rotating multi-mechanic tactical mixes!
+  const archetype =
+    safe === 1
+      ? 'collect'
+      : safe === 2
+        ? 'ice'
+        : safe === 3
+          ? 'crates'
+          : safe === 4
+            ? 'crowns'
+            : safe === 5
+              ? 'locks'
+              : (['mix_ice_crate', 'collect', 'crowns', 'locks', 'crates', 'ice'] as const)[(safe - 6) % 6];
 
-  if (mode === 1) {
+  const addCrates = (maxCount: number, allowArmor: boolean): number => {
+    let placed = 0;
+    const candidates: [number, number][] = [];
+    for (let r = 2; r <= 6; r++) {
+      for (let c = 1; c <= 6; c++) {
+        if (!mask[r][c]) continue;
+        // Keep central hero power-up spot (3,3) clear!
+        if (r === 3 && c === 3) continue;
+        if ((r === 4 && (c === 2 || c === 5)) || (r === 5 && (c === 3 || c === 4)) || (r === 2 && (c === 2 || c === 5)) || (r === 6 && (c === 2 || c === 5))) {
+          candidates.push([r, c]);
+        }
+      }
+    }
+    // Add symmetric ring candidates for higher crate levels
+    for (let r = 1; r <= 6; r++) {
+      for (let c = 1; c <= 6; c++) {
+        if (!mask[r][c] || (r === 3 && c === 3)) continue;
+        if (!candidates.some(([cr, cc]) => cr === r && cc === c) && (r + c) % 3 === 0) {
+          candidates.push([r, c]);
+        }
+      }
+    }
+    for (const [r, c] of candidates) {
+      if (placed >= maxCount) break;
+      // Ensure at least 2 active orthogonal neighbors so every crate is smashable
+      let nb = 0;
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        if (mask[r + dr]?.[c + dc] && crates[r + dr][c + dc] === 0) nb++;
+      }
+      if (nb < 2) continue;
+      crates[r][c] = allowArmor && placed % 2 === 0 ? 2 : 1;
+      placed++;
+    }
+    return placed;
+  };
+
+  const addLocks = (maxCount: number): number => {
+    let placed = 0;
+    for (let r = 1; r <= 6; r++) {
+      for (let c = 1; c <= 6; c++) {
+        if (placed >= maxCount) break;
+        if (!mask[r][c] || crates[r][c] > 0 || (r === 3 && c === 3)) continue;
+        if ((r === 2 || r === 5) && c >= 2 && c <= 5 && (r + c) % 2 === 0) {
+          locks[r][c] = true;
+          placed++;
+        } else if (safe >= 12 && (r === 3 || r === 4) && (c === 1 || c === 6)) {
+          locks[r][c] = true;
+          placed++;
+        }
+      }
+    }
+    return placed;
+  };
+
+  const addCrowns = (wantCount: number): number => {
+    // Pick distinct columns with >= 4 active cells and zero crates directly trapping the top row
+    const colOrder = [2, 5, 3, 4, 1, 6];
+    for (const c of colOrder) {
+      if (crowns.length >= wantCount) break;
+      let topR = -1;
+      let activeCount = 0;
+      for (let r = 0; r < CRUSH_GRID; r++) {
+        if (mask[r][c]) {
+          if (topR === -1) topR = r;
+          activeCount++;
+        }
+      }
+      if (topR !== -1 && topR <= 3 && activeCount >= 4 && crates[topR][c] === 0 && !locks[topR][c]) {
+        crowns.push({ r: topR, c });
+      }
+    }
+    return crowns.length;
+  };
+
+  const addIce = (allowDouble: boolean): number => {
+    let totalFrostLayers = 0;
+    for (let r = 0; r < CRUSH_GRID; r++) {
+      for (let c = 0; c < CRUSH_GRID; c++) {
+        if (!mask[r][c] || crates[r][c] > 0 || !pattern.cells(r, c)) continue;
+        const isCore = r >= 2 && r <= 5 && c >= 2 && c <= 5;
+        const layers = allowDouble && isCore && (safe >= 36 || (r + c) % 2 === 0) ? 2 : 1;
+        jelly[r][c] = layers;
+        totalFrostLayers += layers;
+      }
+    }
+    if (totalFrostLayers === 0) {
+      for (let r = 2; r <= 5; r++) {
+        for (let c = 2; c <= 5; c++) {
+          if (mask[r][c] && crates[r][c] === 0) {
+            jelly[r][c] = 1;
+            totalFrostLayers += 1;
+          }
+        }
+      }
+    }
+    return totalFrostLayers;
+  };
+
+  if (archetype === 'collect') {
     const numGoals = safe >= 10 ? 3 : 2;
     const baseTarget = Math.min(34, 12 + Math.floor(safe * 0.35));
     const offset = Math.floor(rng() * typeCount);
@@ -267,65 +387,63 @@ export function generateCrushLevel(levelNum: number): CrushLevelDef {
         target: Math.max(8, baseTarget - i * 2),
       });
     }
+    if (safe >= 12) {
+      addCrates(Math.min(6, 2 + Math.floor(safe / 15)), safe >= 20);
+    }
     const totalToCollect = goals.reduce((acc, g) => acc + g.target, 0);
     const moves = Math.max(18, Math.min(30, Math.round(totalToCollect * 0.4) + 8));
-    return {
-      level: safe,
-      name: shape.name,
-      shapeName: shape.name,
-      typeCount,
-      moves,
-      mask,
-      jelly,
-      goals,
-    };
+    return { level: safe, name: shape.name, shapeName: shape.name, typeCount, moves, mask, jelly, crates, locks, crowns, goals };
   }
 
-  let totalFrostLayers = 0;
-  const allowDouble = safe >= 6;
-  for (let r = 0; r < CRUSH_GRID; r++) {
-    for (let c = 0; c < CRUSH_GRID; c++) {
-      if (!mask[r][c] || !pattern.cells(r, c)) continue;
-      const isCore = r >= 2 && r <= 5 && c >= 2 && c <= 5;
-      const layers = allowDouble && isCore && (safe >= 50 || (r + c) % 2 === 0) ? 2 : 1;
-      jelly[r][c] = layers;
-      totalFrostLayers += layers;
-    }
-  }
-
-  // Fallback if a shape's cutout skipped all pattern cells
-  if (totalFrostLayers === 0) {
-    for (let r = 2; r <= 5; r++) {
-      for (let c = 2; c <= 5; c++) {
-        if (mask[r][c]) {
-          jelly[r][c] = 1;
-          totalFrostLayers += 1;
-        }
-      }
-    }
-  }
-
-  goals.push({ kind: 'jelly', target: totalFrostLayers });
-
-  if (mode === 0) {
+  if (archetype === 'crates') {
+    const wantCrates = Math.min(14, 6 + Math.floor(safe / 6));
+    const placed = addCrates(wantCrates, safe >= 8);
+    goals.push({ kind: 'crate', target: placed });
     const tId = Math.floor(rng() * typeCount);
-    const collectTarget = Math.min(30, 12 + Math.floor(safe * 0.3));
-    goals.push({ kind: 'collect', typeId: tId, target: collectTarget });
+    goals.push({ kind: 'collect', typeId: tId, target: Math.min(24, 10 + Math.floor(safe * 0.28)) });
+    const moves = Math.max(20, Math.min(30, Math.round(placed * 1.4) + 12));
+    return { level: safe, name: shape.name, shapeName: shape.name, typeCount, moves, mask, jelly, crates, locks, crowns, goals };
   }
 
-  const moves = Math.max(
-    20,
-    Math.min(30, Math.round(totalFrostLayers * 0.7) + (mode === 0 ? 8 : 6)),
-  );
+  if (archetype === 'crowns') {
+    const wantCrowns = safe <= 6 ? 2 : safe <= 24 ? 3 : 4;
+    if (safe >= 10) addCrates(Math.min(6, 2 + Math.floor(safe / 18)), safe >= 22);
+    const placedCrowns = addCrowns(wantCrowns);
+    goals.push({ kind: 'crown', target: Math.max(1, placedCrowns) });
+    if (safe >= 8) {
+      const tId = Math.floor(rng() * typeCount);
+      goals.push({ kind: 'collect', typeId: tId, target: Math.min(22, 10 + Math.floor(safe * 0.24)) });
+    }
+    const moves = Math.max(19, Math.min(30, 14 + placedCrowns * 4));
+    return { level: safe, name: shape.name, shapeName: shape.name, typeCount, moves, mask, jelly, crates, locks, crowns, goals };
+  }
 
-  return {
-    level: safe,
-    name: shape.name,
-    shapeName: shape.name,
-    typeCount,
-    moves,
-    mask,
-    jelly,
-    goals,
-  };
+  if (archetype === 'locks') {
+    const wantLocks = Math.min(10, 4 + Math.floor(safe / 10));
+    const placedLocks = addLocks(wantLocks);
+    if (placedLocks > 0) goals.push({ kind: 'lock', target: placedLocks });
+    const totalIce = addIce(safe >= 8);
+    goals.push({ kind: 'jelly', target: totalIce });
+    const moves = Math.max(20, Math.min(30, Math.round((placedLocks + totalIce) * 0.65) + 9));
+    return { level: safe, name: shape.name, shapeName: shape.name, typeCount, moves, mask, jelly, crates, locks, crowns, goals };
+  }
+
+  if (archetype === 'mix_ice_crate') {
+    const placedCrates = addCrates(Math.min(10, 4 + Math.floor(safe / 10)), safe >= 12);
+    const totalIce = addIce(safe >= 6);
+    goals.push({ kind: 'jelly', target: totalIce });
+    if (placedCrates > 0) goals.push({ kind: 'crate', target: placedCrates });
+    const moves = Math.max(21, Math.min(32, Math.round((totalIce + placedCrates * 1.5) * 0.6) + 9));
+    return { level: safe, name: shape.name, shapeName: shape.name, typeCount, moves, mask, jelly, crates, locks, crowns, goals };
+  }
+
+  // Classic Glacier Ice (+ optional collect)
+  const totalFrostLayers = addIce(safe >= 6);
+  goals.push({ kind: 'jelly', target: totalFrostLayers });
+  if (safe >= 6) {
+    const tId = Math.floor(rng() * typeCount);
+    goals.push({ kind: 'collect', typeId: tId, target: Math.min(28, 12 + Math.floor(safe * 0.28)) });
+  }
+  const moves = Math.max(20, Math.min(30, Math.round(totalFrostLayers * 0.7) + 7));
+  return { level: safe, name: shape.name, shapeName: shape.name, typeCount, moves, mask, jelly, crates, locks, crowns, goals };
 }

@@ -6,7 +6,12 @@ import { generateCrushLevel, TOTAL_CRUSH_LEVELS } from './levels';
 import { SignatureFxSystem } from './specialFx';
 import {
   CRUSH_THEMES,
+  drawCrownExitArrow,
   drawCrushPiece,
+  drawGoldenCrown,
+  drawGoldenLock,
+  drawPropellerVisual,
+  drawWoodCrate,
   getCrushTheme,
   preloadCritterSprites,
   type CrushThemeId,
@@ -24,11 +29,28 @@ interface CellPiece {
   id: number;
   type: number;
   power: PowerUpType;
+  isCrown?: boolean;
   yOffset: number; // smooth gravity drop offset in cells
   yVel: number; // accelerating iOS gravity velocity (cells/sec)
   scale: number;
   squashT: number; // jelly landing squash-and-stretch decay (1 -> 0)
   phase: number;
+}
+
+interface PropellerFlight {
+  sx: number;
+  sy: number;
+  cx: number;
+  cy: number;
+  tx: number;
+  ty: number;
+  targetR: number;
+  targetC: number;
+  carryPower: 'none' | 'row' | 'col' | 'bomb';
+  color: string;
+  accent: string;
+  elapsed: number;
+  duration: number;
 }
 
 interface PendingStrikeTarget {
@@ -72,7 +94,7 @@ interface ComboBanner {
 }
 
 interface LevelGoal {
-  kind: 'collect' | 'jelly';
+  kind: 'collect' | 'jelly' | 'crate' | 'lock' | 'crown';
   typeId?: number;
   target: number;
   current: number;
@@ -156,8 +178,9 @@ const SVG_SOUND_OFF = `<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 const SVG_SETTINGS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 const SVG_PALETTE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>`;
 const SVG_PLAY = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-const SVG_HAMMER = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12l-8.5 8.5a2.12 2.12 0 1 1-3-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></svg>`;
-const SVG_SHUFFLE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`;
+const SVG_HAMMER = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12l-8.5 8.5a2.12 2.12 0 1 1-3-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></svg>`;
+const SVG_ZAP = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+const SVG_SHUFFLE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`;
 
 export class CritterCrushEngine {
   private container: HTMLElement;
@@ -177,6 +200,8 @@ export class CritterCrushEngine {
   private mask: boolean[][] = Array.from({ length: GRID }, () => Array<boolean>(GRID).fill(true));
   private board: (CellPiece | null)[][] = [];
   private jelly: number[][] = [];
+  private crates: number[][] = [];
+  private locks: boolean[][] = [];
   private goals: LevelGoal[] = [];
   private movesLeft = 22;
   private score = 0;
@@ -184,13 +209,18 @@ export class CritterCrushEngine {
   private nextPieceId = 1;
   private freeHammers = 1;
   private hammerArmed = false;
+  private freeZaps = 1;
+  private zapArmed = false;
   private extraMovesUsed = false;
+  private waveDamagedCrates = new Set<string>();
+  private crateVoicePlayedInWave = false;
 
   // Interaction & animation state
   private selected: { r: number; c: number } | null = null;
   private dragStart: { r: number; c: number; x: number; y: number } | null = null;
   private swapAnim: SwapAnim | null = null;
   private activeWave: ActiveStrikeWave | null = null;
+  private propellerFlights: PropellerFlight[] = [];
   private resolveTimer = 0;
   private idleSec = 0;
   private hintPair: [{ r: number; c: number }, { r: number; c: number }] | null = null;
@@ -220,6 +250,7 @@ export class CritterCrushEngine {
   private scoreEl: HTMLElement | null = null;
   private comboBadgeEl: HTMLElement | null = null;
   private hammerBtnEl: HTMLButtonElement | null = null;
+  private zapBtnEl: HTMLButtonElement | null = null;
   private resizeObs: ResizeObserver | null = null;
   private boardPx = 320;
   private cellPx = 40;
@@ -305,6 +336,8 @@ export class CritterCrushEngine {
         if (action === 'confirm') {
           if (this.hammerArmed) {
             this.applyHammerAt(this.gpCursor.r, this.gpCursor.c);
+          } else if (this.zapArmed) {
+            this.applyColorZapAt(this.gpCursor.r, this.gpCursor.c);
           } else if (this.selected && this.selected.r === this.gpCursor.r && this.selected.c === this.gpCursor.c) {
             this.selected = null;
           } else {
@@ -385,10 +418,17 @@ export class CritterCrushEngine {
     this.audio.setTheme(this.save.theme);
   }
 
-  private showToast(msg: string): void {
+  private clearToast(): void {
     const old = this.rootEl.querySelector('.cc-toast');
     if (old) old.remove();
-    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+  }
+
+  private showToast(msg: string): void {
+    this.clearToast();
     const el = document.createElement('div');
     el.className = 'cc-toast';
     el.textContent = msg;
@@ -399,11 +439,12 @@ export class CritterCrushEngine {
     }, 1800);
   }
 
-  private makePiece(type: number, power: PowerUpType = 'none', yOffset = 0): CellPiece {
+  private makePiece(type: number, power: PowerUpType = 'none', yOffset = 0, isCrown = false): CellPiece {
     return {
       id: this.nextPieceId++,
       type,
       power,
+      isCrown,
       yOffset,
       yVel: 0,
       scale: 1,
@@ -422,11 +463,16 @@ export class CritterCrushEngine {
     this.combo = 0;
     this.freeHammers = 1;
     this.hammerArmed = false;
+    this.freeZaps = 1;
+    this.zapArmed = false;
     this.extraMovesUsed = false;
+    this.waveDamagedCrates.clear();
+    this.crateVoicePlayedInWave = false;
     this.selected = null;
     this.dragStart = null;
     this.swapAnim = null;
     this.activeWave = null;
+    this.propellerFlights = [];
     this.boardCacheKey = '';
     this.resolveTimer = 0;
     this.idleSec = 0;
@@ -445,6 +491,8 @@ export class CritterCrushEngine {
 
     this.mask = def.mask.map((row) => [...row]);
     this.jelly = def.jelly.map((row) => [...row]);
+    this.crates = def.crates.map((row) => [...row]);
+    this.locks = def.locks.map((row) => [...row]);
     preloadCritterSprites(() => {
       if (!this.destroyed && this.view === 'play') this.syncHud();
     }, this.save.theme);
@@ -455,23 +503,34 @@ export class CritterCrushEngine {
       current: 0,
     }));
 
-    this.generateInitialBoard();
+    this.generateInitialBoard(def.crowns);
     this.view = 'play';
     this.modal = 'none';
     this.render();
   }
 
-  private generateInitialBoard(): void {
+  private generateInitialBoard(initialCrowns: { r: number; c: number }[] = []): void {
     this.board = Array.from({ length: GRID }, () => Array<CellPiece | null>(GRID).fill(null));
+    const crownSet = new Set(initialCrowns.map((cr) => `${cr.r},${cr.c}`));
+
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
-        if (!this.mask[r][c]) continue;
+        if (!this.mask[r][c] || this.crates[r][c] > 0) continue;
+        if (crownSet.has(`${r},${c}`) && !this.locks[r][c]) {
+          this.board[r][c] = this.makePiece(-1, 'none', -0.4 - r * 0.12, true);
+          continue;
+        }
         let type = Math.floor(Math.random() * this.typeCount);
         let guard = 0;
         while (
-          guard < 20 &&
+          guard < 24 &&
           ((c >= 2 && this.board[r][c - 1]?.type === type && this.board[r][c - 2]?.type === type) ||
-            (r >= 2 && this.board[r - 1][c]?.type === type && this.board[r - 2][c]?.type === type))
+            (r >= 2 && this.board[r - 1][c]?.type === type && this.board[r - 2][c]?.type === type) ||
+            (r >= 1 &&
+              c >= 1 &&
+              this.board[r - 1][c]?.type === type &&
+              this.board[r][c - 1]?.type === type &&
+              this.board[r - 1][c - 1]?.type === type))
         ) {
           type = (type + 1) % this.typeCount;
           guard++;
@@ -480,7 +539,7 @@ export class CritterCrushEngine {
       }
     }
 
-    // Place 1 opening Hero Power-Up near board center so every level starts with its signature hero ready!
+    // Place 1 opening Hero Power-Up near board center (Propeller on Level 3, Rocket/Bomb elsewhere!)
     const preferredType =
       this.save.theme === 'farm'
         ? 3 // Frog Tongue Chomp!
@@ -499,9 +558,11 @@ export class CritterCrushEngine {
       [5, 4],
     ];
     for (const [hr, hc] of spots) {
-      if (!this.mask[hr]?.[hc] || !this.board[hr][hc]) continue;
-      this.board[hr][hc]!.type = heroType;
-      // Prevent accidental initial 3-in-a-row around heroType by nudging conflicting neighbors
+      const cellPiece = this.board[hr]?.[hc];
+      if (!this.mask[hr]?.[hc] || !cellPiece || cellPiece.isCrown || this.crates[hr][hc] > 0 || this.locks[hr][hc]) {
+        continue;
+      }
+      cellPiece.type = heroType;
       for (const [dr, dc] of [
         [0, -1],
         [0, 1],
@@ -511,19 +572,18 @@ export class CritterCrushEngine {
         const nr = hr + dr;
         const nc = hc + dc;
         const nb = this.board[nr]?.[nc];
-        if (nb && nb.type === heroType) {
+        if (nb && !nb.isCrown && nb.type === heroType) {
           nb.type = (heroType + 1 + Math.abs(dr)) % this.typeCount;
         }
       }
-      // If nudging created any other accidental match, re-sanitize safely
-      for (let pass = 0; pass < 4; pass++) {
+      for (let pass = 0; pass < 6; pass++) {
         const ms = this.findMatchGroups();
         if (ms.length === 0) break;
         for (const g of ms) {
           for (const cell of g.cells) {
             if (cell.r === hr && cell.c === hc) continue;
             const piece = this.board[cell.r][cell.c];
-            if (piece) {
+            if (piece && !piece.isCrown) {
               piece.type = (piece.type + 1) % this.typeCount;
               if (piece.type === heroType) piece.type = (piece.type + 1) % this.typeCount;
               break;
@@ -531,7 +591,12 @@ export class CritterCrushEngine {
           }
         }
       }
-      this.board[hr][hc]!.power = this.currentLevel % 2 === 1 ? 'row' : 'bomb';
+      cellPiece.power =
+        this.currentLevel === 3 || this.currentLevel === 4
+          ? 'propeller'
+          : this.currentLevel % 2 === 1
+            ? 'row'
+            : 'bomb';
       break;
     }
 
@@ -676,6 +741,7 @@ export class CritterCrushEngine {
 
       <div class="cc-dock">
         <button class="cc-dock-btn cc-dock-hammer" data-act="hammer" data-ref="hammer">${SVG_HAMMER}<span>Hammer</span><span class="cc-corner-badge is-free">${this.freeHammers > 0 ? 'FREE' : 'AD'}</span></button>
+        <button class="cc-dock-btn cc-dock-zap" data-act="zap" data-ref="zap">${SVG_ZAP}<span>Zap</span><span class="cc-corner-badge is-free">${this.freeZaps > 0 ? 'FREE' : 'AD'}</span></button>
         <button class="cc-dock-btn cc-dock-shuffle" data-act="shuffle">${SVG_SHUFFLE}<span>Shuffle</span><span class="cc-corner-badge is-ad">AD</span></button>
         <button class="cc-dock-btn cc-dock-themes" data-act="themes">${SVG_PALETTE}<span>Themes</span></button>
       </div>
@@ -691,6 +757,7 @@ export class CritterCrushEngine {
     this.scoreEl = play.querySelector<HTMLElement>('[data-ref="score"]');
     this.comboBadgeEl = play.querySelector<HTMLElement>('[data-ref="combo"]');
     this.hammerBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="hammer"]');
+    this.zapBtnEl = play.querySelector<HTMLButtonElement>('[data-ref="zap"]');
 
     play.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -715,6 +782,8 @@ export class CritterCrushEngine {
         this.renderModalOnly();
       } else if (act === 'hammer') {
         void this.onHammerClick();
+      } else if (act === 'zap') {
+        void this.onZapClick();
       } else if (act === 'shuffle') {
         void this.onShuffleClick();
       }
@@ -891,11 +960,11 @@ export class CritterCrushEngine {
           <button class="cc-close-btn" data-close="1">✕</button>
         </div>
         <ul class="cc-rules-list">
-          <li>Swipe or tap two neighboring pieces to match <strong>3 or more</strong> in a row!</li>
-          <li><strong>Match 4</strong> creates a Striped Rocket that blasts an entire row or column.</li>
-          <li><strong>Match 5 (L/T)</strong> creates a Bomb that blasts a 3×3 area; <strong>5 in a line</strong> makes a Rainbow Star!</li>
-          <li>Combine two Power-Ups next to each other for giant chain blasts!</li>
-          <li>Switch between <strong>Farm Friends, Cute Pets, Sweet Candy, Ocean, Space &amp; Gems</strong> — each has its own animations &amp; sounds!</li>
+          <li>Swipe or tap two neighboring pieces to match <strong>3 or more</strong>!</li>
+          <li><strong>2×2 Square</strong> creates a homing <strong>Magic Propeller</strong> that flies straight to your toughest goal!</li>
+          <li><strong>Match 4</strong> creates a Striped Rocket, <strong>L/T Match 5</strong> makes a 3×3 Bomb, and <strong>5 in a line</strong> makes a Rainbow Star!</li>
+          <li>Smash <strong>Wooden Crates</strong> with adjacent matches, snap open <strong>Golden Cage Locks</strong>, and guide <strong>Golden Crowns</strong> down to the bottom exits!</li>
+          <li>Use free <strong>Hammer</strong> &amp; <strong>Color Zap</strong> boosters or combine two Power-Ups for mega chain blasts!</li>
         </ul>
         <button class="cc-btn-primary" data-close="1">Let's Play!</button>
       `;
@@ -1038,18 +1107,34 @@ export class CritterCrushEngine {
           if (g.kind === 'jelly') {
             return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><span class="cc-goal-dot" style="width:18px;height:18px;border-radius:5px;background:linear-gradient(145deg,#e0f9ff 0%,#38bdf8 55%,#0369a1 100%);border:1.8px solid #0c4a6e;box-shadow:inset 0 1.5px 0 #ffffff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#082f49;">❄</span>${done ? '✓' : `Ice ${rem}`}</span>`;
           }
+          if (g.kind === 'crate') {
+            return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="64" height="64" data-goal-idx="${idx}"></canvas>${done ? '✓' : `Crate ${rem}`}</span>`;
+          }
+          if (g.kind === 'lock') {
+            return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="64" height="64" data-goal-idx="${idx}"></canvas>${done ? '✓' : `Lock ${rem}`}</span>`;
+          }
+          if (g.kind === 'crown') {
+            return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="64" height="64" data-goal-idx="${idx}"></canvas>${done ? '✓' : `Crown ${rem}`}</span>`;
+          }
           const spec = theme.pieces[(g.typeId ?? 0) % theme.pieces.length];
           return `<span class="cc-goal-pill ${done ? 'is-done' : ''}"><canvas class="cc-goal-icon" width="64" height="64" data-goal-idx="${idx}"></canvas>${done ? '✓' : `${spec.name} ${rem}`}</span>`;
         })
         .join('');
-      // Render crisp 2x Retina mini 3D character icons into the goal chips!
+      // Render crisp 2x Retina mini 3D icons into the goal chips!
       this.goals.forEach((g, idx) => {
-        if (g.kind !== 'collect') return;
+        if (g.kind === 'jelly') return;
         const c = this.goalsEl?.querySelector<HTMLCanvasElement>(`[data-goal-idx="${idx}"]`);
         const gctx = c?.getContext('2d');
-        if (gctx) {
-          gctx.setTransform(2, 0, 0, 2, 0, 0);
-          gctx.clearRect(0, 0, 32, 32);
+        if (!gctx) return;
+        gctx.setTransform(2, 0, 0, 2, 0, 0);
+        gctx.clearRect(0, 0, 32, 32);
+        if (g.kind === 'crate') {
+          drawWoodCrate(gctx, 3, 3, 26, 2, theme.isDark);
+        } else if (g.kind === 'lock') {
+          drawGoldenLock(gctx, 3, 3, 26);
+        } else if (g.kind === 'crown') {
+          drawGoldenCrown(gctx, 16, 17, 13.5, 0);
+        } else {
           drawCrushPiece(gctx, this.save.theme, g.typeId ?? 0, 'none', 16, 16.5, 13.5, 0, 0, 1, false);
         }
       });
@@ -1061,6 +1146,14 @@ export class CritterCrushEngine {
       if (tag) {
         tag.textContent = this.hammerArmed ? 'TAP' : this.freeHammers > 0 ? 'FREE' : 'AD';
         tag.className = `cc-corner-badge ${this.hammerArmed || this.freeHammers > 0 ? 'is-free' : 'is-ad'}`;
+      }
+    }
+    if (this.zapBtnEl) {
+      this.zapBtnEl.classList.toggle('is-armed', this.zapArmed);
+      const tag = this.zapBtnEl.querySelector('.cc-corner-badge');
+      if (tag) {
+        tag.textContent = this.zapArmed ? 'TAP' : this.freeZaps > 0 ? 'FREE' : 'AD';
+        tag.className = `cc-corner-badge ${this.zapArmed || this.freeZaps > 0 ? 'is-free' : 'is-ad'}`;
       }
     }
   }
@@ -1090,7 +1183,15 @@ export class CritterCrushEngine {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
-    if (this.modal !== 'none' || this.swapAnim || this.activeWave || this.resolveTimer > 0) return;
+    if (
+      this.modal !== 'none' ||
+      this.swapAnim ||
+      this.activeWave ||
+      this.propellerFlights.length > 0 ||
+      this.resolveTimer > 0
+    ) {
+      return;
+    }
     this.audio.unlock();
     const cell = this.cellFromPointer(e);
     if (!cell) return;
@@ -1102,13 +1203,29 @@ export class CritterCrushEngine {
       this.applyHammerAt(cell.r, cell.c);
       return;
     }
+    if (this.zapArmed) {
+      this.applyColorZapAt(cell.r, cell.c);
+      return;
+    }
+    if (this.crates[cell.r]?.[cell.c] > 0) {
+      this.audio.invalid();
+      this.showToast('Match next to crates or blast them!');
+      return;
+    }
+    if (this.locks[cell.r]?.[cell.c]) {
+      this.audio.invalid();
+      this.showToast('Match or blast locked cages to free them!');
+      return;
+    }
 
     this.dragStart = { r: cell.r, c: cell.c, x: e.clientX, y: e.clientY };
     this.canvas?.setPointerCapture?.(e.pointerId);
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (!this.dragStart || this.swapAnim || this.activeWave || this.resolveTimer > 0) return;
+    if (!this.dragStart || this.swapAnim || this.activeWave || this.propellerFlights.length > 0 || this.resolveTimer > 0) {
+      return;
+    }
     const dx = e.clientX - this.dragStart.x;
     const dy = e.clientY - this.dragStart.y;
     const threshold = Math.max(14, this.cellPx * 0.35);
@@ -1136,7 +1253,13 @@ export class CritterCrushEngine {
       const piece = this.board[r]?.[c];
       this.selected = null;
       // Royal Match signature mechanic: tap an already-selected Power-Up to unleash its special attack immediately!
-      if (piece && piece.power !== 'none' && piece.power !== 'rainbow' && this.movesLeft > 0) {
+      if (
+        piece &&
+        !this.locks[r]?.[c] &&
+        piece.power !== 'none' &&
+        piece.power !== 'rainbow' &&
+        this.movesLeft > 0
+      ) {
         this.movesLeft = Math.max(0, this.movesLeft - 1);
         this.combo = 1;
         this.clearCellsAndCascade(new Set<string>([`${r},${c}`]), null);
@@ -1152,9 +1275,22 @@ export class CritterCrushEngine {
   };
 
   private trySwap(r1: number, c1: number, r2: number, c2: number): void {
-    if (this.swapAnim || this.activeWave || this.resolveTimer > 0 || this.movesLeft <= 0) return;
+    if (
+      this.swapAnim ||
+      this.activeWave ||
+      this.propellerFlights.length > 0 ||
+      this.resolveTimer > 0 ||
+      this.movesLeft <= 0
+    ) {
+      return;
+    }
     if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
     if (!this.board[r1][c1] || !this.board[r2][c2]) return;
+    if (this.locks[r1]?.[c1] || this.locks[r2]?.[c2]) {
+      this.audio.invalid();
+      this.showToast('Locked! Match or blast to open cage.');
+      return;
+    }
 
     this.audio.swap();
     this.swapAnim = { r1, c1, r2, c2, progress: 0, reverting: false };
@@ -1170,21 +1306,24 @@ export class CritterCrushEngine {
     this.board[r1][c1] = b;
     this.board[r2][c2] = a;
 
-    // Check special Power-Up + Power-Up or Rainbow swaps!
+    // Check special Power-Up + Power-Up, Rainbow, or Magic Propeller swaps!
     const isRainbowSwap = a.power === 'rainbow' || b.power === 'rainbow';
     const isDoublePower = a.power !== 'none' && b.power !== 'none';
+    const isPropellerSwap = a.power === 'propeller' || b.power === 'propeller';
 
-    if (isRainbowSwap || isDoublePower) {
+    if (isRainbowSwap || isDoublePower || isPropellerSwap) {
       this.movesLeft = Math.max(0, this.movesLeft - 1);
       this.combo = 1;
-      const toClear = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
-      const customTimings = new Map<string, number>([
-        [`${r1},${c1}`, 0.08],
-        [`${r2},${c2}`, 0.08],
-      ]);
+      const toClear = new Set<string>();
+      const customTimings = new Map<string, number>();
 
       if (isRainbowSwap) {
-        const targetType = a.power === 'rainbow' ? b.type : a.type;
+        toClear.add(`${r1},${c1}`);
+        toClear.add(`${r2},${c2}`);
+        customTimings.set(`${r1},${c1}`, 0.08);
+        customTimings.set(`${r2},${c2}`, 0.08);
+        const other = a.power === 'rainbow' ? b : a;
+        const targetType = other.isCrown ? 0 : other.type;
         const originR = a.power === 'rainbow' ? r2 : r1;
         const originC = a.power === 'rainbow' ? c2 : c1;
         const ox = (originC + 0.5) * this.cellPx;
@@ -1200,13 +1339,13 @@ export class CritterCrushEngine {
         let bi = 0;
         for (let r = 0; r < GRID; r++) {
           for (let c = 0; c < GRID; c++) {
-            if (this.board[r][c]?.type === targetType) {
+            const p = this.board[r][c];
+            if (p && !p.isCrown && p.type === targetType) {
               const key = `${r},${c}`;
               toClear.add(key);
               const tx = (c + 0.5) * this.cellPx;
               const ty = (r + 0.5) * this.cellPx;
               const bc = rainbowCols[bi % rainbowCols.length];
-              // Synchronize lightning strikes with tile detonation (0.14s charge -> rapid lightning pops!)
               customTimings.set(key, 0.14 + Math.min(0.28, bi * 0.022));
               bi++;
               this.beams.push({
@@ -1223,11 +1362,68 @@ export class CritterCrushEngine {
             }
           }
         }
+        // Rainbow + Propeller bonus: also launches 2 homing propellers!
+        if (other.power === 'propeller') {
+          const reserved = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
+          this.launchPropellerFrom(originR, originC, targetType, 'none', reserved, false);
+          this.launchPropellerFrom(originR, originC, targetType, 'none', reserved, false);
+        }
         this.triggerBanner('SUGAR CRUSH!', '#fff799', '#ff2ba6');
         this.audio.rainbowZap();
         this.audio.playVoice('sugar_crush', 0.04);
+      } else if (isPropellerSwap) {
+        // Magic Propeller solo swap OR Propeller + Propeller (x3!) OR Propeller + Rocket/Bomb carrier!
+        const propR = a.power === 'propeller' ? r2 : r1;
+        const propC = a.power === 'propeller' ? c2 : c1;
+        const propPiece = a.power === 'propeller' ? a : b;
+        const partner = a.power === 'propeller' ? b : a;
+        const reserved = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
+
+        // Clear propeller + orthogonal neighbors in '+' pattern!
+        toClear.add(`${propR},${propC}`);
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const nr = propR + dr;
+          const nc = propC + dc;
+          if (nr >= 0 && nr < GRID && nc >= 0 && nc < GRID && this.mask[nr][nc]) {
+            toClear.add(`${nr},${nc}`);
+          }
+        }
+
+        if (partner.power === 'propeller') {
+          // Double Propeller = 3 homing Magic Propellers!
+          toClear.add(`${r1},${c1}`);
+          toClear.add(`${r2},${c2}`);
+          this.board[r1][c1]!.power = 'none';
+          this.board[r2][c2]!.power = 'none';
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, true);
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, false);
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, false);
+          this.triggerBanner('TRIPLE PROPELLER!', '#fff7aa', '#00aeff');
+        } else if (partner.power === 'row' || partner.power === 'col' || partner.power === 'bomb') {
+          // Propeller carries Rocket or Bomb straight onto the top priority goal!
+          const carry = partner.power;
+          toClear.add(`${r1},${c1}`);
+          toClear.add(`${r2},${c2}`);
+          this.board[r1][c1]!.power = 'none';
+          this.board[r2][c2]!.power = 'none';
+          this.launchPropellerFrom(propR, propC, propPiece.type, carry, reserved, true);
+          this.triggerBanner('SUPER PROPELLER!', '#fff7aa', '#ff9100');
+        } else {
+          // Single Propeller swapped with any unlocked piece (plus any match created by partner!)
+          const bonusGroups = this.findMatchGroups();
+          for (const g of bonusGroups) {
+            for (const cell of g.cells) toClear.add(`${cell.r},${cell.c}`);
+          }
+          propPiece.power = 'none';
+          this.launchPropellerFrom(propR, propC, propPiece.type, 'none', reserved, true);
+          this.triggerBanner('MAGIC PROPELLER!', '#fff7aa', '#00c4ff');
+        }
       } else {
-        // Double power-up mega combo!
+        // Double power-up mega combo (Rocket/Bomb)!
+        toClear.add(`${r1},${c1}`);
+        toClear.add(`${r2},${c2}`);
+        customTimings.set(`${r1},${c1}`, 0.08);
+        customTimings.set(`${r2},${c2}`, 0.08);
         const cx = (c2 + 0.5) * this.cellPx;
         const cy = (r2 + 0.5) * this.cellPx;
         const rad = a.power === 'bomb' && b.power === 'bomb' ? 2 : 1;
@@ -1277,7 +1473,7 @@ export class CritterCrushEngine {
       }
 
       this.sdk.vibrate?.('heavy');
-      this.clearCellsAndCascade(toClear, null, customTimings);
+      this.clearCellsAndCascade(toClear, null, customTimings.size > 0 ? customTimings : undefined);
       return;
     }
 
@@ -1296,20 +1492,26 @@ export class CritterCrushEngine {
     this.processMatches(groups, { r: r2, c: c2 });
   }
 
-  private findMatchGroups(): { cells: { r: number; c: number }[]; dir: 'h' | 'v'; type: number }[] {
-    const groups: { cells: { r: number; c: number }[]; dir: 'h' | 'v'; type: number }[] = [];
+  private findMatchGroups(): { cells: { r: number; c: number }[]; dir: 'h' | 'v' | 'sq'; type: number }[] {
+    const groups: { cells: { r: number; c: number }[]; dir: 'h' | 'v' | 'sq'; type: number }[] = [];
 
     // Horizontal runs
     for (let r = 0; r < GRID; r++) {
       let c = 0;
       while (c < GRID) {
         const p = this.board[r][c];
-        if (!p || p.power === 'rainbow') {
+        if (!p || p.isCrown || p.power === 'rainbow') {
           c++;
           continue;
         }
         let end = c + 1;
-        while (end < GRID && this.board[r][end]?.type === p.type && this.board[r][end]?.power !== 'rainbow') {
+        while (
+          end < GRID &&
+          this.board[r][end] &&
+          !this.board[r][end]!.isCrown &&
+          this.board[r][end]!.type === p.type &&
+          this.board[r][end]!.power !== 'rainbow'
+        ) {
           end++;
         }
         if (end - c >= 3) {
@@ -1326,12 +1528,18 @@ export class CritterCrushEngine {
       let r = 0;
       while (r < GRID) {
         const p = this.board[r][c];
-        if (!p || p.power === 'rainbow') {
+        if (!p || p.isCrown || p.power === 'rainbow') {
           r++;
           continue;
         }
         let end = r + 1;
-        while (end < GRID && this.board[end][c]?.type === p.type && this.board[end][c]?.power !== 'rainbow') {
+        while (
+          end < GRID &&
+          this.board[end][c] &&
+          !this.board[end][c]!.isCrown &&
+          this.board[end][c]!.type === p.type &&
+          this.board[end][c]!.power !== 'rainbow'
+        ) {
           end++;
         }
         if (end - r >= 3) {
@@ -1343,49 +1551,102 @@ export class CritterCrushEngine {
       }
     }
 
+    // 2x2 Square Matches -> Homing Magic Propeller!
+    for (let r = 0; r < GRID - 1; r++) {
+      for (let c = 0; c < GRID - 1; c++) {
+        const p0 = this.board[r][c];
+        const p1 = this.board[r][c + 1];
+        const p2 = this.board[r + 1][c];
+        const p3 = this.board[r + 1][c + 1];
+        if (
+          p0 &&
+          p1 &&
+          p2 &&
+          p3 &&
+          !p0.isCrown &&
+          !p1.isCrown &&
+          !p2.isCrown &&
+          !p3.isCrown &&
+          p0.power !== 'rainbow' &&
+          p1.power !== 'rainbow' &&
+          p2.power !== 'rainbow' &&
+          p3.power !== 'rainbow' &&
+          p1.type === p0.type &&
+          p2.type === p0.type &&
+          p3.type === p0.type
+        ) {
+          groups.push({
+            cells: [
+              { r, c },
+              { r, c: c + 1 },
+              { r: r + 1, c },
+              { r: r + 1, c: c + 1 },
+            ],
+            dir: 'sq',
+            type: p0.type,
+          });
+        }
+      }
+    }
+
     return groups;
   }
 
   private processMatches(
-    groups: { cells: { r: number; c: number }[]; dir: 'h' | 'v'; type: number }[],
+    groups: { cells: { r: number; c: number }[]; dir: 'h' | 'v' | 'sq'; type: number }[],
     pivot: { r: number; c: number } | null,
   ): void {
     this.combo += 1;
     const toClear = new Set<string>();
-    const cellHitCount = new Map<string, number>();
+    const lineHitCount = new Map<string, number>();
     let spawnPower: { r: number; c: number; type: number; power: PowerUpType } | null = null;
-    let mainType = groups[0]?.type ?? 0;
+    const mainType = groups[0]?.type ?? 0;
 
     for (const g of groups) {
       for (const cell of g.cells) {
         const key = `${cell.r},${cell.c}`;
         toClear.add(key);
-        cellHitCount.set(key, (cellHitCount.get(key) ?? 0) + 1);
+        if (g.dir === 'h' || g.dir === 'v') {
+          lineHitCount.set(key, (lineHitCount.get(key) ?? 0) + 1);
+        }
       }
-      if (g.cells.length >= 5) {
+      if (g.dir !== 'sq' && g.cells.length >= 5) {
         const pos = g.cells[Math.floor(g.cells.length / 2)];
-        spawnPower = { r: pos.r, c: pos.c, type: g.type, power: 'rainbow' };
-      } else if (g.cells.length === 4 && (!spawnPower || spawnPower.power !== 'rainbow')) {
-        const pos =
-          pivot && g.cells.some((x) => x.r === pivot.r && x.c === pivot.c)
-            ? pivot
-            : g.cells[1];
-        spawnPower = {
-          r: pos.r,
-          c: pos.c,
-          type: g.type,
-          power: g.dir === 'h' ? 'col' : 'row',
-        };
+        if (!this.locks[pos.r]?.[pos.c]) {
+          spawnPower = { r: pos.r, c: pos.c, type: g.type, power: 'rainbow' };
+        }
+      } else if (g.dir !== 'sq' && g.cells.length === 4 && (!spawnPower || spawnPower.power !== 'rainbow')) {
+        const cand =
+          pivot && g.cells.some((x) => x.r === pivot.r && x.c === pivot.c) ? pivot : g.cells[1];
+        if (!this.locks[cand.r]?.[cand.c]) {
+          spawnPower = {
+            r: cand.r,
+            c: cand.c,
+            type: g.type,
+            power: g.dir === 'h' ? 'col' : 'row',
+          };
+        }
+      } else if (g.dir === 'sq' && !spawnPower) {
+        const cand =
+          pivot && g.cells.some((x) => x.r === pivot.r && x.c === pivot.c) ? pivot : g.cells[3];
+        if (!this.locks[cand.r]?.[cand.c]) {
+          spawnPower = {
+            r: cand.r,
+            c: cand.c,
+            type: g.type,
+            power: 'propeller',
+          };
+        }
       }
     }
 
-    // L/T intersection -> Wrapped Bomb!
+    // True L/T horizontal + vertical intersection -> Wrapped Bomb!
     if (!spawnPower || (spawnPower.power !== 'rainbow' && spawnPower.power !== 'bomb')) {
-      for (const [key, count] of cellHitCount.entries()) {
+      for (const [key, count] of lineHitCount.entries()) {
         if (count >= 2) {
           const [rs, cs] = key.split(',').map(Number);
           const p = this.board[rs][cs];
-          if (p) {
+          if (p && !this.locks[rs]?.[cs]) {
             spawnPower = { r: rs, c: cs, type: p.type, power: 'bomb' };
             break;
           }
@@ -1401,7 +1662,9 @@ export class CritterCrushEngine {
           ? 'RAINBOW!'
           : spawnPower.power === 'bomb'
             ? 'BOMB!'
-            : 'ROCKET!';
+            : spawnPower.power === 'propeller'
+              ? 'PROPELLER!'
+              : 'ROCKET!';
       this.texts.push({
         x: (spawnPower.c + 0.5) * this.cellPx,
         y: (spawnPower.r + 0.3) * this.cellPx,
@@ -1419,9 +1682,12 @@ export class CritterCrushEngine {
     spawnPower: { r: number; c: number; type: number; power: PowerUpType } | null,
     customTimings?: Map<string, number>,
   ): void {
+    this.waveDamagedCrates.clear();
+    this.crateVoicePlayedInWave = false;
+
     // Wave-Synchronized Candy Crush Destruction!
     // Keeps every target piece LIVE on the board until the EXACT millisecond its signature strike
-    // (Frog Tongue / Fox Dash / Rocket / Bomb Shockwave / Rainbow Lightning) hits that cell!
+    // (Frog Tongue / Fox Dash / Rocket / Bomb Shockwave / Magic Propeller / Rainbow Lightning) hits that cell!
     const hitTimes = new Map<string, number>();
     const originKeys = new Set<string>();
     const queue: string[] = [];
@@ -1433,20 +1699,45 @@ export class CritterCrushEngine {
     const expanded = new Set<string>();
     let triggeredSignature = Boolean(customTimings && customTimings.size > 0);
     const activeTheme = getCrushTheme(this.save.theme);
+    const reservedPropTargets = new Set<string>();
+    let propellerSpoke = false;
 
     while (queue.length > 0) {
       const key = queue.shift()!;
       if (expanded.has(key)) continue;
       expanded.add(key);
       const [r, c] = key.split(',').map(Number);
-      const p = this.board[r][c];
-      if (!p || p.power === 'none') continue;
+      const p = this.board[r]?.[c];
+      if (!p || p.power === 'none' || this.locks[r]?.[c]) continue;
 
       this.sdk.vibrate?.('heavy');
       const ox = (c + 0.5) * this.cellPx;
       const oy = (r + 0.5) * this.cellPx;
-      const pSpec = activeTheme.pieces[p.type % activeTheme.pieces.length];
+      const pSpec = activeTheme.pieces[Math.max(0, p.type) % activeTheme.pieces.length];
       const baseT = hitTimes.get(key) ?? 0;
+
+      if (p.power === 'propeller') {
+        // Homing Magic Propeller: pops '+' orthogonal neighbors AND flies to highest-priority goal!
+        triggeredSignature = true;
+        originKeys.add(key);
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID && this.mask[rr][cc]) {
+            const nk = `${rr},${cc}`;
+            if (!hitTimes.has(nk)) {
+              hitTimes.set(nk, baseT + 0.04);
+              queue.push(nk);
+            }
+          }
+        }
+        reservedPropTargets.add(key);
+        this.launchPropellerFrom(r, c, p.type, 'none', reservedPropTargets, !propellerSpoke);
+        propellerSpoke = true;
+        this.triggerBanner('MAGIC PROPELLER!', '#fff7aa', '#00c4ff');
+        continue;
+      }
+
       const strikeStart = baseT + 0.16; // Matches sigFx Act 1 anticipation wind-up (0.16s)!
       originKeys.add(key);
       // Keep the activating hero piece visible until its Act 1 wind-up triggers the blast!
@@ -1462,7 +1753,7 @@ export class CritterCrushEngine {
           targets.push({
             x: (k + 0.5) * this.cellPx,
             y: (r + 0.5) * this.cellPx,
-            color: tp ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
+            color: tp && !tp.isCrown ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
           });
           const cellHit = strikeStart + Math.abs(k - c) * 0.036;
           if (!hitTimes.has(nk)) {
@@ -1488,7 +1779,7 @@ export class CritterCrushEngine {
           targets.push({
             x: (c + 0.5) * this.cellPx,
             y: (k + 0.5) * this.cellPx,
-            color: tp ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
+            color: tp && !tp.isCrown ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
           });
           const cellHit = strikeStart + Math.abs(k - r) * 0.036;
           if (!hitTimes.has(nk)) {
@@ -1517,7 +1808,7 @@ export class CritterCrushEngine {
               targets.push({
                 x: (cc + 0.5) * this.cellPx,
                 y: (rr + 0.5) * this.cellPx,
-                color: tp ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
+                color: tp && !tp.isCrown ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
               });
               const cellHit = strikeStart + Math.hypot(dr, dc) * 0.044;
               if (!hitTimes.has(nk)) {
@@ -1545,7 +1836,8 @@ export class CritterCrushEngine {
     let maxHit = 0;
     for (const [key, hitTime] of hitTimes.entries()) {
       const [r, c] = key.split(',').map(Number);
-      if (!this.board[r]?.[c]) continue;
+      // Include BOTH cells with pieces AND cells with Wooden Crates (so Rockets/Bombs/Hammer smash crates directly!)
+      if (!this.board[r]?.[c] && !(this.crates[r]?.[c] > 0)) continue;
       targets.push({ r, c, hitTime, popped: false, isPowerOrigin: originKeys.has(key) });
       targetKeys.add(key);
       if (hitTime > maxHit) maxHit = hitTime;
@@ -1573,13 +1865,265 @@ export class CritterCrushEngine {
     this.advanceActiveWave(0);
   }
 
+  private spawnWoodSplinters(x: number, y: number, destroyed: boolean): void {
+    const cnt = destroyed ? 13 : 7;
+    for (let i = 0; i < cnt; i++) {
+      const a = (Math.PI * 2 * i) / cnt + Math.random() * 0.45;
+      const spd = (destroyed ? 110 : 75) + Math.random() * 145;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 65,
+        r: 4.5 + Math.random() * 4.5,
+        color: i % 3 === 0 ? '#fde68a' : i % 2 === 0 ? '#d97706' : '#78350f',
+        life: 0,
+        maxLife: 0.52 + Math.random() * 0.2,
+        isShard: true,
+        rot: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  private hitCrateAt(r: number, c: number, direct: boolean, playVoiceIfClear = true): boolean {
+    if (!(this.crates[r]?.[c] > 0)) return false;
+    const key = `${r},${c}`;
+    if (!direct) {
+      if (this.waveDamagedCrates.has(key)) return false;
+      this.waveDamagedCrates.add(key);
+    }
+    this.crates[r][c] -= 1;
+    const destroyed = this.crates[r][c] <= 0;
+    const cx = (c + 0.5) * this.cellPx;
+    const cy = (r + 0.5) * this.cellPx;
+    this.audio.woodCrack(destroyed);
+    this.spawnWoodSplinters(cx, cy, destroyed);
+    this.clashVfx.spawnHit(cx, cy, destroyed ? '#f59e0b' : '#b45309', destroyed ? 1.25 : 0.9);
+    if (destroyed) {
+      this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * 1.15, color: '#fde047', life: 0, maxLife: 0.3 });
+      this.score += 120;
+      for (const g of this.goals) {
+        if (g.kind === 'crate') g.current = Math.min(g.target, g.current + 1);
+      }
+      this.texts.push({ x: cx, y: cy, text: '+120', color: '#fde68a', life: 0, maxLife: 0.75 });
+      if (playVoiceIfClear && !this.crateVoicePlayedInWave && !this.activeWave?.triggeredSignature) {
+        this.crateVoicePlayedInWave = true;
+        this.audio.playVoice('crate_smash', 0.03);
+      }
+    }
+    return true;
+  }
+
+  private unlockCellAt(r: number, c: number): boolean {
+    if (!this.locks[r]?.[c]) return false;
+    this.locks[r][c] = false;
+    const cx = (c + 0.5) * this.cellPx;
+    const cy = (r + 0.5) * this.cellPx;
+    this.audio.lockSnap();
+    this.spawnBurst(cx, cy, '#fde047', 12, true);
+    this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * 1.25, color: '#facc15', life: 0, maxLife: 0.34 });
+    this.score += 100;
+    for (const g of this.goals) {
+      if (g.kind === 'lock') g.current = Math.min(g.target, g.current + 1);
+    }
+    if (this.jelly[r][c] > 0) {
+      this.jelly[r][c] -= 1;
+      this.audio.iceCrack();
+      this.spawnIceShards(cx, cy);
+      for (const g of this.goals) {
+        if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
+      }
+    }
+    this.texts.push({ x: cx, y: cy - 6, text: 'UNLOCKED!', color: '#fef08a', life: 0, maxLife: 0.85 });
+    return true;
+  }
+
+  private pickBestPropellerTarget(exclude: Set<string>): { r: number; c: number } | null {
+    const scored: { r: number; c: number; prio: number }[] = [];
+    const needCollect = new Set<number>();
+    for (const g of this.goals) {
+      if (g.kind === 'collect' && g.current < g.target && g.typeId !== undefined) {
+        needCollect.add(g.typeId);
+      }
+    }
+
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        if (!this.mask[r]?.[c]) continue;
+        const key = `${r},${c}`;
+        if (exclude.has(key)) continue;
+        const p = this.board[r][c];
+        if (p?.isCrown) continue; // Never destroy an indestructible crown!
+
+        let prio = 0;
+        // Priority 1: Directly clear the cell right underneath a Golden Crown!
+        if (r > 0 && this.board[r - 1][c]?.isCrown) {
+          prio = 1000 + r * 10;
+        } else if (this.crates[r][c] > 0) {
+          prio = 860 + (this.crates[r][c] === 1 ? 25 : 0);
+        } else if (this.locks[r][c]) {
+          prio = 820;
+        } else if (this.jelly[r][c] > 0) {
+          prio = 700 + this.jelly[r][c] * 40;
+        } else if (p && needCollect.has(p.type)) {
+          prio = 520;
+        } else if (p) {
+          prio = 100;
+        }
+        if (prio > 0) {
+          scored.push({ r, c, prio: prio + Math.random() * 18 });
+        }
+      }
+    }
+    if (scored.length === 0) return null;
+    scored.sort((a, b) => b.prio - a.prio);
+    return { r: scored[0].r, c: scored[0].c };
+  }
+
+  private launchPropellerFrom(
+    originR: number,
+    originC: number,
+    typeId: number,
+    carryPower: 'none' | 'row' | 'col' | 'bomb',
+    reserved: Set<string>,
+    playVoice: boolean,
+  ): void {
+    const target = this.pickBestPropellerTarget(reserved);
+    if (!target) return;
+    reserved.add(`${target.r},${target.c}`);
+
+    const theme = getCrushTheme(this.save.theme);
+    const spec = theme.pieces[Math.max(0, typeId) % theme.pieces.length];
+    const sx = (originC + 0.5) * this.cellPx;
+    const sy = (originR + 0.5) * this.cellPx;
+    const tx = (target.c + 0.5) * this.cellPx;
+    const ty = (target.r + 0.5) * this.cellPx;
+    const midX = (sx + tx) * 0.5 + (target.c >= originC ? -this.cellPx * 1.4 : this.cellPx * 1.4);
+    const midY = Math.min(sy, ty) - this.cellPx * 1.5;
+
+    this.propellerFlights.push({
+      sx,
+      sy,
+      cx: midX,
+      cy: midY,
+      tx,
+      ty,
+      targetR: target.r,
+      targetC: target.c,
+      carryPower,
+      color: spec.color,
+      accent: spec.accent,
+      elapsed: 0,
+      duration: 0.46,
+    });
+    this.audio.propellerFly();
+    if (playVoice) this.audio.playVoice('propeller', 0.02);
+  }
+
+  private resolvePropellerHit(f: PropellerFlight): void {
+    const { targetR: r, targetC: c, carryPower } = f;
+    const tx = (c + 0.5) * this.cellPx;
+    const ty = (r + 0.5) * this.cellPx;
+    this.boardShakeAmt = Math.max(this.boardShakeAmt, carryPower !== 'none' ? 9 : 5.5);
+    this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * (carryPower !== 'none' ? 2.1 : 1.35), color: '#fde047', life: 0, maxLife: 0.36 });
+    this.clashVfx.spawnBlast(tx, ty, this.cellPx * 1.1, f.color, carryPower === 'bomb' ? 'fire' : 'elixir');
+    this.spawnBurst(tx, ty, f.color, 14, true);
+
+    const toHit = new Set<string>([`${r},${c}`]);
+    if (carryPower === 'row') {
+      this.rockets.push({ cx: tx, cy: ty, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.42 });
+      this.audio.rocketBlast();
+      for (let k = 0; k < GRID; k++) if (this.mask[r][k]) toHit.add(`${r},${k}`);
+    } else if (carryPower === 'col') {
+      this.rockets.push({ cx: tx, cy: ty, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.42 });
+      this.audio.rocketBlast();
+      for (let k = 0; k < GRID; k++) if (this.mask[k][c]) toHit.add(`${k},${c}`);
+    } else if (carryPower === 'bomb') {
+      this.audio.bombBlast();
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID && this.mask[rr][cc]) {
+            toHit.add(`${rr},${cc}`);
+          }
+        }
+      }
+    } else {
+      this.audio.match(Math.max(2, this.combo + 1), 0);
+    }
+
+    for (const key of toHit) {
+      const [hr, hc] = key.split(',').map(Number);
+      if (this.crates[hr]?.[hc] > 0) {
+        this.hitCrateAt(hr, hc, true, false);
+        continue;
+      }
+      if (this.locks[hr]?.[hc]) {
+        this.unlockCellAt(hr, hc);
+        continue;
+      }
+      const tp = this.board[hr]?.[hc];
+      if (!tp || tp.isCrown) continue;
+      const hx = (hc + 0.5) * this.cellPx;
+      const hy = (hr + 0.5) * this.cellPx;
+      const theme = getCrushTheme(this.save.theme);
+      const spec = theme.pieces[tp.type % theme.pieces.length];
+      this.poppingPieces.push({
+        x: hx,
+        y: hy,
+        type: tp.type,
+        power: tp.power,
+        color: spec.color,
+        phase: tp.phase,
+        life: 0,
+        maxLife: 0.22,
+      });
+      for (const g of this.goals) {
+        if (g.kind === 'collect' && g.typeId === tp.type) {
+          g.current = Math.min(g.target, g.current + 1);
+        }
+      }
+      if (this.jelly[hr][hc] > 0) {
+        this.jelly[hr][hc] -= 1;
+        this.audio.iceCrack();
+        this.spawnIceShards(hx, hy);
+        for (const g of this.goals) {
+          if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
+        }
+      }
+      this.score += 60;
+      this.board[hr][hc] = null;
+    }
+    this.syncHud();
+  }
+
   private popSingleCell(r: number, c: number, wave: ActiveStrikeWave): void {
+    // 1. Direct power-up / hammer hit on a Wooden Crate!
+    if (this.crates[r]?.[c] > 0) {
+      this.hitCrateAt(r, c, true, true);
+      wave.clearedCount++;
+      wave.sumX += (c + 0.5) * this.cellPx;
+      wave.sumY += (r + 0.5) * this.cellPx;
+      return;
+    }
+
+    // 2. Locked piece: snap the golden cage open and free the critter underneath!
+    if (this.locks[r]?.[c]) {
+      this.unlockCellAt(r, c);
+      wave.clearedCount++;
+      wave.sumX += (c + 0.5) * this.cellPx;
+      wave.sumY += (r + 0.5) * this.cellPx;
+      return;
+    }
+
     const p = this.board[r]?.[c];
-    if (!p) return;
+    if (!p || p.isCrown) return; // Crowns are indestructible!
+
     const theme = getCrushTheme(this.save.theme);
     const cx = (c + 0.5) * this.cellPx;
     const cy = (r + 0.5) * this.cellPx;
-    const spec = theme.pieces[p.type % theme.pieces.length];
+    const spec = theme.pieces[Math.max(0, p.type) % theme.pieces.length];
 
     wave.clearedCount++;
     wave.sumX += cx;
@@ -1622,6 +2166,15 @@ export class CritterCrushEngine {
       this.spawnIceShards(cx, cy);
       for (const g of this.goals) {
         if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
+      }
+    }
+
+    // Orthogonal match adjacent splash hits Wooden Crates!
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr >= 0 && nr < GRID && nc >= 0 && nc < GRID && this.crates[nr][nc] > 0) {
+        this.hitCrateAt(nr, nc, false, true);
       }
     }
 
@@ -1701,16 +2254,60 @@ export class CritterCrushEngine {
 
     if (allPopped && wave.elapsed >= wave.gravityAt) {
       this.activeWave = null;
-      this.applyGravityAndRefill();
+      if (this.propellerFlights.length === 0) {
+        this.applyGravityAndRefill();
+      }
     }
   }
 
+  private getBottomActiveRow(c: number): number {
+    for (let r = GRID - 1; r >= 0; r--) {
+      if (this.mask[r]?.[c]) return r;
+    }
+    return -1;
+  }
+
+  private collectBottomCrowns(): boolean {
+    let collected = false;
+    for (let c = 0; c < GRID; c++) {
+      const botR = this.getBottomActiveRow(c);
+      if (botR < 0) continue;
+      const p = this.board[botR][c];
+      if (!p || !p.isCrown || p.yOffset < -0.08) continue;
+
+      this.board[botR][c] = null;
+      collected = true;
+      const cx = (c + 0.5) * this.cellPx;
+      const cy = (botR + 0.5) * this.cellPx;
+      this.score += 500;
+      for (const g of this.goals) {
+        if (g.kind === 'crown') g.current = Math.min(g.target, g.current + 1);
+      }
+      this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * 2.2, color: '#fde047', life: 0, maxLife: 0.45 });
+      this.spawnBurst(cx, cy, '#ffd400', 22, true);
+      this.clashVfx.spawnBlast(cx, cy, this.cellPx * 1.35, '#ffd400', 'elixir');
+      this.texts.push({ x: cx, y: cy - 8, text: '👑 +500!', color: '#fef08a', life: 0, maxLife: 1.0 });
+      this.triggerBanner('CROWN COLLECTED!', '#fff9c4', '#f59e0b');
+      this.audio.crownDrop();
+      this.audio.playVoice('crown_drop', 0.03);
+      this.sdk.vibrate?.('success');
+    }
+    if (collected) {
+      this.syncHud();
+      this.applyGravityAndRefill();
+    }
+    return collected;
+  }
+
   private applyGravityAndRefill(): void {
-    // Apply shaped-board Candy Crush gravity (cascades seamlessly around & through cutout holes!)
+    // Shaped-board Candy Crush gravity: Crates & Locked pieces stay pinned in place while
+    // unlocked critters & Golden Crowns flow smoothly around them so zero dead holes ever occur!
     for (let c = 0; c < GRID; c++) {
       const activeRows: number[] = [];
       for (let r = GRID - 1; r >= 0; r--) {
-        if (this.mask[r][c]) activeRows.push(r);
+        if (this.mask[r][c] && this.crates[r][c] === 0 && !this.locks[r][c]) {
+          activeRows.push(r);
+        }
       }
       let writeIdx = 0;
       for (let idx = 0; idx < activeRows.length; idx++) {
@@ -1746,7 +2343,7 @@ export class CritterCrushEngine {
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
-        if (!p) continue;
+        if (!p || this.locks[r]?.[c]) continue;
         const dirs = [
           { r: r, c: c + 1 },
           { r: r + 1, c: c },
@@ -1754,8 +2351,14 @@ export class CritterCrushEngine {
         for (const d of dirs) {
           if (d.r >= GRID || d.c >= GRID) continue;
           const q = this.board[d.r][d.c];
-          if (!q) continue;
-          if (p.power === 'rainbow' || q.power === 'rainbow' || (p.power !== 'none' && q.power !== 'none')) {
+          if (!q || this.locks[d.r]?.[d.c]) continue;
+          if (
+            p.power === 'rainbow' ||
+            q.power === 'rainbow' ||
+            p.power === 'propeller' ||
+            q.power === 'propeller' ||
+            (p.power !== 'none' && q.power !== 'none')
+          ) {
             return [{ r, c }, d];
           }
           this.board[r][c] = q;
@@ -1775,7 +2378,7 @@ export class CritterCrushEngine {
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
-        if (p && p.power === 'none') types.push(p.type);
+        if (p && !p.isCrown && p.power === 'none' && !this.locks[r]?.[c]) types.push(p.type);
       }
     }
     for (let attempt = 0; attempt < 16; attempt++) {
@@ -1789,7 +2392,7 @@ export class CritterCrushEngine {
       for (let r = 0; r < GRID; r++) {
         for (let c = 0; c < GRID; c++) {
           const p = this.board[r][c];
-          if (p && p.power === 'none') {
+          if (p && !p.isCrown && p.power === 'none' && !this.locks[r]?.[c]) {
             p.type = types[idx++];
             p.yOffset = -0.35;
           }
@@ -1802,7 +2405,7 @@ export class CritterCrushEngine {
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
-        if (!p || p.power !== 'none') continue;
+        if (!p || p.isCrown || p.power !== 'none' || this.locks[r]?.[c]) continue;
         let guard = 0;
         while (
           guard < 12 &&
@@ -1823,6 +2426,7 @@ export class CritterCrushEngine {
       this.syncHud();
       return;
     }
+    this.zapArmed = false;
     if (this.freeHammers <= 0) {
       const res = await this.sdk.requestRewarded('critter_crush_hammer');
       if (res === 'dismissed') {
@@ -1832,11 +2436,19 @@ export class CritterCrushEngine {
     }
     this.hammerArmed = true;
     this.audio.click();
-    this.showToast('Tap any piece to smash it!');
+    this.showToast('Tap any piece, crate, or lock to smash it!');
     this.syncHud();
   }
 
   private applyHammerAt(r: number, c: number): void {
+    const p = this.board[r]?.[c];
+    if (p?.isCrown) {
+      this.audio.invalid();
+      this.showToast('Crowns cannot be smashed — drop them down!');
+      return;
+    }
+    if (!p && !(this.crates[r]?.[c] > 0) && !this.locks[r]?.[c]) return;
+    this.clearToast();
     this.hammerArmed = false;
     if (this.freeHammers > 0) this.freeHammers -= 1;
     this.combo = 1;
@@ -1848,6 +2460,78 @@ export class CritterCrushEngine {
     this.spawnBurst(ox, oy, '#fde047', 12, true);
     this.audio.powerBlast();
     this.clearCellsAndCascade(new Set([`${r},${c}`]), null);
+  }
+
+  private async onZapClick(): Promise<void> {
+    if (this.modal !== 'none') return;
+    if (this.zapArmed) {
+      this.zapArmed = false;
+      this.syncHud();
+      return;
+    }
+    this.hammerArmed = false;
+    if (this.freeZaps <= 0) {
+      const res = await this.sdk.requestRewarded('critter_crush_color_zap');
+      if (res === 'dismissed') {
+        this.showToast('Color Zap cancelled');
+        return;
+      }
+    }
+    this.zapArmed = true;
+    this.audio.click();
+    this.showToast('Tap any piece to zap its whole color!');
+    this.syncHud();
+  }
+
+  private applyColorZapAt(r: number, c: number): void {
+    const p = this.board[r]?.[c];
+    if (!p || p.isCrown || p.power === 'rainbow') {
+      this.audio.invalid();
+      this.showToast('Tap a colored critter piece!');
+      return;
+    }
+    this.clearToast();
+    this.zapArmed = false;
+    if (this.freeZaps > 0) this.freeZaps -= 1;
+    this.combo = 1;
+
+    const targetType = p.type;
+    const ox = (c + 0.5) * this.cellPx;
+    const oy = (r + 0.5) * this.cellPx;
+    const toClear = new Set<string>();
+    const customTimings = new Map<string, number>();
+    const rainbowCols = ['#ff2442', '#ffd400', '#00e064', '#00aeff', '#ff2ba6', '#a33bff'];
+
+    this.boardShakeAmt = Math.max(this.boardShakeAmt, 10.5);
+    this.flashAlpha = 0.42;
+    this.flashColor = '#f472b6';
+    this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 3.6, color: '#ff2ba6', life: 0, maxLife: 0.48 });
+    this.clashVfx.spawnBlast(ox, oy, this.cellPx * 1.6, '#ff2ba6', 'elixir');
+
+    let bi = 0;
+    for (let rr = 0; rr < GRID; rr++) {
+      for (let cc = 0; cc < GRID; cc++) {
+        const tp = this.board[rr][cc];
+        if (tp && !tp.isCrown && tp.type === targetType) {
+          const key = `${rr},${cc}`;
+          toClear.add(key);
+          const tx = (cc + 0.5) * this.cellPx;
+          const ty = (rr + 0.5) * this.cellPx;
+          const bc = rainbowCols[bi % rainbowCols.length];
+          customTimings.set(key, 0.1 + Math.min(0.26, bi * 0.02));
+          bi++;
+          this.beams.push({ x1: ox, y1: oy, x2: tx, y2: ty, color: bc, life: 0, maxLife: 0.48, jagged: true });
+          this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.05, color: bc, life: 0, maxLife: 0.34 });
+        }
+      }
+    }
+
+    this.triggerBanner('COLOR ZAP!', '#fff7aa', '#ff2ba6');
+    this.audio.rainbowZap();
+    this.audio.playVoice('color_zap', 0.03);
+    this.sdk.vibrate?.('heavy');
+    this.syncHud();
+    this.clearCellsAndCascade(toClear, null, customTimings);
   }
 
   private async onShuffleClick(): Promise<void> {
@@ -1981,10 +2665,49 @@ export class CritterCrushEngine {
       }
     }
 
-    // Cascade match resolution (waits cleanly until activeWave finishes!)
-    if (!this.activeWave && this.resolveTimer > 0) {
+    // Advance flying Homing Magic Propellers with twinkling trail!
+    if (this.propellerFlights.length > 0) {
+      let anyLanded = false;
+      for (let i = this.propellerFlights.length - 1; i >= 0; i--) {
+        const f = this.propellerFlights[i];
+        f.elapsed += dt;
+        const u = Math.min(1, f.elapsed / f.duration);
+        const inv = 1 - u;
+        const px = inv * inv * f.sx + 2 * inv * u * f.cx + u * u * f.tx;
+        const py = inv * inv * f.sy + 2 * inv * u * f.cy + u * u * f.ty;
+        if (Math.random() < 0.72) {
+          this.particles.push({
+            x: px + (Math.random() - 0.5) * 6,
+            y: py + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * 35,
+            vy: (Math.random() - 0.5) * 35,
+            r: 4 + Math.random() * 2.5,
+            color: Math.random() < 0.5 ? '#fef08a' : f.accent,
+            life: 0,
+            maxLife: 0.28,
+            isStar: true,
+            rot: Math.random() * Math.PI,
+          });
+        }
+        if (f.elapsed >= f.duration) {
+          this.propellerFlights.splice(i, 1);
+          this.resolvePropellerHit(f);
+          anyLanded = true;
+        }
+      }
+      if (anyLanded && this.propellerFlights.length === 0 && !this.activeWave) {
+        this.applyGravityAndRefill();
+      }
+    }
+
+    // Cascade match resolution (waits cleanly until activeWave AND flying Propellers finish!)
+    if (!this.activeWave && this.propellerFlights.length === 0 && this.resolveTimer > 0) {
       this.resolveTimer -= dt;
       if (this.resolveTimer <= 0) {
+        // First collect any Golden Crowns that reached the bottom exit of their column!
+        if (this.collectBottomCrowns()) {
+          return;
+        }
         const groups = this.findMatchGroups();
         if (groups.length > 0) {
           this.processMatches(groups, null);
@@ -2042,7 +2765,8 @@ export class CritterCrushEngine {
           }
         }
       }
-    } else if (!this.activeWave && this.modal === 'none' && !this.swapAnim) {
+    } else if (!this.activeWave && this.propellerFlights.length === 0 && this.modal === 'none' && !this.swapAnim) {
+      if (this.collectBottomCrowns()) return;
       this.idleSec += dt;
       if (this.idleSec > 4.5 && !this.hintPair) {
         this.hintPair = this.findAnyValidMove();
@@ -2332,10 +3056,41 @@ export class CritterCrushEngine {
           ctx.arc(cx, cy, cs * 0.62, 0, Math.PI * 2);
           ctx.fill();
         }
-        drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.475, this.timeSec, p.phase, sx, isSel, sy);
+        if (p.isCrown) {
+          drawGoldenCrown(ctx, cx, cy, cs * 0.45, this.timeSec, sx, sy);
+        } else {
+          drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.475, this.timeSec, p.phase, sx, isSel, sy);
+        }
       }
     }
     ctx.restore();
+
+    // Wooden Treasure Crates (immovable 1-2 HP 3D wood/iron blockers!)
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const hp = this.crates[r]?.[c] ?? 0;
+        if (!this.mask[r]?.[c] || hp <= 0) continue;
+        drawWoodCrate(ctx, c * cs + 2, r * cs + 2, cs - 4, hp, theme.isDark);
+      }
+    }
+
+    // Golden Cage Locks wrapped OVER locked critters!
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        if (!this.mask[r]?.[c] || !this.locks[r]?.[c]) continue;
+        drawGoldenLock(ctx, c * cs + 2, r * cs + 2, cs - 4);
+      }
+    }
+
+    // Glowing Golden Exit Arrows at bottom of columns when Crown Goals are active!
+    const hasCrownGoal = this.goals.some((g) => g.kind === 'crown' && g.current < g.target);
+    if (hasCrownGoal) {
+      for (let c = 0; c < GRID; c++) {
+        const botR = this.getBottomActiveRow(c);
+        if (botR < 0) continue;
+        drawCrownExitArrow(ctx, (c + 0.5) * cs, (botR + 1) * cs, cs * 0.42, this.timeSec);
+      }
+    }
 
     // Pass 2 (OVER pieces): Translucent 3D Frosted Ice Casing, Corner Icicles & Double-Glacier ×2 Crystal Badge!
     // Keeps the critter/item in the center 100% visible while making 1-layer vs 2-layer Ice unmistakable on BOTH bright & dark canvases!
@@ -2660,6 +3415,17 @@ export class CritterCrushEngine {
 
     // Heroic Signature Character Power-Up Attacks drawn cleanly IN FOREGROUND (Frog Tongue Whip, Crab Giant Claws, Saturn Ring-Saw, Whale Wave, Octopus Tentacles!)
     this.sigFx.draw(ctx, cs, this.timeSec);
+
+    // Flying Homing Magic Propellers swooping cleanly OVER the board to their priority goal!
+    for (const f of this.propellerFlights) {
+      const u = Math.min(1, f.elapsed / f.duration);
+      const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      const inv = 1 - ease;
+      const px = inv * inv * f.sx + 2 * inv * ease * f.cx + ease * ease * f.tx;
+      const py = inv * inv * f.sy + 2 * inv * ease * f.cy + ease * ease * f.ty;
+      const liftScale = 1.05 + Math.sin(u * Math.PI) * 0.42;
+      drawPropellerVisual(ctx, px, py, cs * 0.48 * liftScale, this.timeSec, f.color, f.accent, 22);
+    }
 
     // Floating score popups
     for (const t of this.texts) {
