@@ -1346,7 +1346,7 @@ export class CritterCrushEngine {
               const tx = (c + 0.5) * this.cellPx;
               const ty = (r + 0.5) * this.cellPx;
               const bc = rainbowCols[bi % rainbowCols.length];
-              customTimings.set(key, 0.14 + Math.min(0.28, bi * 0.022));
+              customTimings.set(key, 0.24 + Math.min(0.56, bi * 0.044));
               bi++;
               this.beams.push({
                 x1: ox,
@@ -1355,10 +1355,10 @@ export class CritterCrushEngine {
                 y2: ty,
                 color: bc,
                 life: 0,
-                maxLife: 0.52,
+                maxLife: 0.78,
                 jagged: true,
               });
-              this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.1, color: bc, life: 0, maxLife: 0.38 });
+              this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.15, color: bc, life: 0, maxLife: 0.56 });
             }
           }
         }
@@ -1431,8 +1431,8 @@ export class CritterCrushEngine {
         this.flashAlpha = 0.46;
         this.flashColor = '#fde047';
         if (a.power === 'bomb' || b.power === 'bomb') {
-          this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 2.0), color: '#ff6d00', life: 0, maxLife: 0.48 });
-          this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 1.1), color: '#ffd400', life: 0, maxLife: 0.34 });
+          this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 2.0), color: '#ff6d00', life: 0, maxLife: 0.72 });
+          this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 1.1), color: '#ffd400', life: 0, maxLife: 0.52 });
           this.clashVfx.spawnBlast(cx, cy, this.cellPx * (rad + 0.9), '#ff7b00', 'fire');
           this.spawnBurst(cx, cy, '#ffd400', 26, true);
           for (let dr = -rad; dr <= rad; dr++) {
@@ -1443,26 +1443,26 @@ export class CritterCrushEngine {
                 const key = `${rr},${cc}`;
                 toClear.add(key);
                 const dist = Math.hypot(dr, dc);
-                customTimings.set(key, 0.06 + dist * 0.042);
+                customTimings.set(key, 0.12 + dist * 0.072);
               }
             }
           }
           this.audio.bombBlast();
         }
         if (a.power === 'row' || a.power === 'col' || b.power === 'row' || b.power === 'col') {
-          this.rockets.push({ cx, cy, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.44 });
-          this.rockets.push({ cx, cy, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.44 });
+          this.rockets.push({ cx, cy, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.72 });
+          this.rockets.push({ cx, cy, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.72 });
           for (let i = 0; i < GRID; i++) {
             if (this.mask[r2][i]) {
               const k = `${r2},${i}`;
               toClear.add(k);
-              const tHit = 0.05 + Math.abs(i - c2) * 0.036;
+              const tHit = 0.1 + Math.abs(i - c2) * 0.062;
               customTimings.set(k, Math.min(customTimings.get(k) ?? 99, tHit));
             }
             if (this.mask[i][c2]) {
               const k = `${i},${c2}`;
               toClear.add(k);
-              const tHit = 0.05 + Math.abs(i - r2) * 0.036;
+              const tHit = 0.1 + Math.abs(i - r2) * 0.062;
               customTimings.set(k, Math.min(customTimings.get(k) ?? 99, tHit));
             }
           }
@@ -1738,7 +1738,7 @@ export class CritterCrushEngine {
         continue;
       }
 
-      const strikeStart = baseT + 0.16; // Matches sigFx Act 1 anticipation wind-up (0.16s)!
+      const strikeStart = baseT + 0.34; // Matches sigFx Act 1 anticipation wind-up (0.34s)!
       originKeys.add(key);
       // Keep the activating hero piece visible until its Act 1 wind-up triggers the blast!
       hitTimes.set(key, Math.max(baseT, strikeStart));
@@ -1755,7 +1755,7 @@ export class CritterCrushEngine {
             y: (r + 0.5) * this.cellPx,
             color: tp && !tp.isCrown ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
           });
-          const cellHit = strikeStart + Math.abs(k - c) * 0.036;
+          const cellHit = strikeStart + Math.abs(k - c) * 0.064;
           if (!hitTimes.has(nk)) {
             hitTimes.set(nk, cellHit);
             queue.push(nk);
@@ -1781,7 +1781,7 @@ export class CritterCrushEngine {
             y: (k + 0.5) * this.cellPx,
             color: tp && !tp.isCrown ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
           });
-          const cellHit = strikeStart + Math.abs(k - r) * 0.036;
+          const cellHit = strikeStart + Math.abs(k - r) * 0.064;
           if (!hitTimes.has(nk)) {
             hitTimes.set(nk, cellHit);
             queue.push(nk);
@@ -1810,7 +1810,7 @@ export class CritterCrushEngine {
                 y: (rr + 0.5) * this.cellPx,
                 color: tp && !tp.isCrown ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
               });
-              const cellHit = strikeStart + Math.hypot(dr, dc) * 0.044;
+              const cellHit = strikeStart + Math.hypot(dr, dc) * 0.072;
               if (!hitTimes.has(nk)) {
                 hitTimes.set(nk, cellHit);
                 queue.push(nk);
@@ -1827,7 +1827,7 @@ export class CritterCrushEngine {
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 9.5);
         this.flashAlpha = Math.max(this.flashAlpha, 0.24);
         this.flashColor = '#fde047';
-        this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.5, color: pSpec.color, life: 0, maxLife: 0.46 });
+        this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.5, color: pSpec.color, life: 0, maxLife: 0.68 });
       }
     }
 
@@ -1850,7 +1850,7 @@ export class CritterCrushEngine {
 
     this.activeWave = {
       elapsed: 0,
-      gravityAt: maxHit + (triggeredSignature ? 0.14 : 0.11),
+      gravityAt: maxHit + (triggeredSignature ? 0.36 : 0.24),
       triggeredSignature,
       targets,
       targetKeys,
@@ -2014,7 +2014,7 @@ export class CritterCrushEngine {
       color: spec.color,
       accent: spec.accent,
       elapsed: 0,
-      duration: 0.46,
+      duration: 0.80,
     });
     this.audio.propellerFly();
     if (playVoice) this.audio.playVoice('propeller', 0.02);
@@ -2025,17 +2025,17 @@ export class CritterCrushEngine {
     const tx = (c + 0.5) * this.cellPx;
     const ty = (r + 0.5) * this.cellPx;
     this.boardShakeAmt = Math.max(this.boardShakeAmt, carryPower !== 'none' ? 9 : 5.5);
-    this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * (carryPower !== 'none' ? 2.1 : 1.35), color: '#fde047', life: 0, maxLife: 0.36 });
+    this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * (carryPower !== 'none' ? 2.1 : 1.35), color: '#fde047', life: 0, maxLife: 0.56 });
     this.clashVfx.spawnBlast(tx, ty, this.cellPx * 1.1, f.color, carryPower === 'bomb' ? 'fire' : 'elixir');
     this.spawnBurst(tx, ty, f.color, 14, true);
 
     const toHit = new Set<string>([`${r},${c}`]);
     if (carryPower === 'row') {
-      this.rockets.push({ cx: tx, cy: ty, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.42 });
+      this.rockets.push({ cx: tx, cy: ty, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.68 });
       this.audio.rocketBlast();
       for (let k = 0; k < GRID; k++) if (this.mask[r][k]) toHit.add(`${r},${k}`);
     } else if (carryPower === 'col') {
-      this.rockets.push({ cx: tx, cy: ty, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.42 });
+      this.rockets.push({ cx: tx, cy: ty, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.68 });
       this.audio.rocketBlast();
       for (let k = 0; k < GRID; k++) if (this.mask[k][c]) toHit.add(`${k},${c}`);
     } else if (carryPower === 'bomb') {
@@ -2077,7 +2077,7 @@ export class CritterCrushEngine {
         color: spec.color,
         phase: tp.phase,
         life: 0,
-        maxLife: 0.22,
+        maxLife: 0.38,
       });
       for (const g of this.goals) {
         if (g.kind === 'collect' && g.typeId === tp.type) {
@@ -2138,15 +2138,15 @@ export class CritterCrushEngine {
       color: spec.color,
       phase: p.phase,
       life: 0,
-      maxLife: 0.22,
+      maxLife: 0.38,
     });
     this.shockwaves.push({
       x: cx,
       y: cy,
-      maxR: this.cellPx * (wave.triggeredSignature ? 0.68 : 0.8),
+      maxR: this.cellPx * (wave.triggeredSignature ? 0.72 : 0.84),
       color: spec.color,
       life: 0,
-      maxLife: 0.24,
+      maxLife: 0.40,
     });
     this.spawnBurst(cx, cy, spec.color, wave.triggeredSignature ? 7 : 10, this.combo >= 2 || wave.targets.length >= 4);
     if (!wave.triggeredSignature && (this.combo >= 2 || wave.targets.length >= 4)) {
@@ -2247,7 +2247,7 @@ export class CritterCrushEngine {
         }
         const callout = wave.clearedCount >= 4 || this.combo >= 2 ? `+${gained}!` : `+${gained}`;
         const col = this.combo >= 2 || wave.clearedCount >= 4 ? '#fde047' : '#ffffff';
-        this.texts.push({ x: avgX, y: avgY, text: callout, color: col, life: 0, maxLife: 0.9 });
+        this.texts.push({ x: avgX, y: avgY, text: callout, color: col, life: 0, maxLife: 1.25 });
       }
       this.syncHud();
     }
@@ -2317,7 +2317,7 @@ export class CritterCrushEngine {
           const targetR = activeRows[writeIdx];
           if (targetR !== r) {
             p.yOffset -= targetR - r;
-            p.yVel = Math.max(p.yVel, 4.5);
+            p.yVel = Math.max(p.yVel, 2.2);
             this.board[targetR][c] = p;
             this.board[r][c] = null;
           }
@@ -2328,15 +2328,15 @@ export class CritterCrushEngine {
       for (let idx = writeIdx; idx < activeRows.length; idx++) {
         const targetR = activeRows[idx];
         const t = Math.floor(Math.random() * this.typeCount);
-        const np = this.makePiece(t, 'none', -(targetR + 1 + spawnIdx * 0.28));
-        np.yVel = 5.5;
+        const np = this.makePiece(t, 'none', -(targetR + 1.15 + spawnIdx * 0.42));
+        np.yVel = 2.6;
         this.board[targetR][c] = np;
         spawnIdx++;
       }
     }
 
     this.syncHud();
-    this.resolveTimer = 0.22;
+    this.resolveTimer = 0.36;
   }
 
   private findAnyValidMove(): [{ r: number; c: number }, { r: number; c: number }] | null {
@@ -2518,10 +2518,10 @@ export class CritterCrushEngine {
           const tx = (cc + 0.5) * this.cellPx;
           const ty = (rr + 0.5) * this.cellPx;
           const bc = rainbowCols[bi % rainbowCols.length];
-          customTimings.set(key, 0.1 + Math.min(0.26, bi * 0.02));
+          customTimings.set(key, 0.22 + Math.min(0.52, bi * 0.042));
           bi++;
-          this.beams.push({ x1: ox, y1: oy, x2: tx, y2: ty, color: bc, life: 0, maxLife: 0.48, jagged: true });
-          this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.05, color: bc, life: 0, maxLife: 0.34 });
+          this.beams.push({ x1: ox, y1: oy, x2: tx, y2: ty, color: bc, life: 0, maxLife: 0.78, jagged: true });
+          this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.1, color: bc, life: 0, maxLife: 0.54 });
         }
       }
     }
@@ -2561,22 +2561,22 @@ export class CritterCrushEngine {
   }
 
   private triggerBanner(text: string, colorTop: string, colorBot: string): void {
-    this.banner = { text, colorTop, colorBot, life: 0, maxLife: 1.05 };
+    this.banner = { text, colorTop, colorBot, life: 0, maxLife: 1.52 };
   }
 
   private spawnIceShards(x: number, y: number): void {
     for (let i = 0; i < 9; i++) {
       const a = (Math.PI * 2 * i) / 9 + Math.random() * 0.4;
-      const spd = 85 + Math.random() * 145;
+      const spd = 70 + Math.random() * 125;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 55,
+        vy: Math.sin(a) * spd - 48,
         r: 4.5 + Math.random() * 4.5,
         color: i % 2 === 0 ? '#e0f7ff' : '#38bdf8',
         life: 0,
-        maxLife: 0.5 + Math.random() * 0.2,
+        maxLife: 0.72 + Math.random() * 0.25,
         isShard: true,
         rot: Math.random() * Math.PI * 2,
       });
@@ -2586,16 +2586,16 @@ export class CritterCrushEngine {
   private spawnBurst(x: number, y: number, color: string, count: number, stars = false): void {
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.45;
-      const spd = (stars ? 105 : 75) + Math.random() * (stars ? 185 : 145);
+      const spd = (stars ? 88 : 65) + Math.random() * (stars ? 155 : 120);
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 48,
+        vy: Math.sin(a) * spd - 42,
         r: (stars ? 5.6 : 3.8) + Math.random() * 4.2,
         color: stars && i % 2 === 0 ? '#ffffff' : i % 4 === 0 ? '#fef08a' : color,
         life: 0,
-        maxLife: (stars ? 0.56 : 0.46) + Math.random() * 0.22,
+        maxLife: (stars ? 0.78 : 0.66) + Math.random() * 0.24,
         isStar: stars || i % 2 === 0,
         rot: Math.random() * Math.PI,
       });
@@ -2629,21 +2629,23 @@ export class CritterCrushEngine {
   private update(dt: number): void {
     if (this.view !== 'play') return;
 
-    // Smooth iOS accelerating gravity fall with true elastic jelly squash-and-stretch on landing!
+    // Smooth, weighty Candy Crush gravity fall with lush elastic jelly squash-and-stretch on landing!
+    let anyFalling = false;
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
         if (!p) continue;
         if (p.yOffset < 0) {
-          p.yVel = Math.min(28, p.yVel + dt * 52);
+          anyFalling = true;
+          p.yVel = Math.min(14.5, p.yVel + dt * 26);
           p.yOffset = Math.min(0, p.yOffset + p.yVel * dt);
           if (p.yOffset === 0) {
             p.yVel = 0;
             p.squashT = 1.0;
           }
         } else {
-          if (p.squashT > 0) p.squashT = Math.max(0, p.squashT - dt * 4.4);
-          if (p.scale > 1) p.scale = Math.max(1, p.scale - dt * 2.6);
+          if (p.squashT > 0) p.squashT = Math.max(0, p.squashT - dt * 2.6);
+          if (p.scale > 1) p.scale = Math.max(1, p.scale - dt * 1.9);
         }
       }
     }
@@ -2653,9 +2655,9 @@ export class CritterCrushEngine {
       this.advanceActiveWave(dt);
     }
 
-    // Swap animation (crisp 60-120fps iOS deceleration curve!)
+    // Swap animation (silky ~222ms iOS elastic arc so every swap is crystal-clear!)
     if (this.swapAnim) {
-      this.swapAnim.progress += dt * 7.2;
+      this.swapAnim.progress += dt * 4.5;
       if (this.swapAnim.progress >= 1) {
         const done = this.swapAnim;
         this.swapAnim = null;
@@ -2700,8 +2702,8 @@ export class CritterCrushEngine {
       }
     }
 
-    // Cascade match resolution (waits cleanly until activeWave AND flying Propellers finish!)
-    if (!this.activeWave && this.propellerFlights.length === 0 && this.resolveTimer > 0) {
+    // Cascade match resolution (waits cleanly until activeWave, flying Propellers, AND all falling pieces land!)
+    if (!this.activeWave && this.propellerFlights.length === 0 && !anyFalling && this.resolveTimer > 0) {
       this.resolveTimer -= dt;
       if (this.resolveTimer <= 0) {
         // First collect any Golden Crowns that reached the bottom exit of their column!
@@ -2791,10 +2793,10 @@ export class CritterCrushEngine {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
-      p.vy += 320 * dt;
+      p.vy += 240 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (p.rot !== undefined) p.rot += dt * 7;
+      if (p.rot !== undefined) p.rot += dt * 5.2;
       if (p.life >= p.maxLife) this.particles.splice(i, 1);
     }
     for (let i = this.beams.length - 1; i >= 0; i--) {
@@ -2811,7 +2813,7 @@ export class CritterCrushEngine {
     }
     for (let i = this.texts.length - 1; i >= 0; i--) {
       this.texts[i].life += dt;
-      this.texts[i].y -= 36 * dt;
+      this.texts[i].y -= 24 * dt;
       if (this.texts[i].life >= this.texts[i].maxLife) this.texts.splice(i, 1);
     }
     this.clashVfx.update(dt);
@@ -3423,8 +3425,8 @@ export class CritterCrushEngine {
       const inv = 1 - ease;
       const px = inv * inv * f.sx + 2 * inv * ease * f.cx + ease * ease * f.tx;
       const py = inv * inv * f.sy + 2 * inv * ease * f.cy + ease * ease * f.ty;
-      const liftScale = 1.05 + Math.sin(u * Math.PI) * 0.42;
-      drawPropellerVisual(ctx, px, py, cs * 0.48 * liftScale, this.timeSec, f.color, f.accent, 22);
+      const liftScale = 1.08 + Math.sin(u * Math.PI) * 0.52;
+      drawPropellerVisual(ctx, px, py, cs * 0.48 * liftScale, this.timeSec, f.color, f.accent, 18);
     }
 
     // Floating score popups

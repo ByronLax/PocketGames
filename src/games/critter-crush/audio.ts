@@ -301,18 +301,18 @@ export class CritterCrushAudio {
         const src = ctx.createBufferSource();
         src.buffer = buf;
         const vg = ctx.createGain();
-        vg.gain.setValueAtTime(1.18, startAt);
+        vg.gain.setValueAtTime(1.24, startAt);
         src.connect(vg);
         vg.connect(dest);
         src.start(startAt);
         this.activeVoiceNode = src;
         this.activeVoiceGain = vg;
 
-        // Subtle BGM ducking so the spoken callout punches right through the music!
+        // Subtle BGM ducking so the booming Candy Crush announcer punches right through the music!
         if (this.bgmGain && !this.muted && this.bgmVolume > 0.001) {
           const baseBgm = this.bgmVolume * 0.34;
-          this.bgmGain.gain.setTargetAtTime(baseBgm * 0.48, startAt, 0.03);
-          this.bgmGain.gain.setTargetAtTime(baseBgm, startAt + Math.min(1.15, buf.duration + 0.12), 0.12);
+          this.bgmGain.gain.setTargetAtTime(baseBgm * 0.44, startAt, 0.03);
+          this.bgmGain.gain.setTargetAtTime(baseBgm, startAt + Math.min(1.85, buf.duration + 0.14), 0.14);
         }
       });
     };
@@ -544,16 +544,17 @@ export class CritterCrushAudio {
   }
 
   /**
-   * Staged 2-phase bespoke signature sound effect (160ms character anticipation wind-up -> synced 3D strike)
-   * paired with its spoken announcer voice clip ("Bunny Carrot Blast!", "Saturn Ring Saw!", "Tongue Chomp!", etc.)!
+   * Staged 2-phase bespoke signature sound effect (340ms character anticipation wind-up -> synced 3D strike)
+   * paired with its iconic booming Candy Crush announcer voice clip!
    */
   playSignature(soundKind: string, voiceKey?: string): void {
-    if (voiceKey) this.playVoice(voiceKey, 0.02);
+    if (voiceKey) this.playVoice(voiceKey, 0.06);
     this.withSfx((ctx, dest, now) => {
-      // Phase 1 (0..0.16s): Snappy musical power-up swell synced to hero wind-up!
-      this.sweep(ctx, dest, 260, 760, 'sine', now, 0.15, 0.15);
-      this.voice(ctx, dest, 523.25, 'triangle', now + 0.02, 0.01, 0.14, 0.09);
-      const hit = now + 0.16;
+      // Phase 1 (0..0.34s): Expressive musical power-up swell synced to hero wind-up!
+      this.sweep(ctx, dest, 240, 820, 'sine', now, 0.31, 0.15);
+      this.voice(ctx, dest, 523.25, 'triangle', now + 0.04, 0.015, 0.24, 0.09);
+      this.voice(ctx, dest, 659.25, 'sine', now + 0.14, 0.015, 0.22, 0.08);
+      const hit = now + 0.34;
 
       switch (soundKind) {
         case 'tongue': {

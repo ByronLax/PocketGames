@@ -255,11 +255,11 @@ export class SignatureFxSystem {
     dir: 'h' | 'v' | 'area',
   ): { label: string; soundKind: string; voiceKey: string } {
     const info = resolveSignatureAttack(theme, typeId);
-    // ~0.72s–0.80s total: 0.00..0.16s expressive anticipation wind-up, 0.16..0.76s synced 3D strike!
+    // ~1.18s–1.28s total: 0.00..0.34s expressive anticipation wind-up, 0.34..1.25s synced 3D strike!
     const maxLife =
       info.kind === 'frog_tongue' || info.kind === 'octopus_whip' || info.kind === 'emerald_vines' || info.kind === 'puppy_bone'
-        ? 0.80
-        : 0.72;
+        ? 1.28
+        : 1.18;
     this.anims.push({
       kind: info.kind,
       windup: info.windup,
@@ -290,10 +290,10 @@ export class SignatureFxSystem {
   draw(ctx: CanvasRenderingContext2D, cellPx: number, timeSec = 0): void {
     for (const a of this.anims) {
       const t = Math.min(1, a.life / a.maxLife);
-      // Act 1: Expressive anticipation wind-up w in [0..1] over t in [0..0.22] (~0.16s)
-      // Act 2+3: Synced 3D strike s in [0..1] over t in [0.22..1.0] (synced with tile destruction!)
-      const w = Math.min(1, t / 0.22);
-      const s = t <= 0.22 ? 0 : (t - 0.22) / 0.78;
+      // Act 1: Expressive anticipation wind-up w in [0..1] over t in [0..0.28] (~0.34s)
+      // Act 2+3: Synced 3D strike s in [0..1] over t in [0.28..1.0] (~0.88s, synced with tile destruction!)
+      const w = Math.min(1, t / 0.28);
+      const s = t <= 0.28 ? 0 : (t - 0.28) / 0.72;
 
       ctx.save();
       switch (a.kind) {
@@ -406,7 +406,7 @@ export class SignatureFxSystem {
     let sy = 1;
     let rot = 0;
 
-    if (t < 0.22) {
+    if (t < 0.28) {
       // ACT 1: Distinct character anticipation wind-up!
       switch (a.windup) {
         case 'mouth_open': {
@@ -525,7 +525,7 @@ export class SignatureFxSystem {
     ctx.globalAlpha = exit;
 
     // Volumetric 3D radial power-up halo behind hero (ZERO border strokes!)
-    const haloR = cs * (t < 0.22 ? 0.65 + w * 0.65 : 1.18 * (1 - s * 0.25));
+    const haloR = cs * (t < 0.28 ? 0.65 + w * 0.65 : 1.18 * (1 - s * 0.25));
     const halo = ctx.createRadialGradient(hx, hy, cs * 0.06, hx, hy, haloR);
     halo.addColorStop(0, 'rgba(255, 255, 240, 0.92)');
     halo.addColorStop(0.45, `${a.color}88`);
@@ -536,7 +536,7 @@ export class SignatureFxSystem {
     ctx.fill();
 
     // Act 1 converging power-up charge orbs rushing INWARD toward the hero!
-    if (t < 0.22) {
+    if (t < 0.28) {
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2 + w * 4.2;
         const dist = cs * (1.25 * (1 - w) + 0.22);
@@ -568,7 +568,7 @@ export class SignatureFxSystem {
     // Extra character-specific facial anticipation props (Frog open mouth, Owl glowing eyes, Dino magma mouth!)
     if (a.windup === 'mouth_open' && t > 0.08 && t < 0.88) {
       // Wide-open 3D shaded Frog mouth cavity!
-      const openAmt = t < 0.22 ? Math.min(1, (t - 0.08) / 0.14) : t < 0.8 ? 1 : Math.max(0, (0.88 - t) / 0.08);
+      const openAmt = t < 0.28 ? Math.min(1, (t - 0.08) / 0.2) : t < 0.8 ? 1 : Math.max(0, (0.88 - t) / 0.08);
       const mr = cs * 0.26 * openAmt * sx * 0.68;
       const mg = ctx.createRadialGradient(0, cs * 0.18, 1, 0, cs * 0.18, mr);
       mg.addColorStop(0, '#5a0024');
@@ -578,9 +578,9 @@ export class SignatureFxSystem {
       ctx.beginPath();
       ctx.ellipse(0, cs * 0.22, mr * 1.25, mr * 0.82, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else if (a.windup === 'eye_charge' && t < 0.42) {
+    } else if (a.windup === 'eye_charge' && t < 0.48) {
       // Two bright glowing volumetric 3D charging eye orbs!
-      const glow = t < 0.22 ? w : Math.max(0, 1 - (t - 0.22) / 0.2);
+      const glow = t < 0.28 ? w : Math.max(0, 1 - (t - 0.28) / 0.2);
       for (const side of [-1, 1]) {
         draw3DSphere(ctx, side * cs * 0.2, -cs * 0.08, cs * 0.18 * glow, '#ffffff', '#7df9ff', a.color, false);
       }
