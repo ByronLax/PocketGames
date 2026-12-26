@@ -278,21 +278,21 @@ export class CritterCrushAudio {
   }
 
   /**
-   * Plays a studio-mastered Candy-Crush-style spoken voice announcer clip
-   * ("Divine!", "Bunny Carrot Blast!", "Saturn Ring Saw!", "Tongue Chomp!", etc.)
-   * with smooth anti-overlap fading and brief BGM ducking for crystal clarity!
+   * Plays a warm, gentle, studio-mastered kid-friendly spoken voice clip
+   * ("Sweet!", "Divine!", "Bunny Carrot Blast!", "Saturn Ring Saw!", etc.)
+   * with silky anti-overlap crossfading and soft BGM ducking.
    */
   playVoice(voiceKey: string, delaySec = 0): void {
     if (this.muted || this.sfxVolume <= 0.001 || this.disposed || !voiceKey) return;
     const playBuf = (buf: AudioBuffer) => {
       this.withSfx((ctx, dest, now) => {
         const startAt = now + Math.max(0, delaySec);
-        // Cleanly fade out any previous announcer voice so rapid cascades never sound garbled!
+        // Smoothly fade out any previous voice clip so rapid cascades never overlap harshly
         if (this.activeVoiceNode && this.activeVoiceGain) {
           try {
             this.activeVoiceGain.gain.cancelScheduledValues(now);
-            this.activeVoiceGain.gain.setTargetAtTime(0.0001, now, 0.012);
-            this.activeVoiceNode.stop(now + 0.04);
+            this.activeVoiceGain.gain.setTargetAtTime(0.0001, now, 0.02);
+            this.activeVoiceNode.stop(now + 0.065);
           } catch {
             // ignore already stopped
           }
@@ -301,18 +301,18 @@ export class CritterCrushAudio {
         const src = ctx.createBufferSource();
         src.buffer = buf;
         const vg = ctx.createGain();
-        vg.gain.setValueAtTime(1.24, startAt);
+        vg.gain.setValueAtTime(0.88, startAt);
         src.connect(vg);
         vg.connect(dest);
         src.start(startAt);
         this.activeVoiceNode = src;
         this.activeVoiceGain = vg;
 
-        // Subtle BGM ducking so the booming Candy Crush announcer punches right through the music!
+        // Gentle BGM ducking so the warm smiling voice sits comfortably inside the soundtrack
         if (this.bgmGain && !this.muted && this.bgmVolume > 0.001) {
           const baseBgm = this.bgmVolume * 0.34;
-          this.bgmGain.gain.setTargetAtTime(baseBgm * 0.44, startAt, 0.03);
-          this.bgmGain.gain.setTargetAtTime(baseBgm, startAt + Math.min(1.85, buf.duration + 0.14), 0.14);
+          this.bgmGain.gain.setTargetAtTime(baseBgm * 0.56, startAt, 0.05);
+          this.bgmGain.gain.setTargetAtTime(baseBgm, startAt + Math.min(1.9, buf.duration + 0.16), 0.18);
         }
       });
     };
@@ -545,7 +545,7 @@ export class CritterCrushAudio {
 
   /**
    * Staged 2-phase bespoke signature sound effect (340ms character anticipation wind-up -> synced 3D strike)
-   * paired with its iconic booming Candy Crush announcer voice clip!
+   * paired with its warm kid-friendly spoken voice clip!
    */
   playSignature(soundKind: string, voiceKey?: string): void {
     if (voiceKey) this.playVoice(voiceKey, 0.06);
