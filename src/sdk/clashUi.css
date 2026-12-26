@@ -17,9 +17,9 @@
   --ui-cta-glow: rgba(34, 197, 94, 0.45);
   --ui-cta-fg: #ffffff;
 
-  --ui-glass-bg: rgba(255, 255, 255, 0.78);
-  --ui-glass-bg-hover: rgba(255, 255, 255, 0.90);
-  --ui-glass-rim: rgba(255, 255, 255, 0.65);
+  --ui-glass-bg: rgba(255, 255, 255, 0.92);
+  --ui-glass-bg-hover: rgba(255, 255, 255, 0.98);
+  --ui-glass-rim: rgba(255, 255, 255, 0.85);
   --ui-glass-fg: #1e293b;
   --ui-glass-muted: #475569;
 
@@ -28,12 +28,12 @@
   --ui-accent-glow: rgba(245, 158, 11, 0.42);
   --ui-accent-fg: #2b1400;
 
-  --ui-hud-bg: rgba(255, 255, 255, 0.76);
-  --ui-hud-rim: rgba(255, 255, 255, 0.62);
+  --ui-hud-bg: rgba(255, 255, 255, 0.92);
+  --ui-hud-rim: rgba(255, 255, 255, 0.84);
   --ui-hud-fg: #1e293b;
 
-  --ui-dock-bg: rgba(15, 23, 42, 0.62);
-  --ui-dock-rim: rgba(255, 255, 255, 0.22);
+  --ui-dock-bg: rgba(15, 23, 42, 0.86);
+  --ui-dock-rim: rgba(255, 255, 255, 0.28);
   --ui-dock-fg: #ffffff;
 
   --ui-dock-pri-top: #fbbf24;
@@ -41,8 +41,8 @@
   --ui-dock-pri-glow: rgba(245, 158, 11, 0.44);
   --ui-dock-pri-fg: #2b1400;
 
-  --ui-modal-bg: rgba(252, 250, 245, 0.90);
-  --ui-modal-rim: rgba(255, 255, 255, 0.72);
+  --ui-modal-bg: rgba(252, 250, 245, 0.97);
+  --ui-modal-rim: rgba(255, 255, 255, 0.9);
   --ui-modal-fg: #1e293b;
   --ui-modal-muted: #475569;
 
@@ -73,9 +73,10 @@ body,
 }
 
 .pg-navbar {
-  background: rgba(255, 255, 255, 0.78) !important;
-  backdrop-filter: blur(20px) saturate(155%) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.92) !important;
   box-shadow: 0 8px 24px -8px rgba(14, 74, 140, 0.16) !important;
 }
 
@@ -110,7 +111,7 @@ body,
 .ws-moves-sub {
   color: #ffffff !important;
   font-weight: 800 !important;
-  text-shadow: 0 1px 4px rgba(6, 48, 72, 0.72) !important;
+  text-shadow: 0 1px 3px rgba(6, 24, 52, 0.92), 0 2px 10px rgba(6, 24, 52, 0.72) !important;
 }
 
 .pg-nav-link:hover {
@@ -131,12 +132,13 @@ body,
 .pg-hero-preview-card,
 .pg-overlay-card,
 .pg-info-card {
-  border: 1px solid rgba(255, 255, 255, 0.88) !important;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 250, 255, 0.82) 100%) !important;
-  backdrop-filter: blur(20px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.94) !important;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 250, 255, 0.94) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: #14264f !important;
   box-shadow:
-    0 18px 40px -12px rgba(14, 74, 140, 0.22),
+    0 14px 32px -10px rgba(14, 74, 140, 0.18),
     inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
 }
 
@@ -154,27 +156,27 @@ body,
 .pg-feature-tag,
 .pg-best-badge {
   border: 1px solid rgba(14, 165, 233, 0.22) !important;
-  background: rgba(240, 249, 255, 0.84) !important;
-  backdrop-filter: blur(12px) !important;
+  background: rgba(240, 249, 255, 0.95) !important;
+  backdrop-filter: none !important;
   color: #163161 !important;
   box-shadow: 0 4px 12px -4px rgba(14, 74, 140, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
 }
 
 .pg-quest-chip:hover {
-  background: rgba(224, 242, 254, 0.95) !important;
+  background: rgba(224, 242, 254, 0.98) !important;
   border-color: rgba(14, 165, 233, 0.48) !important;
 }
 
 .pg-icon-btn,
 .pg-cta-secondary,
 .pg-pill {
-  border: 1px solid rgba(255, 255, 255, 0.85) !important;
-  background: rgba(255, 255, 255, 0.84) !important;
-  backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: none !important;
   color: #14264f !important;
   font-weight: 800 !important;
-  box-shadow: 0 8px 18px -6px rgba(14, 74, 140, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
-  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, box-shadow 0.15s ease !important;
+  box-shadow: 0 8px 18px -6px rgba(14, 74, 140, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease !important;
 }
 
 .pg-pill.is-active {
@@ -197,10 +199,10 @@ body,
 }
 
 .pg-search-input {
-  border: 1px solid rgba(14, 165, 233, 0.26) !important;
-  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(14, 165, 233, 0.28) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
   color: #14264f !important;
-  backdrop-filter: blur(12px) !important;
+  backdrop-filter: none !important;
   box-shadow: 0 6px 16px -6px rgba(14, 74, 140, 0.14), inset 0 1px 2px rgba(14, 74, 140, 0.08) !important;
 }
 
@@ -248,7 +250,7 @@ body,
 
 /* 2.2 STACK TOWER — Twilight Frosted Marble & Coral Rose */
 .st-root {
-  --ui-cta-top: #ff7a9c; --ui-cta-mid: #f43f5e; --ui-cta-bot: #be123c; --ui-cta-glow: rgba(244, 63, 94, 0.5); --ui-cta-fg: #ffffff;
+  --ui-cta-top: #e11d48; --ui-cta-mid: #be123c; --ui-cta-bot: #9f1239; --ui-cta-glow: rgba(225, 29, 72, 0.48); --ui-cta-fg: #ffffff;
   --ui-glass-bg: rgba(255, 255, 255, 0.82); --ui-glass-bg-hover: rgba(255, 255, 255, 0.94); --ui-glass-rim: rgba(255, 255, 255, 0.88); --ui-glass-fg: #241f5e; --ui-glass-muted: #524b8a;
   --ui-accent-top: #818cf8; --ui-accent-bot: #4f46e5; --ui-accent-glow: rgba(79, 70, 229, 0.45); --ui-accent-fg: #ffffff;
   --ui-hud-bg: rgba(255, 255, 255, 0.82); --ui-hud-rim: rgba(255, 255, 255, 0.88); --ui-hud-fg: #241f5e;
@@ -338,7 +340,7 @@ body,
 .br-root {
   --ui-cta-top: #45f4ff; --ui-cta-mid: #06b6d4; --ui-cta-bot: #0284c7; --ui-cta-glow: rgba(6, 182, 212, 0.55); --ui-cta-fg: #031c26;
   --ui-glass-bg: rgba(28, 30, 88, 0.72); --ui-glass-bg-hover: rgba(40, 44, 116, 0.84); --ui-glass-rim: rgba(56, 232, 255, 0.34); --ui-glass-fg: #e0fcff; --ui-glass-muted: #a5d8ff;
-  --ui-accent-top: #fb4d99; --ui-accent-bot: #db2777; --ui-accent-glow: rgba(236, 72, 153, 0.52); --ui-accent-fg: #ffffff;
+  --ui-accent-top: #db2777; --ui-accent-bot: #9d174d; --ui-accent-glow: rgba(219, 39, 119, 0.52); --ui-accent-fg: #ffffff;
   --ui-hud-bg: rgba(26, 28, 86, 0.74); --ui-hud-rim: rgba(56, 232, 255, 0.32); --ui-hud-fg: #7df2ff;
   --ui-dock-bg: rgba(26, 28, 86, 0.74); --ui-dock-rim: rgba(56, 232, 255, 0.30); --ui-dock-fg: #d9fcff;
   --ui-dock-pri-top: #f43f8e; --ui-dock-pri-bot: #be185d; --ui-dock-pri-glow: rgba(244, 63, 142, 0.50); --ui-dock-pri-fg: #ffffff;
@@ -503,10 +505,10 @@ body,
 /* Merge 2048 grid scales comfortably up to 480px on widescreen — Bright Sunlit Cream-Pearl Glass! */
 .m2-board {
   max-width: min(92vw, 480px) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.88) !important;
-  background: rgba(255, 251, 238, 0.74) !important;
-  backdrop-filter: blur(18px) saturate(145%) !important;
-  box-shadow: 0 22px 48px -12px rgba(140, 72, 10, 0.26), inset 0 1.5px 0 rgba(255, 255, 255, 0.95) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.94) !important;
+  background: rgba(255, 251, 238, 0.92) !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 18px 40px -12px rgba(140, 72, 10, 0.24), inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
 }
 
 /* Remove ALL confining dark boxes around games that DO NOT need one! */
@@ -525,10 +527,10 @@ body,
 /* Flow Connect & Block Blast naturally need a grid tray: sleek frosted translucent glass! */
 .fc-board-frame {
   padding: 4px !important;
-  border: 1px solid rgba(110, 231, 183, 0.22) !important;
-  background: rgba(12, 18, 34, 0.48) !important;
-  backdrop-filter: blur(16px) !important;
-  box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+  background: rgba(12, 18, 36, 0.86) !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
 .bb-board-shell,
@@ -537,7 +539,7 @@ body,
   box-shadow: none !important;
 }
 
-/* Word Swipe: FREE the word grid from its opaque cream box! Floating frosted 3D tiles directly over the forest! */
+/* Word Swipe: FREE the word grid from its opaque cream box! Floating 3D tiles directly over the meadow! */
 .ws2-words {
   border: none !important;
   background: transparent !important;
@@ -552,25 +554,25 @@ body,
 }
 
 .ws2-letter-slot:not(.is-found) {
-  border: 1px solid rgba(255, 255, 255, 0.55) !important;
-  background: rgba(254, 252, 240, 0.68) !important;
-  backdrop-filter: blur(12px) !important;
-  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  background: rgba(254, 252, 240, 0.90) !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
 }
 
 .ws2-wheel-wrap {
-  border: 1px solid rgba(255, 255, 255, 0.45) !important;
-  background: rgba(254, 252, 240, 0.30) !important;
-  backdrop-filter: blur(20px) saturate(145%) !important;
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.36), inset 0 1.5px 0 rgba(255, 255, 255, 0.65) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
+  background: rgba(254, 252, 240, 0.42) !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.30), inset 0 1.5px 0 rgba(255, 255, 255, 0.72) !important;
 }
 
 .ws2-preview:not(:empty) {
-  border: 1px solid rgba(255, 255, 255, 0.55) !important;
-  background: rgba(254, 252, 240, 0.88) !important;
-  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  background: rgba(254, 252, 240, 0.96) !important;
+  backdrop-filter: none !important;
   color: #14532d !important;
-  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.32) !important;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.28) !important;
 }
 
 .ws2-wheel-node {
@@ -668,14 +670,15 @@ body,
   outline: none !important;
   border-radius: var(--ui-radius) !important;
   background: var(--ui-glass-bg) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-glass-fg) !important;
   font-weight: 800 !important;
   text-shadow: none !important;
   box-shadow:
-    0 8px 20px -6px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36) !important;
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease, box-shadow 0.14s ease !important;
+    0 6px 16px -5px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease !important;
 }
 
 :is(.bb-lobby-tile, .ws-lobby-tile, .tm-lobby-tile) :is(span, .bb-lobby-tile-label, .ws-lobby-tile-label) {
@@ -764,18 +767,29 @@ body,
 :is(
   .br-home-progress, .cc-home-progress, .pj-home-progress,
   .cc-preview-canvas, .fm-logo-badge, .bp-logo-badge, .bp-logo,
-  .fc-logo-badge, .m2-logo-badge, .m2-logo, .ws2-logo-badge, .ws2-logo,
+  .fc-logo-badge, .m2-logo-badge, .ws2-logo-badge, .ws2-logo,
   .pj-logo, .st-logo, .bb-hero-board, .tm-hero-tiles, .ws-hero-showcase
 ) {
   border: 1px solid var(--ui-glass-rim) !important;
   outline: none !important;
   border-radius: var(--ui-radius) !important;
   background: var(--ui-glass-bg) !important;
-  backdrop-filter: blur(18px) saturate(145%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-glass-fg) !important;
   box-shadow:
-    0 14px 32px -10px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+    0 12px 26px -8px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Keep Merge 2048 hero emblem as a gleaming golden jewel tile! */
+.m2-logo {
+  border: 2px solid rgba(255, 255, 255, 0.72) !important;
+  border-radius: 22px !important;
+  background: linear-gradient(155deg, #fff5a8 0%, #fbbf24 45%, #d97706 100%) !important;
+  color: #3b1500 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+  box-shadow: 0 14px 30px -6px rgba(217, 119, 6, 0.58), inset 0 2px 0 rgba(255, 255, 255, 0.78) !important;
 }
 
 :is(.br-home-progress, .cc-home-progress, .pj-home-progress) :is(span, strong, div, p) {
@@ -806,11 +820,12 @@ body,
   outline: none !important;
   border-radius: var(--ui-radius) !important;
   background: var(--ui-hud-bg) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-hud-fg) !important;
   box-shadow:
-    0 8px 20px -6px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    0 6px 16px -5px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 :is(
@@ -839,9 +854,10 @@ body,
   outline: none !important;
   border-radius: var(--ui-radius) !important;
   background: var(--ui-glass-bg) !important;
-  backdrop-filter: blur(18px) saturate(145%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-glass-fg) !important;
-  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
 }
 
 .cc-goal-pill {
@@ -860,14 +876,23 @@ body,
   outline: none !important;
   border-radius: var(--ui-dock-radius) !important;
   background: var(--ui-dock-bg) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-dock-fg) !important;
   font-weight: 800 !important;
   text-shadow: none !important;
   box-shadow:
-    0 10px 24px -6px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease !important;
+    0 8px 18px -5px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
+}
+
+:is(
+  .br-dock-btn, .bp-dock-btn, .cc-dock-btn, .fc-dock-btn, .fm-dock-btn,
+  .m2-dock-btn, .pj-dock-btn, .tm-dock-btn, .ws-dock-btn, .ws2-dock-btn
+):disabled {
+  opacity: 0.72 !important;
+  filter: saturate(0.55);
 }
 
 :is(
@@ -898,10 +923,11 @@ body,
 :is(.cc-toast, .fm-toast, .fc-toast, .br-toast, .bp-toast, .pj-toast, .ws-toast, .bb-toast, .tm-toast, .ws2-toast) {
   border: 1px solid var(--ui-hud-rim) !important;
   background: var(--ui-hud-bg) !important;
-  backdrop-filter: blur(18px) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-hud-fg) !important;
   font-weight: 800 !important;
-  box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 12px 26px -6px rgba(0, 0, 0, 0.36) !important;
 }
 
 /* Merge 2048 warm sunlit cream recessed tile slots */
@@ -923,8 +949,15 @@ body,
   .fc-modal-backdrop, .fm-modal-backdrop, .m2-modal-backdrop, .pj-modal-backdrop,
   .st-modal-backdrop, .tm-modal-backdrop, .tm-overlay, .ws-modal-backdrop, .ws2-modal-backdrop
 ) {
-  background: rgba(6, 8, 18, 0.68) !important;
-  backdrop-filter: blur(10px) !important;
+  background: rgba(6, 10, 24, 0.72) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: pg-scrim-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pg-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 :is(
@@ -935,17 +968,18 @@ body,
   outline: none !important;
   border-radius: var(--ui-modal-radius) !important;
   background: var(--ui-modal-bg) !important;
-  backdrop-filter: blur(26px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   color: var(--ui-modal-fg) !important;
   box-shadow:
-    0 32px 72px -12px rgba(2, 4, 14, 0.62),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.34) !important;
-  animation: pg-sheet-pop 0.24s cubic-bezier(0.22, 1.25, 0.36, 1) both !important;
+    0 24px 56px -10px rgba(2, 4, 14, 0.56),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45) !important;
+  animation: pg-sheet-pop 0.28s cubic-bezier(0.22, 1.18, 0.36, 1) both !important;
 }
 
 @keyframes pg-sheet-pop {
-  from { opacity: 0; transform: translateY(14px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 :is(
@@ -1051,4 +1085,157 @@ body,
   background: linear-gradient(155deg, var(--ui-cta-top) 0%, var(--ui-cta-bot) 100%) !important;
   color: var(--ui-cta-fg) !important;
   box-shadow: 0 8px 18px -5px var(--ui-cta-glow), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+}
+
+/* ==========================================================================
+   7. READABILITY PASS — every button / chip / badge text >= WCAG contrast.
+   Bright fills (yellow, orange, lime, cyan, sky) get deep-ink text; deep
+   fills (pink, purple, red) get white text. Same vibrant look, readable.
+   ========================================================================== */
+
+/* Retire the faux "gloss bar" stripe on CTAs */
+[class*="-play-cta"]::before,
+[class*="-play-cta"]::after { display: none !important; }
+
+/* Children of CTAs/chips always follow the button's ink colour */
+:is([class*="-play-cta"], [class*="-btn-primary"]) :is(span, small, strong, em, div, b) {
+  color: inherit !important;
+  text-shadow: inherit !important;
+  opacity: 1 !important;
+}
+
+/* Subtitles / notes floating on art: dark halo so they read on any sky */
+:is(
+  .bb-logo-sub, .br-sub, .bp-sub, .cc-subtitle, .fc-subtitle,
+  .fm-subtitle, .m2-sub, .pj-sub, .st-sub, .tm-sub, .ws-logo-sub, .ws2-sub
+),
+[class*="diff-note"],
+.fm-diff-desc {
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(6, 24, 52, 0.92), 0 2px 14px rgba(6, 24, 52, 0.72), 0 0 2px rgba(6, 24, 52, 0.9) !important;
+}
+
+/* FREE / AD corner badges (all games) */
+[class*="badge"].is-free { background: linear-gradient(155deg, #15a34a, #166534) !important; color: #ffffff !important; }
+[class*="badge"].is-ad { background: linear-gradient(155deg, #ea580c, #b83a06) !important; color: #ffffff !important; }
+
+/* Active level-page tabs */
+[class*="page-tab"].is-active {
+  background: linear-gradient(155deg, #d6246e, #c2410c) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Active theme / level rows: text must follow the highlighted pill, never the muted modal ink */
+:root :is(
+  .cc-theme-opt, .fm-theme-opt, .br-theme-opt, .bp-theme-opt, .fc-theme-opt,
+  .m2-theme-opt, .pj-theme-opt, .st-theme-opt, .tm-theme-opt, .ws-theme-opt, .ws2-theme-opt,
+  .bb-theme-card, .tm-theme-card, .ws-theme-card,
+  .cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell
+):is(.active, .is-active, .is-selected, .cleared) :is(strong, span, div, small, p, b) {
+  color: var(--ui-cta-fg) !important;
+  text-shadow: none !important;
+}
+
+/* Stack Tower difficulty tag sits inside a light HUD pill */
+.st-hud-pill .st-diff-tag, .st-hud-pill .st-diff-tag * {
+  color: #ffffff !important;
+  background-image: linear-gradient(155deg, #c026d3, #6d28d9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Hub genre tags */
+.pg-genre-tag { background: linear-gradient(150deg, #0284c7 0%, #075985 100%) !important; }
+
+/* Word Swipe wheel letters: deeper green so white letters read */
+.ws2-wheel-node { background: linear-gradient(155deg, #15803d 0%, #14532d 100%) !important; }
+
+/* ---- Per-game ink fixes -------------------------------------------------- */
+
+/* Critter Crush: orange HUD/hammer pills use deep ink */
+.cc-root { --ui-dock-pri-fg: #2b1400; --ui-dock-pri-top: #ffd24a; --ui-dock-pri-bot: #ff9a1f; }
+.cc-root[data-theme='ocean'] { --ui-dock-pri-top: #67e8f9; --ui-dock-pri-bot: #22d3ee; --ui-dock-pri-fg: #03222e; --ui-accent-top: #e11d48; --ui-accent-bot: #9f1239; }
+.cc-root[data-theme='candy'] { --ui-dock-pri-top: #ff9ccb; --ui-dock-pri-bot: #f472b6; --ui-dock-pri-fg: #4a0426; --ui-accent-top: #5eead4; --ui-accent-bot: #2dd4bf; --ui-accent-fg: #042f2e; }
+.cc-root[data-theme='pets'] { --ui-dock-pri-top: #f9a8d4; --ui-dock-pri-bot: #f472b6; --ui-dock-pri-fg: #4a0426; --ui-accent-top: #f9a8d4; --ui-accent-bot: #f472b6; --ui-accent-fg: #4a0426; }
+.cc-root[data-theme='space'] { --ui-dock-pri-top: #7dd3fc; --ui-dock-pri-bot: #38bdf8; --ui-dock-pri-fg: #06243a; }
+
+/* Fruit Merge: tangerine CTA + lime accent with deep ink */
+.fm-root {
+  --ui-cta-top: #ffc266; --ui-cta-mid: #ff9a2e; --ui-cta-bot: #f97316; --ui-cta-fg: #2b1100;
+  --ui-accent-top: #a3f0b5; --ui-accent-bot: #4ade80; --ui-accent-fg: #052e16;
+  --ui-dock-pri-top: #ffc266; --ui-dock-pri-bot: #f97316; --ui-dock-pri-fg: #2b1100;
+}
+
+/* Merge 2048 amber accent */
+.m2-root { --ui-accent-top: #ffe27a; --ui-accent-bot: #fbbf24; --ui-accent-fg: #2b1400; }
+
+/* Water Sort: bright aqua CTA / orange accent with ink */
+.ws-root {
+  --ui-cta-top: #7af2ff; --ui-cta-mid: #2fd8f0; --ui-cta-bot: #0eb5d6; --ui-cta-fg: #04303c;
+  --ui-accent-top: #ffc08a; --ui-accent-bot: #ff9a4d; --ui-accent-fg: #3a1500;
+  --ui-dock-pri-top: #7af2ff; --ui-dock-pri-bot: #0eb5d6; --ui-dock-pri-fg: #04303c;
+}
+
+/* Block Blast: sky accent with ink */
+.bb-root { --ui-accent-top: #9ddcff; --ui-accent-bot: #45b8f5; --ui-accent-fg: #06243f; }
+
+/* Tile Match: mint CTA, rose accent */
+.tm-root {
+  --ui-cta-top: #8cf0c4; --ui-cta-mid: #3fd69a; --ui-cta-bot: #17b87c; --ui-cta-fg: #03281b;
+  --ui-accent-top: #ffb3d9; --ui-accent-bot: #f472b6; --ui-accent-fg: #4a0426;
+  --ui-dock-pri-top: #8cf0c4; --ui-dock-pri-bot: #17b87c; --ui-dock-pri-fg: #03281b;
+}
+
+/* Bubble Pop: deep hot-pink CTA (white text), sky accent with ink */
+.bp-root {
+  --ui-cta-top: #e8338a; --ui-cta-mid: #d41f78; --ui-cta-bot: #a8135a; --ui-cta-fg: #ffffff;
+  --ui-accent-top: #9ddcff; --ui-accent-bot: #45b8f5; --ui-accent-fg: #06243f;
+  --ui-dock-pri-top: #9ddcff; --ui-dock-pri-bot: #45b8f5; --ui-dock-pri-fg: #06243f;
+}
+
+/* Word Swipe: leaf-green accent/dock with ink */
+.ws2-root {
+  --ui-accent-top: #9bf0b0; --ui-accent-bot: #4ade80; --ui-accent-fg: #052e16;
+  --ui-dock-pri-top: #9bf0b0; --ui-dock-pri-bot: #4ade80; --ui-dock-pri-fg: #052e16;
+}
+
+/* Flow Connect (dark neon): mint accent with ink */
+.fc-root { --ui-accent-top: #6ee7b7; --ui-accent-bot: #34d399; --ui-accent-fg: #02261c; --ui-dock-pri-top: #6ee7b7; --ui-dock-pri-bot: #34d399; --ui-dock-pri-fg: #02261c; }
+
+/* Ink-on-bright CTAs read better with a soft light under-shadow than a dark one */
+:is(.fm-root, .ws-root, .tm-root, .m2-root, .pj-root, .bb-root, .ws2-root, .fc-root, .br-root) :is([class*="-play-cta"], [class*="-btn-primary"]) {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+}
+
+/* ---- Final readability touch-ups ---- */
+.cc-root { --ui-cta-top: #1c9c49; --ui-cta-mid: #15803d; --ui-cta-bot: #166534; }
+.pg-cta-primary, .pg-nav-play-btn, .pg-play-cta { background: linear-gradient(155deg, #16a34a 0%, #15803d 55%, #166534 100%) !important; }
+.fm-root [style*="255, 212, 59"], .fm-root [style*="#ffd43b"] { color: #78350f !important; }
+.pj-badge, .ws-dock-badge { background: linear-gradient(155deg, #ea580c, #b83a06) !important; color: #ffffff !important; }
+.pj-lvl-pill .pj-lvl-badge { background: linear-gradient(155deg, #dc2626, #991b1b) !important; color: #ffffff !important; }
+.cc-combo-pill { background: linear-gradient(155deg, #dc2626, #991b1b) !important; color: #ffffff !important; }
+.pj-title { text-shadow: 0 2px 4px rgba(6, 24, 52, 0.85), 0 3px 16px rgba(6, 24, 52, 0.6) !important; }
+
+/* Raise dark-theme glass opacity so zero-blur surfaces stay rich & crisp */
+.br-root { --ui-glass-bg: rgba(24, 28, 82, 0.90); --ui-hud-bg: rgba(24, 28, 82, 0.90); --ui-dock-bg: rgba(24, 28, 82, 0.90); --ui-modal-bg: rgba(20, 24, 72, 0.97); }
+.fc-root { --ui-glass-bg: rgba(20, 32, 76, 0.90); --ui-hud-bg: rgba(20, 32, 76, 0.90); --ui-dock-bg: rgba(20, 32, 76, 0.90); --ui-modal-bg: rgba(18, 28, 68, 0.97); }
+.cc-root[data-theme='space'] { --ui-glass-bg: rgba(30, 22, 86, 0.90); --ui-hud-bg: rgba(30, 22, 86, 0.90); --ui-dock-bg: rgba(30, 22, 86, 0.90); --ui-modal-bg: rgba(24, 18, 72, 0.97); }
+.cc-root[data-theme='gems'] { --ui-glass-bg: rgba(58, 20, 98, 0.90); --ui-hud-bg: rgba(58, 20, 98, 0.90); --ui-dock-bg: rgba(58, 20, 98, 0.90); --ui-modal-bg: rgba(48, 16, 84, 0.97); }
+
+/* Keep bright sunlit game glass panels opaque-satin so they never blur-stall or wash out */
+.pj-root, .st-root, .cc-root, .bb-root, .tm-root, .ws-root, .bp-root, .fm-root, .ws2-root, .m2-root {
+  --ui-glass-bg: rgba(255, 254, 250, 0.93);
+  --ui-hud-bg: rgba(255, 254, 250, 0.93);
+  --ui-dock-bg: rgba(255, 254, 250, 0.93);
+  --ui-modal-bg: rgba(255, 254, 250, 0.98);
+}
+
+/* iOS-smooth GPU-composited spring feel on every interactive control */
+:is(
+  [class*="-play-cta"], [class*="-btn-primary"], [class*="-btn-sec"], [class*="-btn-secondary"],
+  [class*="-dock-btn"], [class*="-icon-btn"], [class*="-diff-pill"], [class*="-theme-opt"],
+  [class*="-lvl-cell"], [class*="-lobby-tile"], .pg-card, .pg-cta-primary, .pg-pill
+) {
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
 }

@@ -654,12 +654,14 @@ export function drawBackground(
       ctx.fill();
       ctx.restore();
     } else if (theme.particleType === 'fireflies') {
-      ctx.shadowColor = theme.particleColor;
-      ctx.shadowBlur = 10;
+      ctx.fillStyle = `${theme.particleColor}44`;
+      ctx.beginPath();
+      ctx.arc(x, y, m.size * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.particleColor;
       ctx.beginPath();
       ctx.arc(x, y, m.size * 0.55, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
     } else if (theme.particleType === 'sparkles') {
       // Twinkling 4-point pastel fairy stars
       const r = m.size * 1.15;
@@ -1208,19 +1210,22 @@ function drawStaticBottle(
 
   ctx.save();
 
-  // Outer glow for selected, hinted, or solved bottles
+  // Outer luminous halo for selected, hinted, or solved bottles (fast stroked aura — ZERO shadowBlur!)
   const isHintFrom = state.hintMove?.from === index;
   const isHintTo = state.hintMove?.to === index;
   if (isSelected || solved || isHintFrom || isHintTo) {
     const glowPulse = 0.5 + 0.5 * Math.sin(state.timeSec * 6.5);
-    ctx.shadowColor = isSelected
+    const haloColor = isSelected
       ? isLightBg
-        ? 'rgba(14, 165, 233, 0.72)'
-        : 'rgba(56, 189, 248, 0.92)'
+        ? `rgba(14, 165, 233, ${0.28 + glowPulse * 0.16})`
+        : `rgba(56, 189, 248, ${0.34 + glowPulse * 0.18})`
       : isHintFrom || isHintTo
-        ? 'rgba(245, 158, 11, 0.8)'
-        : 'rgba(34, 197, 94, 0.5)';
-    ctx.shadowBlur = isSelected ? 24 + glowPulse * 10 : isHintFrom || isHintTo ? 24 : 16;
+        ? `rgba(245, 158, 11, ${0.32 + glowPulse * 0.16})`
+        : 'rgba(34, 197, 94, 0.28)';
+    traceBottlePath(ctx, state.bottleShape, x, y, w, h, -2);
+    ctx.strokeStyle = haloColor;
+    ctx.lineWidth = isSelected ? 9 : 7;
+    ctx.stroke();
   }
 
   // Bottle interior backdrop (deep translucent royal alchemy glass so bright potions pop!)
@@ -1229,7 +1234,6 @@ function drawStaticBottle(
     ? 'rgba(255, 255, 255, 0.42)'
     : 'rgba(12, 16, 52, 0.62)';
   ctx.fill();
-  ctx.shadowBlur = 0;
 
   // Clipped liquid inside bottle
   ctx.save();

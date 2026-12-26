@@ -22,9 +22,9 @@ interface DiffSpec {
 }
 
 const DIFFICULTIES: readonly DiffSpec[] = [
-  { id: 'chill', label: 'Chill', desc: '8 starting balls • Explosive chains', startBalls: 8, hpMult: 0.78, ballSpeed: 620, extraOrbChance: 0.55 },
-  { id: 'arcade', label: 'Arcade', desc: '6 starting balls • Bombs & Lasers', startBalls: 6, hpMult: 1.0, ballSpeed: 680, extraOrbChance: 0.42 },
-  { id: 'extreme', label: 'Extreme', desc: 'Hyper plasma • Armored Boss Waves', startBalls: 5, hpMult: 1.35, ballSpeed: 760, extraOrbChance: 0.45 },
+  { id: 'chill', label: 'Chill', desc: '7 starting balls • Explosive chains', startBalls: 7, hpMult: 0.85, ballSpeed: 620, extraOrbChance: 0.55 },
+  { id: 'arcade', label: 'Arcade', desc: '5 starting balls • Bombs & Lasers', startBalls: 5, hpMult: 1.2, ballSpeed: 680, extraOrbChance: 0.42 },
+  { id: 'extreme', label: 'Extreme', desc: 'Hyper plasma • Armored Boss Waves', startBalls: 4, hpMult: 1.6, ballSpeed: 760, extraOrbChance: 0.45 },
 ];
 
 const WAVE_PATTERNS: readonly number[][] = [
@@ -1532,27 +1532,26 @@ export class BrickBreakerEngine {
       }
     }
 
-    // 1. Grounded neon contact glow & deep 3D cast drop shadow
-    ctx.save();
-    ctx.shadowColor = pal.glow;
-    ctx.shadowBlur = br.kind !== 'normal' ? 18 : 11;
-    ctx.fillStyle = 'rgba(4, 2, 18, 0.72)';
-    this.traceBrickShape(ctx, shape, x, y + depth + 2, bw, bh);
+    // 1. Fast grounded neon contact glow & deep 3D cast drop shadow (ZERO per-brick ctx.shadowBlur!)
+    if (br.kind !== 'normal') {
+      ctx.fillStyle = `${pal.glow}38`;
+      this.traceBrickShape(ctx, shape, x - 2.5, y - 1, bw + 5, bh + depth + 4);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(4, 2, 18, 0.56)';
+    this.traceBrickShape(ctx, shape, x + 1, y + depth + 3, bw, bh);
     ctx.fill();
-    ctx.restore();
 
-    // 2. TRUE 3D EXTRUDED BOTTOM & SIDE DEPTH WALL (thick tangible 3D block height!)
+    // 2. TRUE 3D EXTRUDED BOTTOM & SIDE DEPTH WALL (2 fast passes instead of 6-step loop!)
     const sideGrad = ctx.createLinearGradient(x, y + bh * 0.4, x + bw, y + bh + depth);
     sideGrad.addColorStop(0, pal.side);
     sideGrad.addColorStop(0.5, pal.base);
     sideGrad.addColorStop(1, pal.outline);
     ctx.fillStyle = sideGrad;
-    // Bridge vertical side walls cleanly between top deck and bottom extrusion
-    const sideStep = Math.ceil(depth);
-    for (let d = sideStep; d >= 1; d -= 2) {
-      this.traceBrickShape(ctx, shape, x, y + d, bw, bh);
-      ctx.fill();
-    }
+    this.traceBrickShape(ctx, shape, x, y + depth, bw, bh);
+    ctx.fill();
+    this.traceBrickShape(ctx, shape, x, y + depth * 0.5, bw, bh);
+    ctx.fill();
     // Crisp dark base contour + glossy specular bevel line along lower extrusion wall
     ctx.strokeStyle = pal.outline;
     ctx.lineWidth = 1.5;
@@ -2244,9 +2243,13 @@ export class BrickBreakerEngine {
       ctx.globalAlpha = alpha;
       ctx.translate(pb.x, pb.y);
       ctx.scale(sc, sc);
+      ctx.fillStyle = pb.pal.glow;
+      ctx.globalAlpha = alpha * 0.42;
+      ctx.beginPath();
+      ctx.roundRect(-pb.bw * 0.62, -pb.bh * 0.62, pb.bw * 1.24, pb.bh * 1.24, 10);
+      ctx.fill();
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = pb.pal.glow;
-      ctx.shadowBlur = 22;
       ctx.beginPath();
       ctx.roundRect(-pb.bw / 2, -pb.bh / 2, pb.bw, pb.bh, 8);
       ctx.fill();
@@ -2308,8 +2311,9 @@ export class BrickBreakerEngine {
       const laserCol = this.fireVolleyArmed || this.overdriveActive ? '#ffd400' : '#00f5ff';
       ctx.setLineDash([7, 7]);
       ctx.lineDashOffset = -this.animTime * 48;
-      ctx.shadowColor = laserCol;
-      ctx.shadowBlur = 10;
+      ctx.strokeStyle = `${laserCol}44`;
+      ctx.lineWidth = 6.5;
+      ctx.stroke(aimPath);
       ctx.strokeStyle = laserCol;
       ctx.lineWidth = 2.8;
       ctx.stroke(aimPath);
@@ -2436,22 +2440,22 @@ export class BrickBreakerEngine {
       this.draw3DPlasmaBall(ctx, b.x, b.y, b.fire ? 7.6 : 6.8, b.fire);
     }
 
-    // 8. Blinding Plasma Laser Beams!
+    // 8. Blinding Plasma Laser Beams (fast layered bloom — ZERO shadowBlur!)
     for (const ls of this.lasers) {
       const t = ls.life / ls.maxLife;
       const alpha = Math.max(0, 1 - t);
       ctx.save();
-      ctx.globalAlpha = alpha;
       ctx.lineCap = 'round';
-      ctx.shadowColor = ls.color;
-      ctx.shadowBlur = 22;
+      ctx.globalAlpha = alpha * 0.34;
       ctx.strokeStyle = ls.color;
-      ctx.lineWidth = Math.max(4, ls.width * (1 - t * 0.55));
+      ctx.lineWidth = Math.max(8, ls.width * 2.1 * (1 - t * 0.55));
       ctx.beginPath();
       ctx.moveTo(ls.x1, ls.y1);
       ctx.lineTo(ls.x2, ls.y2);
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = Math.max(4, ls.width * (1 - t * 0.55));
+      ctx.stroke();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(2, ls.width * 0.36 * (1 - t * 0.4));
       ctx.stroke();

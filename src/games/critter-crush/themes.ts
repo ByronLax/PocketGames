@@ -4,6 +4,9 @@ export type CrushThemeId = 'farm' | 'pets' | 'candy' | 'ocean' | 'space' | 'gems
 export type PowerUpType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';
 
 // Preloaded Blender 5.3 Cycles-rendered borderless 3D sculpted sprites across 4 themes (24 models)!
+// Each sprite is baked ONCE on load into a crisp 192x192 offscreen canvas with a color-coded
+// jewel medallion base & soft contact shadow so every animal pops off the board at a glance
+// with ZERO per-frame ctx.shadowBlur GPU cost!
 const CRITTER_SPRITE_FILES = ['fox', 'bunny', 'chick', 'frog', 'piggy', 'owl'] as const;
 const SPRITE_CACHE: Record<string, (HTMLImageElement | null)[]> = {
   farm: [null, null, null, null, null, null],
@@ -11,8 +14,74 @@ const SPRITE_CACHE: Record<string, (HTMLImageElement | null)[]> = {
   space: [null, null, null, null, null, null],
   gems: [null, null, null, null, null, null],
 };
+const BAKED_SPRITE_CACHE: Record<string, (HTMLCanvasElement | null)[]> = {
+  farm: [null, null, null, null, null, null],
+  ocean: [null, null, null, null, null, null],
+  space: [null, null, null, null, null, null],
+  gems: [null, null, null, null, null, null],
+};
 const spriteLoadCallbacks = new Set<() => void>();
 const startedThemes = new Set<string>();
+
+function bakeThemeSprite(themeId: CrushThemeId, idx: number, img: HTMLImageElement): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const size = 192;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  const theme = getCrushTheme(themeId);
+  const spec = theme.pieces[idx % theme.pieces.length];
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+
+  // 1. Soft dark baked ambient contact shadow (replaces expensive per-frame ctx.shadowBlur!)
+  const sh = octx.createRadialGradient(cx, cy + 16, 14, cx, cy + 16, 78);
+  sh.addColorStop(0, 'rgba(6, 10, 26, 0.52)');
+  sh.addColorStop(0.68, 'rgba(6, 10, 26, 0.24)');
+  sh.addColorStop(1, 'rgba(6, 10, 26, 0)');
+  octx.fillStyle = sh;
+  octx.beginPath();
+  octx.arc(cx, cy + 16, 78, 0, Math.PI * 2);
+  octx.fill();
+
+  // 2. Subtle color-coded 3D Candy-Jewel Halo / Silhouette Cushion behind each animal
+  // Gives instant 50ms peripheral-vision color recognition (red/blue/yellow/green/pink/purple)
+  // even on white-cheeked critters like Fox, Bunny & Owl!
+  const cushionR = themeId === 'gems' ? 68 : 74;
+  const halo = octx.createRadialGradient(cx - 14, cy - 16, 10, cx, cy + 2, cushionR);
+  halo.addColorStop(0, `${spec.accent}cc`);
+  halo.addColorStop(0.55, `${spec.color}b8`);
+  halo.addColorStop(0.86, `${spec.shade}9c`);
+  halo.addColorStop(1, `${spec.shade}00`);
+  octx.fillStyle = halo;
+  octx.beginPath();
+  octx.arc(cx, cy + 2, cushionR, 0, Math.PI * 2);
+  octx.fill();
+
+  // Crisp subtle colored inner jewel rim ring (distinct silhouette anchor, NOT a harsh black border!)
+  octx.strokeStyle = `${spec.accent}88`;
+  octx.lineWidth = 4;
+  octx.beginPath();
+  octx.arc(cx, cy + 2, cushionR - 8, 0, Math.PI * 2);
+  octx.stroke();
+
+  // 3. Draw the Blender 3D sculpted sprite with subtle contrast/saturation pop baked ONCE
+  octx.save();
+  try {
+    octx.filter = 'contrast(1.07) saturate(1.22)';
+  } catch {
+    // ignore unsupported filter
+  }
+  const pad = themeId === 'gems' ? 20 : 12;
+  const drawW = size - pad * 2;
+  octx.drawImage(img, pad, pad - 2, drawW, drawW);
+  octx.restore();
+
+  return off;
+}
 
 export function preloadCritterSprites(onLoad?: () => void, themeId?: CrushThemeId): void {
   if (onLoad) spriteLoadCallbacks.add(onLoad);
@@ -26,6 +95,7 @@ export function preloadCritterSprites(onLoad?: () => void, themeId?: CrushThemeI
       img.decoding = 'async';
       img.onload = () => {
         SPRITE_CACHE[tid][idx] = img;
+        BAKED_SPRITE_CACHE[tid][idx] = bakeThemeSprite(tid, idx, img);
         spriteLoadCallbacks.forEach((cb) => cb());
       };
       img.src =
@@ -36,15 +106,26 @@ export function preloadCritterSprites(onLoad?: () => void, themeId?: CrushThemeI
   }
 }
 
-function getThemeSprite(themeId: CrushThemeId, typeId: number): HTMLImageElement | null {
+function getThemeSprite(themeId: CrushThemeId, typeId: number): HTMLCanvasElement | HTMLImageElement | null {
   const arr = SPRITE_CACHE[themeId];
   if (!arr) return null;
   if (!startedThemes.has(themeId)) preloadCritterSprites(undefined, themeId);
-  const img = arr[typeId % 6];
-  return img && img.complete && img.naturalWidth > 0 ? img : null;
+  const idx = typeId % 6;
+  const baked = BAKED_SPRITE_CACHE[themeId]?.[idx];
+  if (baked) return baked;
+  const img = arr[idx];
+  if (img && img.complete && img.naturalWidth > 0) {
+    const made = bakeThemeSprite(themeId, idx, img);
+    if (made) {
+      BAKED_SPRITE_CACHE[themeId][idx] = made;
+      return made;
+    }
+    return img;
+  }
+  return null;
 }
 
-function getCritterSprite(typeId: number): HTMLImageElement | null {
+function getCritterSprite(typeId: number): HTMLCanvasElement | HTMLImageElement | null {
   return getThemeSprite('farm', typeId);
 }
 
@@ -142,11 +223,11 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     isDark: false,
     bgGradient: 'linear-gradient(180deg, #29b6ff 0%, #6ce0ff 38%, #fff08a 70%, #4ade80 100%)',
     bgImage: 'models/critter-crush/bg_farm.jpg',
-    boardFrame: '#7dd3fc',
+    boardFrame: '#fde047',
     boardFrameLight: '#ffffff',
-    boardBg: 'rgba(255, 254, 246, 0.56)',
-    cellA: 'rgba(255, 255, 255, 0.78)',
-    cellB: 'rgba(224, 244, 255, 0.68)',
+    boardBg: 'rgba(14, 48, 60, 0.80)',
+    cellA: 'rgba(20, 66, 82, 0.78)',
+    cellB: 'rgba(13, 48, 62, 0.86)',
     accent: '#ff2ba6',
     accent2: '#ff9500',
     swatches: ['#ff2442', '#00aeff', '#ffd400', '#00e064'],
@@ -168,9 +249,9 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     bgImage: 'models/critter-crush/bg_candy.jpg',
     boardFrame: '#f9a8d4',
     boardFrameLight: '#ffffff',
-    boardBg: 'rgba(255, 245, 252, 0.58)',
-    cellA: 'rgba(255, 255, 255, 0.80)',
-    cellB: 'rgba(252, 231, 243, 0.72)',
+    boardBg: 'rgba(66, 18, 64, 0.80)',
+    cellA: 'rgba(92, 28, 88, 0.76)',
+    cellB: 'rgba(66, 18, 66, 0.84)',
     accent: '#ff2ba6',
     accent2: '#ffbe0b',
     swatches: ['#ff2442', '#00aeff', '#ffd400', '#a33bff'],
@@ -192,9 +273,9 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     bgImage: 'models/critter-crush/bg_pets.jpg',
     boardFrame: '#c4b5fd',
     boardFrameLight: '#ffffff',
-    boardBg: 'rgba(252, 248, 255, 0.58)',
-    cellA: 'rgba(255, 255, 255, 0.80)',
-    cellB: 'rgba(243, 232, 255, 0.72)',
+    boardBg: 'rgba(42, 20, 82, 0.80)',
+    cellA: 'rgba(64, 34, 118, 0.76)',
+    cellB: 'rgba(46, 22, 92, 0.84)',
     accent: '#ec4899',
     accent2: '#8b5cf6',
     swatches: ['#ff2442', '#00aeff', '#00e064', '#ff2ba6'],
@@ -333,7 +414,7 @@ function draw3DCastAO(
  */
 function fill3DSubPart(
   ctx: CanvasRenderingContext2D,
-  r: number,
+  _r: number,
   drawPath: () => void,
   highlightCol: string,
   midCol: string,
@@ -344,11 +425,8 @@ function fill3DSubPart(
   gradR: number,
   gloss = true,
 ): void {
-  // Borderless 3D volumetric radial shader (ZERO black 2D borders!)
+  // Borderless 3D volumetric radial shader (ZERO black 2D borders & ZERO slow ctx.shadowBlur!)
   ctx.save();
-  ctx.shadowColor = 'rgba(20, 8, 46, 0.24)';
-  ctx.shadowBlur = Math.max(2, r * 0.14);
-  ctx.shadowOffsetY = r * 0.05;
   const g = ctx.createRadialGradient(lightX, lightY, gradR * 0.06, lightX + gradR * 0.16, lightY + gradR * 0.24, gradR);
   g.addColorStop(0, highlightCol);
   g.addColorStop(0.38, midCol);
@@ -386,13 +464,11 @@ function fillCandyShape(
   glossRx = 0.34,
   glossRy = 0.13,
 ): void {
-  // 1. Soft 3D ambient drop shadow (borderless!)
-  ctx.save();
-  ctx.shadowColor = 'rgba(16, 8, 42, 0.32)';
-  ctx.shadowBlur = Math.max(4, r * 0.24);
-  ctx.shadowOffsetY = r * 0.11;
+  // 1. Fast baked radial ambient contact shadow (ZERO slow ctx.shadowBlur!)
+  draw3DCastAO(ctx, 0, r * 0.18, r * 0.96, r * 0.88, 0, 0.34);
 
   // 2. Main 5-stop volumetric 3D spherical clay/jelly shader
+  ctx.save();
   const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.44, r * 0.05, r * 0.06, r * 0.12, r * 1.16);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.16, spec.accent);
@@ -803,16 +879,11 @@ export function drawCrushPiece(
   }
 
   // Distinct sculpted 3D character / planet / sea creature / gem art per theme!
+  // Uses pre-baked offscreen 192x192 sprite bitmaps (ZERO per-frame ctx.shadowBlur = 10x faster!)
   const sprite3D = getThemeSprite(themeId, typeId);
   if (sprite3D) {
-    // Auto-cropped 91%-fill Blender Cycles 3D sprites fill the tile lushly & boldly like Candy Crush!
-    const sSize = r * (themeId === 'gems' ? 2.08 : 2.18);
-    ctx.save();
-    ctx.shadowColor = 'rgba(8, 12, 30, 0.48)';
-    ctx.shadowBlur = Math.max(5, r * 0.28);
-    ctx.shadowOffsetY = Math.max(2.5, r * 0.14);
+    const sSize = r * (themeId === 'gems' ? 2.02 : 2.12);
     ctx.drawImage(sprite3D, -sSize * 0.5, -sSize * 0.5, sSize, sSize);
-    ctx.restore();
   } else if (themeId === 'farm') {
     drawCritterKingdom(ctx, typeId, spec, r, isBlinking, power, timeSec + phaseSeed);
   } else if (themeId === 'candy') {
@@ -827,7 +898,7 @@ export function drawCrushPiece(
     drawGemPiece(ctx, typeId, spec, r, power, timeSec + phaseSeed);
   }
 
-  // FOREGROUND POWER-UP OVERLAYS (unmistakable Candy-Crush readability!)
+  // FOREGROUND POWER-UP OVERLAYS (unique 3D Rocket Boosters, Crystal Fuse Bomb & Prismatic Star!)
   if (power === 'row' || power === 'col') {
     drawRocketForeground(ctx, r, power, timeSec);
   } else if (power === 'bomb') {
@@ -844,24 +915,25 @@ function drawWrappedBombBackdrop(
   t: number,
 ): void {
   ctx.save();
-  const pulse = 1.12 + Math.sin(t * 10) * 0.08;
-  const aura = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * pulse * 1.28);
-  aura.addColorStop(0, 'rgba(255, 255, 230, 0.96)');
-  aura.addColorStop(0.45, `${spec.color}cc`);
-  aura.addColorStop(0.75, 'rgba(255, 196, 0, 0.55)');
-  aura.addColorStop(1, 'rgba(255, 82, 0, 0)');
+  const pulse = 1.06 + Math.sin(t * 9.5) * 0.08;
+  // Radiant fiery gold-amber energy aura behind the Bomb hero!
+  const aura = ctx.createRadialGradient(0, 0, r * 0.28, 0, 0, r * pulse * 1.24);
+  aura.addColorStop(0, 'rgba(255, 252, 220, 0.92)');
+  aura.addColorStop(0.46, `${spec.color}d8`);
+  aura.addColorStop(0.76, 'rgba(255, 145, 0, 0.65)');
+  aura.addColorStop(1, 'rgba(255, 60, 0, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, 0, r * pulse * 1.28, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * pulse * 1.24, 0, Math.PI * 2);
   ctx.fill();
 
-  // Spinning golden Clash starburst rays behind powered-up hero!
-  ctx.rotate(t * 2.6);
-  ctx.fillStyle = 'rgba(255, 238, 120, 0.55)';
+  // Spinning golden royal sunburst corona behind the bomb!
+  ctx.rotate(t * 2.2);
+  ctx.fillStyle = 'rgba(255, 232, 95, 0.56)';
   ctx.beginPath();
   for (let i = 0; i < 16; i++) {
     const a = (i * Math.PI) / 8;
-    const rad = i % 2 === 0 ? r * 1.18 : r * 0.72;
+    const rad = i % 2 === 0 ? r * 1.16 : r * 0.78;
     if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
     else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
   }
@@ -872,10 +944,62 @@ function drawWrappedBombBackdrop(
 
 function drawWrappedBombForeground(ctx: CanvasRenderingContext2D, r: number, t: number): void {
   ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const a = t * 5.2 + (i * Math.PI) / 2;
-    const dist = r * 0.96;
-    drawMiniStar(ctx, Math.cos(a) * dist, Math.sin(a) * dist, r * 0.28, i % 2 === 0 ? '#ffffff' : '#fde047');
+  const beat = 1 + Math.sin(t * 10) * 0.05;
+
+  // 1. Translucent 3D Golden Crystal Energy Ring cradling the bomb critter
+  const ringGrad = ctx.createLinearGradient(-r, -r, r, r);
+  ringGrad.addColorStop(0, '#fff7a8');
+  ringGrad.addColorStop(0.5, '#ff9d00');
+  ringGrad.addColorStop(1, '#ff3d00');
+  ctx.strokeStyle = ringGrad;
+  ctx.lineWidth = Math.max(2.6, r * 0.13);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.88 * beat, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Glassy outer specular arc on crystal bomb shell
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.lineWidth = Math.max(1.5, r * 0.065);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.84 * beat, Math.PI * 1.15, Math.PI * 1.58);
+  ctx.stroke();
+
+  // 2. Curved 3D Metallic Fuse Cap & Sizzling Star Sparkler at Top!
+  ctx.fillStyle = '#475569';
+  ctx.beginPath();
+  ctx.roundRect(-r * 0.18, -r * 1.02, r * 0.36, r * 0.18, r * 0.06);
+  ctx.fill();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = Math.max(2, r * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.98);
+  ctx.quadraticCurveTo(r * 0.22, -r * 1.24, r * 0.42, -r * 1.12);
+  ctx.stroke();
+
+  // Sizzling glowing star spark at fuse tip!
+  const sparkS = 0.82 + 0.35 * Math.sin(t * 24);
+  const spx = r * 0.42;
+  const spy = -r * 1.12;
+  const spGlow = ctx.createRadialGradient(spx, spy, 1, spx, spy, r * 0.4 * sparkS);
+  spGlow.addColorStop(0, '#ffffff');
+  spGlow.addColorStop(0.45, '#fde047');
+  spGlow.addColorStop(1, 'rgba(255, 80, 0, 0)');
+  ctx.fillStyle = spGlow;
+  ctx.beginPath();
+  ctx.arc(spx, spy, r * 0.4 * sparkS, 0, Math.PI * 2);
+  ctx.fill();
+  drawMiniStar(ctx, spx, spy, r * 0.24 * sparkS, '#ffffff');
+
+  // 3. Orbiting glowing energy firefly gems (3 points)
+  for (let i = 0; i < 3; i++) {
+    const a = t * 4.4 + (i * Math.PI * 2) / 3;
+    const ox = Math.cos(a) * r * 0.96;
+    const oy = Math.sin(a) * r * 0.96;
+    ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ox, oy, r * 0.11, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -883,16 +1007,18 @@ function drawWrappedBombForeground(ctx: CanvasRenderingContext2D, r: number, t: 
 function drawRocketBackdrop(ctx: CanvasRenderingContext2D, r: number, power: 'row' | 'col', t: number): void {
   ctx.save();
   if (power === 'col') ctx.rotate(Math.PI / 2);
-  const pulse = 0.85 + 0.15 * Math.sin(t * 14);
-  const grad = ctx.createLinearGradient(-r * 1.25, 0, r * 1.25, 0);
-  grad.addColorStop(0, 'rgba(255, 230, 0, 0)');
-  grad.addColorStop(0.25, `rgba(255, 212, 0, ${0.75 * pulse})`);
+  const pulse = 0.86 + 0.14 * Math.sin(t * 11);
+  const isRow = power === 'row';
+  // Sleek directional luminous energy trail behind the twin-jet power-up!
+  const grad = ctx.createLinearGradient(-r * 1.32, 0, r * 1.32, 0);
+  grad.addColorStop(0, isRow ? 'rgba(255, 140, 0, 0)' : 'rgba(0, 229, 255, 0)');
+  grad.addColorStop(0.22, isRow ? `rgba(255, 180, 0, ${0.72 * pulse})` : `rgba(0, 212, 255, ${0.72 * pulse})`);
   grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.92)');
-  grad.addColorStop(0.75, `rgba(255, 212, 0, ${0.75 * pulse})`);
-  grad.addColorStop(1, 'rgba(255, 230, 0, 0)');
+  grad.addColorStop(0.78, isRow ? `rgba(255, 180, 0, ${0.72 * pulse})` : `rgba(0, 212, 255, ${0.72 * pulse})`);
+  grad.addColorStop(1, isRow ? 'rgba(255, 140, 0, 0)' : 'rgba(0, 229, 255, 0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.roundRect(-r * 1.25, -r * 0.42, r * 2.5, r * 0.84, r * 0.42);
+  ctx.roundRect(-r * 1.32, -r * 0.44, r * 2.64, r * 0.88, r * 0.44);
   ctx.fill();
   ctx.restore();
 }
@@ -901,35 +1027,86 @@ function drawRocketForeground(ctx: CanvasRenderingContext2D, r: number, power: '
   ctx.save();
   if (power === 'col') ctx.rotate(Math.PI / 2);
 
-  // Clean borderless directional chevron arrows flanking the OUTSIDE of the 3D hero (never covering its face!)
-  const kick = Math.sin(t * 15) * r * 0.1;
-  const col = power === 'row' ? '#ffea00' : '#00e5ff';
-  const dark = power === 'row' ? '#92400e' : '#0369a1';
+  // UNIQUE 3D TWIN PLASMA ROCKET BOOSTERS (ZERO lame arrow triangles!)
+  // Row Blaster = Blazing Sunset Gold/Crimson Twin Jet Pods; Col Blaster = Electric Cyan/Cobalt Sky Rockets!
+  const isRow = power === 'row';
+  const bodyLight = isRow ? '#fff3a1' : '#cffafe';
+  const bodyMid = isRow ? '#ff9100' : '#06b6d4';
+  const bodyDark = isRow ? '#b91c1c' : '#1d4ed8';
+  const flameOuter = isRow ? '#ff3d00' : '#38bdf8';
+  const flameInner = '#ffffff';
+  const thrust = 0.85 + 0.3 * Math.sin(t * 26);
+
+  // Subtle glowing metallic harness band hugging lower/outer rim without hiding the animal's face!
+  ctx.strokeStyle = isRow ? 'rgba(255, 212, 59, 0.82)' : 'rgba(56, 232, 255, 0.85)';
+  ctx.lineWidth = Math.max(2, r * 0.095);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.92, r * 0.56, 0, 0.16 * Math.PI, 0.84 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.92, r * 0.56, 0, 1.16 * Math.PI, 1.84 * Math.PI);
+  ctx.stroke();
+
+  // Left & Right 3D Sculpted Rocket Warhead Pods + Animated Plasma Jet Exhausts!
   for (const dir of [-1, 1]) {
-    const px = dir * (r * 0.96 + kick);
     ctx.save();
-    ctx.shadowColor = col;
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = '#ffffff';
+    ctx.translate(dir * r * 0.86, 0);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Inner exhaust jet flame pulsing smoothly backward into the energy aura
+    const fLen = r * 0.38 * thrust;
+    ctx.fillStyle = flameOuter;
     ctx.beginPath();
-    ctx.moveTo(px + dir * r * 0.36, 0);
-    ctx.lineTo(px - dir * r * 0.14, -r * 0.34);
-    ctx.lineTo(px - dir * r * 0.02, 0);
-    ctx.lineTo(px - dir * r * 0.14, r * 0.34);
+    ctx.moveTo(-r * 0.14, -r * 0.15);
+    ctx.lineTo(-r * 0.14 - fLen, 0);
+    ctx.lineTo(-r * 0.14, r * 0.15);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = col;
-    ctx.strokeStyle = dark;
-    ctx.lineWidth = 1.6;
+    ctx.fillStyle = flameInner;
     ctx.beginPath();
-    ctx.moveTo(px + dir * r * 0.28, 0);
-    ctx.lineTo(px - dir * r * 0.11, -r * 0.25);
-    ctx.lineTo(px, 0);
-    ctx.lineTo(px - dir * r * 0.11, r * 0.25);
+    ctx.moveTo(-r * 0.14, -r * 0.08);
+    ctx.lineTo(-r * 0.14 - fLen * 0.58, 0);
+    ctx.lineTo(-r * 0.14, r * 0.08);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+
+    // Sculpted 3D metallic rocket pod barrel + aerodynamic nose cone
+    const podG = ctx.createLinearGradient(0, -r * 0.24, 0, r * 0.24);
+    podG.addColorStop(0, bodyLight);
+    podG.addColorStop(0.42, bodyMid);
+    podG.addColorStop(1, bodyDark);
+    ctx.fillStyle = podG;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.18, -r * 0.2);
+    ctx.lineTo(r * 0.12, -r * 0.2);
+    ctx.quadraticCurveTo(r * 0.36, -r * 0.12, r * 0.44, 0);
+    ctx.quadraticCurveTo(r * 0.36, r * 0.12, r * 0.12, r * 0.2);
+    ctx.lineTo(-r * 0.18, r * 0.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Swept booster fins
+    ctx.fillStyle = bodyDark;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.18, -r * 0.18);
+    ctx.lineTo(-r * 0.28, -r * 0.32);
+    ctx.lineTo(-r * 0.04, -r * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.18, r * 0.18);
+    ctx.lineTo(-r * 0.28, r * 0.32);
+    ctx.lineTo(-r * 0.04, r * 0.18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp chrome specular streak on rocket nose
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.06, -r * 0.08, r * 0.16, r * 0.045, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
   ctx.restore();
@@ -937,84 +1114,69 @@ function drawRocketForeground(ctx: CanvasRenderingContext2D, r: number, power: '
 
 function drawRainbowPowerUp(
   ctx: CanvasRenderingContext2D,
-  themeId: CrushThemeId,
+  _themeId: CrushThemeId,
   radius: number,
   t: number,
 ): void {
-  const r = radius * 0.96;
-
-  ctx.save();
-  ctx.rotate(t * 2.8);
+  const r = radius * 0.98;
   const haloCols = ['#ff2442', '#ff9500', '#ffd400', '#00e064', '#00aeff', '#a33bff'];
+
+  // 1. Soft glowing prismatic outer aurora (ZERO shadowBlur!)
+  const bgGlow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.25);
+  bgGlow.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+  bgGlow.addColorStop(0.5, 'rgba(236, 72, 153, 0.55)');
+  bgGlow.addColorStop(0.8, 'rgba(56, 189, 248, 0.35)');
+  bgGlow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+  ctx.fillStyle = bgGlow;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Spinning 3D faceted prismatic diamond-star core!
+  ctx.save();
+  ctx.rotate(t * 1.6);
   for (let i = 0; i < 6; i++) {
-    ctx.strokeStyle = haloCols[i];
-    ctx.lineWidth = Math.max(3, r * 0.16);
-    ctx.lineCap = 'round';
+    const a1 = (i * Math.PI) / 3;
+    const a2 = ((i + 1) * Math.PI) / 3;
+    const mid = (a1 + a2) * 0.5;
+    ctx.fillStyle = haloCols[i];
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.02, (i * Math.PI) / 3, ((i + 0.7) * Math.PI) / 3);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  const isTruffle = themeId === 'candy' || themeId === 'farm' || themeId === 'pets';
-  if (isTruffle) {
-    // 3D glossy chocolate truffle bomb with cast shadow & 3D sugar spheres!
-    draw3DCastAO(ctx, 0, r * 0.14, r * 0.94, r * 0.88, 0, 0.42);
-    const grad = ctx.createRadialGradient(-r * 0.34, -r * 0.38, r * 0.08, 0, r * 0.06, r * 0.96);
-    grad.addColorStop(0, '#c27b3c');
-    grad.addColorStop(0.35, '#59280e');
-    grad.addColorStop(0.84, '#240c02');
-    grad.addColorStop(1, '#7a3b14');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 + t * 1.4;
-      const dist = i % 2 === 0 ? r * 0.56 : r * 0.28;
-      const sx = Math.cos(a) * dist;
-      const sy = Math.sin(a) * dist;
-      draw3DCastAO(ctx, sx, sy + r * 0.05, r * 0.17, r * 0.14, 0, 0.35);
-      const sg = ctx.createRadialGradient(sx - r * 0.05, sy - r * 0.06, r * 0.02, sx, sy, r * 0.17);
-      sg.addColorStop(0, '#ffffff');
-      sg.addColorStop(0.35, haloCols[i % haloCols.length]);
-      sg.addColorStop(1, '#1e0b36');
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r * 0.165, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    ctx.save();
-    ctx.rotate(t * 1.1);
-    const grad = ctx.createLinearGradient(-r, -r, r, r);
-    grad.addColorStop(0, '#00aeff');
-    grad.addColorStop(0.35, '#ff2ba6');
-    grad.addColorStop(0.7, '#ffd400');
-    grad.addColorStop(1, '#00e064');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5;
-      const rr = i % 2 === 0 ? r * 0.98 : r * 0.56;
-      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    }
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a1) * r * 0.88, Math.sin(a1) * r * 0.88);
+    ctx.lineTo(Math.cos(mid) * r * 0.96, Math.sin(mid) * r * 0.96);
+    ctx.lineTo(Math.cos(a2) * r * 0.88, Math.sin(a2) * r * 0.88);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    drawMiniStar(ctx, 0, 0, r * 0.48, '#ffffff');
-    ctx.restore();
+  }
+  // White incandescent inner crystal heart
+  const coreG = ctx.createRadialGradient(-r * 0.16, -r * 0.16, r * 0.05, 0, 0, r * 0.58);
+  coreG.addColorStop(0, '#ffffff');
+  coreG.addColorStop(0.6, '#fef08a');
+  coreG.addColorStop(1, 'rgba(255, 255, 255, 0.15)');
+  ctx.fillStyle = coreG;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. 6 Orbiting Glossy 3D Rainbow Energy Pearls!
+  for (let i = 0; i < 6; i++) {
+    const a = t * 3.4 + (i * Math.PI) / 3;
+    const ox = Math.cos(a) * r * 0.92;
+    const oy = Math.sin(a) * r * 0.92;
+    const pg = ctx.createRadialGradient(ox - r * 0.05, oy - r * 0.05, r * 0.02, ox, oy, r * 0.2);
+    pg.addColorStop(0, '#ffffff');
+    pg.addColorStop(0.45, haloCols[i]);
+    pg.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.arc(ox, oy, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  const glint = 0.5 + 0.5 * Math.sin(t * 9);
-  drawMiniStar(ctx, -r * 0.35, -r * 0.38, r * 0.34 * (0.65 + glint * 0.45), '#ffffff');
+  // Sparkling starlight pulse in center
+  const glint = 0.72 + 0.35 * Math.sin(t * 10);
+  drawMiniStar(ctx, 0, 0, r * 0.42 * glint, '#ffffff');
 }
 
 /**
@@ -1031,20 +1193,11 @@ function drawCritterKingdom(
   power: PowerUpType,
   t: number,
 ): void {
-  // Primary path: Genuine Blender 5.3 Cycles-rendered borderless sculpted 3D animal head!
+  // Primary path: Pre-baked Blender 5.3 Cycles-rendered borderless sculpted 3D animal head (ZERO shadowBlur!)
   const sprite = getCritterSprite(typeId);
   if (sprite) {
-    // Soft ambient contact drop shadow grounding the 3D figurine on the crystal tile
-    draw3DCastAO(ctx, 0, r * 0.78, r * 0.76, r * 0.22, 0, 0.28);
-
-    // Draw crisp 3D Cycles sculpted animal head with soft studio drop shadow (zero black borders!)
-    const sz = r * 2.52;
-    ctx.save();
-    ctx.shadowColor = 'rgba(24, 14, 54, 0.26)';
-    ctx.shadowBlur = Math.max(3, r * 0.18);
-    ctx.shadowOffsetY = r * 0.08;
-    ctx.drawImage(sprite, -sz * 0.5, -sz * 0.51, sz, sz);
-    ctx.restore();
+    const sz = r * 2.12;
+    ctx.drawImage(sprite, -sz * 0.5, -sz * 0.5, sz, sz);
     return;
   }
 

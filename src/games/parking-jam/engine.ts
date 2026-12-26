@@ -661,7 +661,7 @@ export class ParkingJamEngine {
         const lv = start + idx;
         const unlocked = lv <= this.save.unlockedLevel;
         const active = lv === this.save.level;
-        return `<button class="pj-btn-sec" ${unlocked ? `data-lv="${lv}"` : 'disabled'} style="padding:9px 4px;font-size:0.82rem;opacity:${unlocked ? '1' : '0.42'};border:${active ? '2px solid var(--pj-accent)' : '1.5px solid var(--pj-border)'}">${unlocked ? lv : '🔒'}</button>`;
+        return `<button class="pj-lvl-cell ${active ? 'is-active' : ''}" ${unlocked ? `data-lv="${lv}"` : 'disabled'} style="padding:9px 4px;font-size:0.82rem;opacity:${unlocked ? '1' : '0.42'};">${unlocked ? lv : '🔒'}</button>`;
       }).join('');
       card.innerHTML = `
         <div class="pj-modal-head"><h2 class="pj-modal-title">Select Level (${TOTAL_PARKING_LEVELS})</h2><button class="pj-close" data-close="1">✕</button></div>
@@ -686,7 +686,7 @@ export class ParkingJamEngine {
     } else if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="pj-modal-head"><h2 class="pj-modal-title">Themes</h2><button class="pj-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="pj-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--pj-accent)' : '1.5px solid var(--pj-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
+        ${THEMES.map((t) => `<button class="pj-theme-opt ${this.save.theme === t.id ? 'is-active' : ''}" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;

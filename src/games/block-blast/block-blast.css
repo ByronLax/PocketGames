@@ -1,4 +1,4 @@
-/* Block Blast — Polished Mobile Arcade UI (Home Lobby + Play + Themes) */
+﻿/* Block Blast â€” Polished Mobile Arcade UI (Home Lobby + Play + Themes) */
 
 .bb-root {
   position: relative;
@@ -86,7 +86,6 @@
   white-space: nowrap;
   background: rgba(15, 23, 42, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   font-size: 0.8rem;
@@ -107,7 +106,6 @@
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.64);
   border: 1px solid rgba(251, 191, 36, 0.34);
-  backdrop-filter: blur(10px);
   font-size: 0.82rem;
   font-weight: 800;
   color: #fbbf24;
@@ -120,7 +118,6 @@
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(10px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   color: #e2e8f0;
@@ -290,7 +287,6 @@
   border-radius: 18px;
   background: rgba(15, 23, 42, 0.58);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition: transform 0.12s ease, background 0.15s ease;
@@ -473,7 +469,6 @@
   inset: 0;
   z-index: 30;
   background: rgba(7, 11, 24, 0.74);
-  backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
   padding: calc(16px + env(safe-area-inset-top)) 14px
@@ -1061,7 +1056,6 @@
   background-image: var(--bb-bg-img);
   background-size: cover;
   background-position: center;
-  filter: saturate(1.18) contrast(1.05);
 }
 
 .bb-root::after {

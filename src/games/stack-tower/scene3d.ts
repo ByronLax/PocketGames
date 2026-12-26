@@ -138,9 +138,9 @@ export class StackTowerScene3D {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Khronos PBR Neutral keeps vivid saturated colors without ACES pastel washout!
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 0.96;
@@ -159,7 +159,7 @@ export class StackTowerScene3D {
     this.keyLight = new THREE.DirectionalLight(0xfffbeb, 2.05);
     this.keyLight.position.set(6.2, 9.8, 3.2);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(768, 768);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 26;
     const d = 3.2;

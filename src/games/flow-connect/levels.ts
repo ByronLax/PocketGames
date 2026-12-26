@@ -56,7 +56,7 @@ function keyOf(p: GridPos): number {
 export function generateFlowLevel(level: number): FlowLevel {
   const safe = Math.max(1, Math.floor(level));
   const size =
-    safe <= 10 ? 5 : safe <= 30 ? 6 : safe <= 60 ? 7 : safe <= 90 ? 8 : 9;
+    safe <= 3 ? 5 : safe <= 10 ? 6 : safe <= 24 ? 7 : safe <= 48 ? 8 : 9;
   const pairCount =
     size === 5 ? 5 : size === 6 ? 6 : size === 7 ? 7 : size === 8 ? 8 : 9;
   const rng = mulberry32(safe * 7919 + size * 104729 + 1337);

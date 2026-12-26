@@ -23,16 +23,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 3: 4 colors + 2 empty
-  [
-    [0, 0, 1, 2],
-    [3, 1, 1, 0],
-    [2, 3, 2, 3],
-    [1, 2, 3, 0],
-    [],
-    [],
-  ],
-  // Level 4: 5 colors + 2 empty
+  // Level 3: 5 colors + 2 empty (brisk early step-up!)
   [
     [0, 1, 2, 3],
     [4, 0, 1, 2],
@@ -42,7 +33,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 5: 5 colors + 2 empty
+  // Level 4: 5 colors + 2 empty (scrambled)
   [
     [0, 2, 4, 1],
     [3, 0, 1, 4],
@@ -52,7 +43,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 6: 6 colors + 2 empty
+  // Level 5: 6 colors + 2 empty (Hard milestone!)
   [
     [0, 1, 2, 3],
     [4, 5, 0, 1],
@@ -63,7 +54,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 7: 6 colors + 2 empty
+  // Level 6: 6 colors + 2 empty
   [
     [1, 0, 5, 2],
     [3, 4, 1, 0],
@@ -74,7 +65,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 8: 7 colors + 2 empty
+  // Level 7: 7 colors + 2 empty (Mystery intro!)
   [
     [0, 1, 2, 3],
     [4, 5, 6, 0],
@@ -86,7 +77,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 9: 7 colors + 2 empty
+  // Level 8: 7 colors + 2 empty
   [
     [6, 2, 0, 4],
     [1, 5, 3, 6],
@@ -98,7 +89,7 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [],
     [],
   ],
-  // Level 10: 8 colors + 2 empty
+  // Level 9: 8 colors + 2 empty
   [
     [0, 3, 6, 1],
     [4, 7, 2, 5],
@@ -108,6 +99,19 @@ export const STARTER_LEVELS: readonly Tube[][] = [
     [6, 1, 4, 7],
     [3, 6, 1, 4],
     [7, 2, 5, 0],
+    [],
+    [],
+  ],
+  // Level 10: 8 colors + 2 empty (Super Hard tightly interleaved!)
+  [
+    [7, 2, 5, 0],
+    [3, 6, 1, 4],
+    [0, 5, 7, 2],
+    [4, 1, 3, 6],
+    [6, 0, 4, 1],
+    [2, 7, 6, 3],
+    [5, 3, 0, 7],
+    [1, 4, 2, 5],
     [],
     [],
   ],
@@ -314,8 +318,8 @@ export function getLevelDifficulty(levelNumber: number): LevelDifficulty {
 
 export function isMysteryLevel(levelNumber: number): boolean {
   const lvl = Math.max(1, Math.floor(levelNumber));
-  // Gentle introduction starting at Level 7, then periodic mystery challenges
-  return lvl >= 7 && (lvl % 6 === 1 || (lvl >= 20 && lvl % 10 === 0));
+  // Introduce Mystery hidden-layer challenge at Level 6, then regular cadence
+  return lvl >= 6 && (lvl % 5 === 1 || (lvl >= 15 && lvl % 8 === 0));
 }
 
 /**
@@ -352,7 +356,7 @@ export function generateProceduralLevel(
 
   const attempts = difficulty === 'normal' ? 24 : 36;
   const maxPairsAllowed =
-    difficulty === 'super-hard' ? 2 : difficulty === 'hard' ? 4 : 99;
+    difficulty === 'super-hard' ? 1 : difficulty === 'hard' ? 3 : 6;
 
   let bestCandidate: Tube[] | null = null;
   let bestPairs = Infinity;
@@ -467,9 +471,9 @@ export function calculateStars(
   colorCount: number,
   capacity: number
 ): number {
-  const par = Math.round(colorCount * (capacity * 0.85));
-  if (moves <= par + 3) return 3;
-  if (moves <= par + 9) return 2;
+  const par = Math.round(colorCount * (capacity * 0.82));
+  if (moves <= par + 1) return 3;
+  if (moves <= par + 6) return 2;
   return 1;
 }
 

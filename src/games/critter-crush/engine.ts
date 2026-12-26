@@ -25,9 +25,31 @@ interface CellPiece {
   type: number;
   power: PowerUpType;
   yOffset: number; // smooth gravity drop offset in cells
+  yVel: number; // accelerating iOS gravity velocity (cells/sec)
   scale: number;
   squashT: number; // jelly landing squash-and-stretch decay (1 -> 0)
   phase: number;
+}
+
+interface PendingStrikeTarget {
+  r: number;
+  c: number;
+  hitTime: number;
+  popped: boolean;
+  isPowerOrigin?: boolean;
+}
+
+interface ActiveStrikeWave {
+  elapsed: number;
+  gravityAt: number;
+  triggeredSignature: boolean;
+  targets: PendingStrikeTarget[];
+  targetKeys: Set<string>;
+  spawnPower: { r: number; c: number; type: number; power: PowerUpType } | null;
+  sumX: number;
+  sumY: number;
+  clearedCount: number;
+  scoreAwarded: boolean;
 }
 
 interface PoppingPiece {
@@ -168,6 +190,7 @@ export class CritterCrushEngine {
   private selected: { r: number; c: number } | null = null;
   private dragStart: { r: number; c: number; x: number; y: number } | null = null;
   private swapAnim: SwapAnim | null = null;
+  private activeWave: ActiveStrikeWave | null = null;
   private resolveTimer = 0;
   private idleSec = 0;
   private hintPair: [{ r: number; c: number }, { r: number; c: number }] | null = null;
@@ -188,6 +211,8 @@ export class CritterCrushEngine {
   // DOM & canvas
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
+  private boardCache: HTMLCanvasElement | null = null;
+  private boardCacheKey = '';
   private previewCanvas: HTMLCanvasElement | null = null;
   private movesEl: HTMLElement | null = null;
   private movesPillEl: HTMLElement | null = null;
@@ -380,6 +405,7 @@ export class CritterCrushEngine {
       type,
       power,
       yOffset,
+      yVel: 0,
       scale: 1,
       squashT: 0,
       phase: Math.random() * Math.PI * 2,
@@ -400,6 +426,8 @@ export class CritterCrushEngine {
     this.selected = null;
     this.dragStart = null;
     this.swapAnim = null;
+    this.activeWave = null;
+    this.boardCacheKey = '';
     this.resolveTimer = 0;
     this.idleSec = 0;
     this.hintPair = null;
@@ -1062,7 +1090,7 @@ export class CritterCrushEngine {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
-    if (this.modal !== 'none' || this.swapAnim || this.resolveTimer > 0) return;
+    if (this.modal !== 'none' || this.swapAnim || this.activeWave || this.resolveTimer > 0) return;
     this.audio.unlock();
     const cell = this.cellFromPointer(e);
     if (!cell) return;
@@ -1080,7 +1108,7 @@ export class CritterCrushEngine {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (!this.dragStart || this.swapAnim || this.resolveTimer > 0) return;
+    if (!this.dragStart || this.swapAnim || this.activeWave || this.resolveTimer > 0) return;
     const dx = e.clientX - this.dragStart.x;
     const dy = e.clientY - this.dragStart.y;
     const threshold = Math.max(14, this.cellPx * 0.35);
@@ -1124,7 +1152,7 @@ export class CritterCrushEngine {
   };
 
   private trySwap(r1: number, c1: number, r2: number, c2: number): void {
-    if (this.swapAnim || this.resolveTimer > 0 || this.movesLeft <= 0) return;
+    if (this.swapAnim || this.activeWave || this.resolveTimer > 0 || this.movesLeft <= 0) return;
     if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
     if (!this.board[r1][c1] || !this.board[r2][c2]) return;
 
@@ -1150,6 +1178,10 @@ export class CritterCrushEngine {
       this.movesLeft = Math.max(0, this.movesLeft - 1);
       this.combo = 1;
       const toClear = new Set<string>([`${r1},${c1}`, `${r2},${c2}`]);
+      const customTimings = new Map<string, number>([
+        [`${r1},${c1}`, 0.08],
+        [`${r2},${c2}`, 0.08],
+      ]);
 
       if (isRainbowSwap) {
         const targetType = a.power === 'rainbow' ? b.type : a.type;
@@ -1159,20 +1191,24 @@ export class CritterCrushEngine {
         const oy = (originR + 0.5) * this.cellPx;
         const rainbowCols = ['#ff2442', '#ffd400', '#00e064', '#00aeff', '#ff2ba6', '#a33bff'];
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 12);
-        this.flashAlpha = 0.55;
+        this.flashAlpha = 0.52;
         this.flashColor = '#fef08a';
         this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 4.2, color: '#ffd400', life: 0, maxLife: 0.5 });
         this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.6, color: '#ff2ba6', life: 0, maxLife: 0.36 });
         this.clashVfx.spawnBlast(ox, oy, this.cellPx * 1.9, '#ffd400', 'elixir');
-        this.spawnBurst(ox, oy, '#ffd400', 24, true);
+        this.spawnBurst(ox, oy, '#ffd400', 22, true);
         let bi = 0;
         for (let r = 0; r < GRID; r++) {
           for (let c = 0; c < GRID; c++) {
             if (this.board[r][c]?.type === targetType) {
-              toClear.add(`${r},${c}`);
+              const key = `${r},${c}`;
+              toClear.add(key);
               const tx = (c + 0.5) * this.cellPx;
               const ty = (r + 0.5) * this.cellPx;
-              const bc = rainbowCols[bi++ % rainbowCols.length];
+              const bc = rainbowCols[bi % rainbowCols.length];
+              // Synchronize lightning strikes with tile detonation (0.14s charge -> rapid lightning pops!)
+              customTimings.set(key, 0.14 + Math.min(0.28, bi * 0.022));
+              bi++;
               this.beams.push({
                 x1: ox,
                 y1: oy,
@@ -1180,10 +1216,10 @@ export class CritterCrushEngine {
                 y2: ty,
                 color: bc,
                 life: 0,
-                maxLife: 0.48,
+                maxLife: 0.52,
                 jagged: true,
               });
-              this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.1, color: bc, life: 0, maxLife: 0.36 });
+              this.shockwaves.push({ x: tx, y: ty, maxR: this.cellPx * 1.1, color: bc, life: 0, maxLife: 0.38 });
             }
           }
         }
@@ -1195,28 +1231,43 @@ export class CritterCrushEngine {
         const cy = (r2 + 0.5) * this.cellPx;
         const rad = a.power === 'bomb' && b.power === 'bomb' ? 2 : 1;
         this.boardShakeAmt = Math.max(this.boardShakeAmt, rad === 2 ? 13 : 10);
-        this.flashAlpha = 0.48;
+        this.flashAlpha = 0.46;
         this.flashColor = '#fde047';
         if (a.power === 'bomb' || b.power === 'bomb') {
           this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 2.0), color: '#ff6d00', life: 0, maxLife: 0.48 });
           this.shockwaves.push({ x: cx, y: cy, maxR: this.cellPx * (rad + 1.1), color: '#ffd400', life: 0, maxLife: 0.34 });
           this.clashVfx.spawnBlast(cx, cy, this.cellPx * (rad + 0.9), '#ff7b00', 'fire');
-          this.spawnBurst(cx, cy, '#ffd400', 30, true);
+          this.spawnBurst(cx, cy, '#ffd400', 26, true);
           for (let dr = -rad; dr <= rad; dr++) {
             for (let dc = -rad; dc <= rad; dc++) {
               const rr = r2 + dr;
               const cc = c2 + dc;
-              if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID && this.mask[rr][cc]) toClear.add(`${rr},${cc}`);
+              if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID && this.mask[rr][cc]) {
+                const key = `${rr},${cc}`;
+                toClear.add(key);
+                const dist = Math.hypot(dr, dc);
+                customTimings.set(key, 0.06 + dist * 0.042);
+              }
             }
           }
           this.audio.bombBlast();
         }
         if (a.power === 'row' || a.power === 'col' || b.power === 'row' || b.power === 'col') {
-          this.rockets.push({ cx, cy, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.42 });
-          this.rockets.push({ cx, cy, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.42 });
+          this.rockets.push({ cx, cy, dir: 'h', color: '#ffd400', life: 0, maxLife: 0.44 });
+          this.rockets.push({ cx, cy, dir: 'v', color: '#00e5ff', life: 0, maxLife: 0.44 });
           for (let i = 0; i < GRID; i++) {
-            if (this.mask[r2][i]) toClear.add(`${r2},${i}`);
-            if (this.mask[i][c2]) toClear.add(`${i},${c2}`);
+            if (this.mask[r2][i]) {
+              const k = `${r2},${i}`;
+              toClear.add(k);
+              const tHit = 0.05 + Math.abs(i - c2) * 0.036;
+              customTimings.set(k, Math.min(customTimings.get(k) ?? 99, tHit));
+            }
+            if (this.mask[i][c2]) {
+              const k = `${i},${c2}`;
+              toClear.add(k);
+              const tHit = 0.05 + Math.abs(i - r2) * 0.036;
+              customTimings.set(k, Math.min(customTimings.get(k) ?? 99, tHit));
+            }
           }
           this.audio.rocketBlast();
         }
@@ -1224,7 +1275,7 @@ export class CritterCrushEngine {
       }
 
       this.sdk.vibrate?.('heavy');
-      this.clearCellsAndCascade(toClear, null);
+      this.clearCellsAndCascade(toClear, null, customTimings);
       return;
     }
 
@@ -1364,12 +1415,22 @@ export class CritterCrushEngine {
   private clearCellsAndCascade(
     initialClear: Set<string>,
     spawnPower: { r: number; c: number; type: number; power: PowerUpType } | null,
+    customTimings?: Map<string, number>,
   ): void {
-    // Expand any triggered power-ups inside the cleared set
-    const toClear = new Set<string>(initialClear);
-    const queue = Array.from(initialClear);
+    // Wave-Synchronized Candy Crush Destruction!
+    // Keeps every target piece LIVE on the board until the EXACT millisecond its signature strike
+    // (Frog Tongue / Fox Dash / Rocket / Bomb Shockwave / Rainbow Lightning) hits that cell!
+    const hitTimes = new Map<string, number>();
+    const originKeys = new Set<string>();
+    const queue: string[] = [];
+    for (const key of initialClear) {
+      hitTimes.set(key, customTimings?.get(key) ?? 0);
+      queue.push(key);
+    }
+
     const expanded = new Set<string>();
-    let triggeredSignature = false;
+    let triggeredSignature = Boolean(customTimings && customTimings.size > 0);
+    const activeTheme = getCrushTheme(this.save.theme);
 
     while (queue.length > 0) {
       const key = queue.shift()!;
@@ -1382,8 +1443,12 @@ export class CritterCrushEngine {
       this.sdk.vibrate?.('heavy');
       const ox = (c + 0.5) * this.cellPx;
       const oy = (r + 0.5) * this.cellPx;
-      const activeTheme = getCrushTheme(this.save.theme);
       const pSpec = activeTheme.pieces[p.type % activeTheme.pieces.length];
+      const baseT = hitTimes.get(key) ?? 0;
+      const strikeStart = baseT + 0.16; // Matches sigFx Act 1 anticipation wind-up (0.16s)!
+      originKeys.add(key);
+      // Keep the activating hero piece visible until its Act 1 wind-up triggers the blast!
+      hitTimes.set(key, Math.max(baseT, strikeStart));
 
       if (p.power === 'row') {
         triggeredSignature = true;
@@ -1397,18 +1462,20 @@ export class CritterCrushEngine {
             y: (r + 0.5) * this.cellPx,
             color: tp ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
           });
-          if (!toClear.has(nk)) {
-            toClear.add(nk);
+          const cellHit = strikeStart + Math.abs(k - c) * 0.036;
+          if (!hitTimes.has(nk)) {
+            hitTimes.set(nk, cellHit);
             queue.push(nk);
+          } else if (nk !== key) {
+            hitTimes.set(nk, Math.min(hitTimes.get(nk)!, cellHit));
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'h');
         this.audio.playSignature(sig.soundKind);
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
-        this.flashAlpha = Math.max(this.flashAlpha, 0.2);
+        this.flashAlpha = Math.max(this.flashAlpha, 0.18);
         this.flashColor = pSpec.accent;
-        this.spawnBurst(ox, oy, pSpec.color, 14, true);
       } else if (p.power === 'col') {
         triggeredSignature = true;
         const targets: { x: number; y: number; color: string }[] = [];
@@ -1421,18 +1488,20 @@ export class CritterCrushEngine {
             y: (k + 0.5) * this.cellPx,
             color: tp ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
           });
-          if (!toClear.has(nk)) {
-            toClear.add(nk);
+          const cellHit = strikeStart + Math.abs(k - r) * 0.036;
+          if (!hitTimes.has(nk)) {
+            hitTimes.set(nk, cellHit);
             queue.push(nk);
+          } else if (nk !== key) {
+            hitTimes.set(nk, Math.min(hitTimes.get(nk)!, cellHit));
           }
         }
         const sig = this.sigFx.spawn(this.save.theme, p.type, ox, oy, pSpec.color, pSpec.accent, targets, 'v');
         this.audio.playSignature(sig.soundKind);
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 7.5);
-        this.flashAlpha = Math.max(this.flashAlpha, 0.2);
+        this.flashAlpha = Math.max(this.flashAlpha, 0.18);
         this.flashColor = pSpec.accent;
-        this.spawnBurst(ox, oy, pSpec.color, 14, true);
       } else if (p.power === 'bomb') {
         triggeredSignature = true;
         const targets: { x: number; y: number; color: string }[] = [];
@@ -1448,9 +1517,12 @@ export class CritterCrushEngine {
                 y: (rr + 0.5) * this.cellPx,
                 color: tp ? activeTheme.pieces[tp.type % activeTheme.pieces.length].color : pSpec.color,
               });
-              if (!toClear.has(nk)) {
-                toClear.add(nk);
+              const cellHit = strikeStart + Math.hypot(dr, dc) * 0.044;
+              if (!hitTimes.has(nk)) {
+                hitTimes.set(nk, cellHit);
                 queue.push(nk);
+              } else if (nk !== key) {
+                hitTimes.set(nk, Math.min(hitTimes.get(nk)!, cellHit));
               }
             }
           }
@@ -1460,125 +1532,177 @@ export class CritterCrushEngine {
         this.audio.bombBlast();
         this.triggerBanner(sig.label, '#fff7aa', pSpec.color);
         this.boardShakeAmt = Math.max(this.boardShakeAmt, 9.5);
-        this.flashAlpha = Math.max(this.flashAlpha, 0.26);
+        this.flashAlpha = Math.max(this.flashAlpha, 0.24);
         this.flashColor = '#fde047';
-        this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.5, color: pSpec.color, life: 0, maxLife: 0.4 });
-        this.spawnBurst(ox, oy, '#ffd400', 20, true);
+        this.shockwaves.push({ x: ox, y: oy, maxR: this.cellPx * 2.5, color: pSpec.color, life: 0, maxLife: 0.46 });
       }
     }
 
-    const theme = getCrushTheme(this.save.theme);
-    let sumX = 0;
-    let sumY = 0;
-    let clearedCount = 0;
-
-    for (const key of toClear) {
+    const targets: PendingStrikeTarget[] = [];
+    const targetKeys = new Set<string>();
+    let maxHit = 0;
+    for (const [key, hitTime] of hitTimes.entries()) {
       const [r, c] = key.split(',').map(Number);
-      const p = this.board[r][c];
-      if (!p) continue;
-      clearedCount++;
-      const cx = (c + 0.5) * this.cellPx;
-      const cy = (r + 0.5) * this.cellPx;
-      sumX += cx;
-      sumY += cy;
+      if (!this.board[r]?.[c]) continue;
+      targets.push({ r, c, hitTime, popped: false, isPowerOrigin: originKeys.has(key) });
+      targetKeys.add(key);
+      if (hitTime > maxHit) maxHit = hitTime;
+    }
 
-      const spec = theme.pieces[p.type % theme.pieces.length];
-      // Spawn Candy-Crush bloat-pop & shatter destruction animation!
-      this.poppingPieces.push({
-        x: cx,
-        y: cy,
-        type: p.type,
-        power: p.power,
-        color: spec.color,
-        phase: p.phase,
-        life: 0,
-        maxLife: 0.24,
-      });
-      this.shockwaves.push({
-        x: cx,
-        y: cy,
-        maxR: this.cellPx * (triggeredSignature ? 0.55 : 0.78),
-        color: spec.color,
-        life: 0,
-        maxLife: 0.24,
-      });
-      this.spawnBurst(cx, cy, spec.color, triggeredSignature ? 7 : 11, this.combo >= 2 || clearedCount >= 4);
-      if (!triggeredSignature) {
-        if (this.combo >= 2 || clearedCount >= 4) {
-          this.clashVfx.spawnBlast(cx, cy, this.cellPx * 0.85, spec.color, this.combo >= 3 ? 'elixir' : 'fire');
-        } else {
-          this.clashVfx.spawnHit(cx, cy, spec.color, 1.05);
-        }
-      } else {
-        this.clashVfx.spawnHit(cx, cy, spec.color, 0.85);
+    if (targets.length === 0) {
+      this.applyGravityAndRefill();
+      return;
+    }
+
+    this.activeWave = {
+      elapsed: 0,
+      gravityAt: maxHit + (triggeredSignature ? 0.14 : 0.11),
+      triggeredSignature,
+      targets,
+      targetKeys,
+      spawnPower,
+      sumX: 0,
+      sumY: 0,
+      clearedCount: 0,
+      scoreAwarded: false,
+    };
+
+    // Pop any immediate t=0 targets right on this frame so normal 3-matches respond with 0ms latency!
+    this.advanceActiveWave(0);
+  }
+
+  private popSingleCell(r: number, c: number, wave: ActiveStrikeWave): void {
+    const p = this.board[r]?.[c];
+    if (!p) return;
+    const theme = getCrushTheme(this.save.theme);
+    const cx = (c + 0.5) * this.cellPx;
+    const cy = (r + 0.5) * this.cellPx;
+    const spec = theme.pieces[p.type % theme.pieces.length];
+
+    wave.clearedCount++;
+    wave.sumX += cx;
+    wave.sumY += cy;
+
+    // Simultaneous Candy-Crush bloat-pop, shockwave & burst right as the animation strikes!
+    this.poppingPieces.push({
+      x: cx,
+      y: cy,
+      type: p.type,
+      power: p.power,
+      color: spec.color,
+      phase: p.phase,
+      life: 0,
+      maxLife: 0.22,
+    });
+    this.shockwaves.push({
+      x: cx,
+      y: cy,
+      maxR: this.cellPx * (wave.triggeredSignature ? 0.68 : 0.8),
+      color: spec.color,
+      life: 0,
+      maxLife: 0.24,
+    });
+    this.spawnBurst(cx, cy, spec.color, wave.triggeredSignature ? 7 : 10, this.combo >= 2 || wave.targets.length >= 4);
+    if (!wave.triggeredSignature && (this.combo >= 2 || wave.targets.length >= 4)) {
+      this.clashVfx.spawnBlast(cx, cy, this.cellPx * 0.82, spec.color, this.combo >= 3 ? 'elixir' : 'fire');
+    } else {
+      this.clashVfx.spawnHit(cx, cy, spec.color, wave.triggeredSignature ? 0.9 : 1.05);
+    }
+
+    for (const g of this.goals) {
+      if (g.kind === 'collect' && g.typeId === p.type) {
+        g.current = Math.min(g.target, g.current + 1);
       }
-
-      // Update goals
+    }
+    if (this.jelly[r][c] > 0) {
+      this.jelly[r][c] -= 1;
+      this.audio.iceCrack();
+      this.spawnIceShards(cx, cy);
       for (const g of this.goals) {
-        if (g.kind === 'collect' && g.typeId === p.type) {
-          g.current = Math.min(g.target, g.current + 1);
-        }
+        if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
       }
-      if (this.jelly[r][c] > 0) {
-        this.jelly[r][c] -= 1;
-        this.audio.iceCrack();
-        this.spawnIceShards(cx, cy);
-        for (const g of this.goals) {
-          if (g.kind === 'jelly') g.current = Math.min(g.target, g.current + 1);
-        }
-      }
-
-      this.board[r][c] = null;
     }
 
-    if (spawnPower) {
-      const sp = this.makePiece(spawnPower.type, spawnPower.power, 0);
-      sp.scale = 1.55; // juicy elastic pop-in on newly created power-up!
-      sp.squashT = 1.0;
-      this.board[spawnPower.r][spawnPower.c] = sp;
-      this.shockwaves.push({
-        x: (spawnPower.c + 0.5) * this.cellPx,
-        y: (spawnPower.r + 0.5) * this.cellPx,
-        maxR: this.cellPx * 1.75,
-        color: '#ffd400',
-        life: 0,
-        maxLife: 0.4,
-      });
+    this.board[r][c] = null;
+  }
+
+  private advanceActiveWave(dt: number): void {
+    const wave = this.activeWave;
+    if (!wave) return;
+    wave.elapsed += dt;
+
+    let poppedNow = 0;
+    for (const tar of wave.targets) {
+      if (!tar.popped && wave.elapsed >= tar.hitTime) {
+        tar.popped = true;
+        this.popSingleCell(tar.r, tar.c, wave);
+        poppedNow++;
+      }
+    }
+    if (poppedNow > 0) {
+      this.syncHud();
     }
 
-    const gained = clearedCount * 30 * Math.max(1, this.combo);
-    this.score += gained;
-    if (clearedCount > 0) {
-      const avgX = sumX / clearedCount;
-      const avgY = sumY / clearedCount;
-      if (this.combo >= 2 || clearedCount >= 4) {
-        this.boardShakeAmt = Math.max(this.boardShakeAmt, this.combo >= 3 ? 6.5 : 3.4);
+    const allPopped = wave.targets.every((t) => t.popped);
+    if (allPopped && !wave.scoreAwarded) {
+      wave.scoreAwarded = true;
+      if (wave.spawnPower) {
+        const sp = this.makePiece(wave.spawnPower.type, wave.spawnPower.power, 0);
+        sp.scale = 1.5;
+        sp.squashT = 1.0;
+        this.board[wave.spawnPower.r][wave.spawnPower.c] = sp;
         this.shockwaves.push({
-          x: avgX,
-          y: avgY,
-          maxR: this.cellPx * (1.4 + Math.min(1.6, this.combo * 0.3)),
-          color: this.combo >= 3 ? '#ff2ba6' : '#ffd400',
+          x: (wave.spawnPower.c + 0.5) * this.cellPx,
+          y: (wave.spawnPower.r + 0.5) * this.cellPx,
+          maxR: this.cellPx * 1.75,
+          color: '#ffd400',
           life: 0,
-          maxLife: 0.42,
+          maxLife: 0.38,
         });
       }
-      if (!triggeredSignature) {
-        if (this.combo >= 4) {
-          this.triggerBanner('DIVINE!', '#fff799', '#a33bff');
-          this.audio.comboStinger(4);
-        } else if (this.combo === 3) {
-          this.triggerBanner('DELICIOUS!', '#fff799', '#ff2ba6');
-          this.audio.comboStinger(3);
-        } else if (this.combo === 2 || clearedCount >= 5) {
-          this.triggerBanner(clearedCount >= 5 ? 'TASTY!' : 'SWEET!', '#fff799', '#ff9500');
-          this.audio.comboStinger(2);
+
+      const gained = wave.clearedCount * 30 * Math.max(1, this.combo);
+      this.score += gained;
+      if (wave.clearedCount > 0) {
+        const avgX = wave.sumX / wave.clearedCount;
+        const avgY = wave.sumY / wave.clearedCount;
+        if (this.combo >= 2 || wave.clearedCount >= 4) {
+          this.boardShakeAmt = Math.max(this.boardShakeAmt, this.combo >= 3 ? 6.2 : 3.2);
+          this.shockwaves.push({
+            x: avgX,
+            y: avgY,
+            maxR: this.cellPx * (1.4 + Math.min(1.5, this.combo * 0.3)),
+            color: this.combo >= 3 ? '#ff2ba6' : '#ffd400',
+            life: 0,
+            maxLife: 0.4,
+          });
         }
+        if (!wave.triggeredSignature) {
+          if (this.combo >= 4) {
+            this.triggerBanner('DIVINE!', '#fff799', '#a33bff');
+            this.audio.comboStinger(4);
+          } else if (this.combo === 3) {
+            this.triggerBanner('DELICIOUS!', '#fff799', '#ff2ba6');
+            this.audio.comboStinger(3);
+          } else if (this.combo === 2 || wave.clearedCount >= 5) {
+            this.triggerBanner(wave.clearedCount >= 5 ? 'TASTY!' : 'SWEET!', '#fff799', '#ff9500');
+            this.audio.comboStinger(2);
+          }
+        }
+        const callout = wave.clearedCount >= 4 || this.combo >= 2 ? `+${gained}!` : `+${gained}`;
+        const col = this.combo >= 2 || wave.clearedCount >= 4 ? '#fde047' : '#ffffff';
+        this.texts.push({ x: avgX, y: avgY, text: callout, color: col, life: 0, maxLife: 0.9 });
       }
-      const callout = clearedCount >= 4 || this.combo >= 2 ? `+${gained}!` : `+${gained}`;
-      const col = this.combo >= 2 || clearedCount >= 4 ? '#fde047' : '#ffffff';
-      this.texts.push({ x: avgX, y: avgY, text: callout, color: col, life: 0, maxLife: 0.95 });
+      this.syncHud();
     }
 
+    if (allPopped && wave.elapsed >= wave.gravityAt) {
+      this.activeWave = null;
+      this.applyGravityAndRefill();
+    }
+  }
+
+  private applyGravityAndRefill(): void {
     // Apply shaped-board Candy Crush gravity (cascades seamlessly around & through cutout holes!)
     for (let c = 0; c < GRID; c++) {
       const activeRows: number[] = [];
@@ -1593,6 +1717,7 @@ export class CritterCrushEngine {
           const targetR = activeRows[writeIdx];
           if (targetR !== r) {
             p.yOffset -= targetR - r;
+            p.yVel = Math.max(p.yVel, 4.5);
             this.board[targetR][c] = p;
             this.board[r][c] = null;
           }
@@ -1603,13 +1728,15 @@ export class CritterCrushEngine {
       for (let idx = writeIdx; idx < activeRows.length; idx++) {
         const targetR = activeRows[idx];
         const t = Math.floor(Math.random() * this.typeCount);
-        this.board[targetR][c] = this.makePiece(t, 'none', -(targetR + 1 + spawnIdx * 0.28));
+        const np = this.makePiece(t, 'none', -(targetR + 1 + spawnIdx * 0.28));
+        np.yVel = 5.5;
+        this.board[targetR][c] = np;
         spawnIdx++;
       }
     }
 
     this.syncHud();
-    this.resolveTimer = 0.24;
+    this.resolveTimer = 0.22;
   }
 
   private findAnyValidMove(): [{ r: number; c: number }, { r: number; c: number }] | null {
@@ -1815,26 +1942,33 @@ export class CritterCrushEngine {
   private update(dt: number): void {
     if (this.view !== 'play') return;
 
-    // Smooth gravity fall with true elastic jelly squash-and-stretch on landing!
+    // Smooth iOS accelerating gravity fall with true elastic jelly squash-and-stretch on landing!
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         const p = this.board[r][c];
         if (!p) continue;
         if (p.yOffset < 0) {
-          p.yOffset = Math.min(0, p.yOffset + dt * 16.5);
+          p.yVel = Math.min(28, p.yVel + dt * 52);
+          p.yOffset = Math.min(0, p.yOffset + p.yVel * dt);
           if (p.yOffset === 0) {
+            p.yVel = 0;
             p.squashT = 1.0;
           }
         } else {
-          if (p.squashT > 0) p.squashT = Math.max(0, p.squashT - dt * 4.2);
-          if (p.scale > 1) p.scale = Math.max(1, p.scale - dt * 2.2);
+          if (p.squashT > 0) p.squashT = Math.max(0, p.squashT - dt * 4.4);
+          if (p.scale > 1) p.scale = Math.max(1, p.scale - dt * 2.6);
         }
       }
     }
 
-    // Swap animation
+    // Advance wave-synchronized destruction (tiles pop AT THE EXACT MILLISECOND the animation hits them!)
+    if (this.activeWave) {
+      this.advanceActiveWave(dt);
+    }
+
+    // Swap animation (crisp 60-120fps iOS deceleration curve!)
     if (this.swapAnim) {
-      this.swapAnim.progress += dt * 6.5;
+      this.swapAnim.progress += dt * 7.2;
       if (this.swapAnim.progress >= 1) {
         const done = this.swapAnim;
         this.swapAnim = null;
@@ -1844,8 +1978,8 @@ export class CritterCrushEngine {
       }
     }
 
-    // Cascade match resolution
-    if (this.resolveTimer > 0) {
+    // Cascade match resolution (waits cleanly until activeWave finishes!)
+    if (!this.activeWave && this.resolveTimer > 0) {
       this.resolveTimer -= dt;
       if (this.resolveTimer <= 0) {
         const groups = this.findMatchGroups();
@@ -1905,7 +2039,7 @@ export class CritterCrushEngine {
           }
         }
       }
-    } else if (this.modal === 'none' && !this.swapAnim) {
+    } else if (!this.activeWave && this.modal === 'none' && !this.swapAnim) {
       this.idleSec += dt;
       if (this.idleSec > 4.5 && !this.hintPair) {
         this.hintPair = this.findAnyValidMove();
@@ -1989,112 +2123,120 @@ export class CritterCrushEngine {
       );
     }
 
-    // Sculpted Candy-Crush Frosted Shaped Board Silhouette (strictly hugs active mask[r][c]!)
-    // Pass 1: Chunky 3D extruded tray depth lip + ambient drop shadow under active shaped island
-    ctx.save();
-    ctx.fillStyle = theme.isDark ? 'rgba(4, 6, 22, 0.62)' : 'rgba(12, 26, 58, 0.44)';
-    for (let r = 0; r < GRID; r++) {
-      for (let c = 0; c < GRID; c++) {
-        if (!this.mask[r]?.[c]) continue;
-        ctx.beginPath();
-        ctx.roundRect(c * cs - 1, r * cs + 4, cs + 2, cs + 4, 14);
-        ctx.fill();
-      }
-    }
-    // Pass 2: Seamless frosted glass-crystal shaped board body merging active cells
-    ctx.fillStyle = theme.boardBg;
-    for (let r = 0; r < GRID; r++) {
-      for (let c = 0; c < GRID; c++) {
-        if (!this.mask[r]?.[c]) continue;
-        ctx.beginPath();
-        ctx.roundRect(c * cs - 1, r * cs - 1, cs + 2, cs + 2, 13);
-        ctx.fill();
-      }
-    }
-    // Pass 2b: Sculpted Royal Candy-Glass Outer Rim tracing ONLY the exposed outer edges of the shaped board!
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = theme.boardFrameLight;
-    ctx.shadowColor = theme.accent;
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    for (let r = 0; r < GRID; r++) {
-      for (let c = 0; c < GRID; c++) {
-        if (!this.mask[r]?.[c]) continue;
-        const x0 = c * cs;
-        const y0 = r * cs;
-        const x1 = x0 + cs;
-        const y1 = y0 + cs;
-        if (!this.mask[r - 1]?.[c]) {
-          ctx.moveTo(x0 + 3, y0);
-          ctx.lineTo(x1 - 3, y0);
+    // Pre-baked static shaped board + wells + outer crystal rim (1 single GPU drawImage() blit per frame!)
+    const cacheKey = `${this.save.theme}|${this.currentLevel}|${this.boardPx}`;
+    if (!this.boardCache || this.boardCacheKey !== cacheKey) {
+      this.boardCacheKey = cacheKey;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const off = document.createElement('canvas');
+      off.width = Math.floor(this.boardPx * dpr);
+      off.height = Math.floor(this.boardPx * dpr);
+      const bctx = off.getContext('2d');
+      if (bctx) {
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Pass 1: Chunky 3D extruded tray depth lip + ambient drop shadow under active shaped island
+        bctx.fillStyle = 'rgba(6, 14, 30, 0.56)';
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (!this.mask[r]?.[c]) continue;
+            bctx.beginPath();
+            bctx.roundRect(c * cs - 1, r * cs + 4, cs + 2, cs + 4, 14);
+            bctx.fill();
+          }
         }
-        if (!this.mask[r + 1]?.[c]) {
-          ctx.moveTo(x0 + 3, y1);
-          ctx.lineTo(x1 - 3, y1);
+        // Pass 2: Seamless deep jewel-glass shaped board body merging active cells
+        bctx.fillStyle = theme.boardBg;
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (!this.mask[r]?.[c]) continue;
+            bctx.beginPath();
+            bctx.roundRect(c * cs - 1, r * cs - 1, cs + 2, cs + 2, 13);
+            bctx.fill();
+          }
         }
-        if (!this.mask[r]?.[c - 1]) {
-          ctx.moveTo(x0, y0 + 3);
-          ctx.lineTo(x0, y1 - 3);
+        // Pass 2b: Sculpted Royal Outer Rim tracing ONLY the exposed outer edges (fast double stroke, ZERO shadowBlur!)
+        bctx.lineCap = 'round';
+        bctx.beginPath();
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (!this.mask[r]?.[c]) continue;
+            const x0 = c * cs;
+            const y0 = r * cs;
+            const x1 = x0 + cs;
+            const y1 = y0 + cs;
+            if (!this.mask[r - 1]?.[c]) { bctx.moveTo(x0 + 3, y0); bctx.lineTo(x1 - 3, y0); }
+            if (!this.mask[r + 1]?.[c]) { bctx.moveTo(x0 + 3, y1); bctx.lineTo(x1 - 3, y1); }
+            if (!this.mask[r]?.[c - 1]) { bctx.moveTo(x0, y0 + 3); bctx.lineTo(x0, y1 - 3); }
+            if (!this.mask[r]?.[c + 1]) { bctx.moveTo(x1, y0 + 3); bctx.lineTo(x1, y1 - 3); }
+          }
         }
-        if (!this.mask[r]?.[c + 1]) {
-          ctx.moveTo(x1, y0 + 3);
-          ctx.lineTo(x1, y1 - 3);
-        }
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
+        bctx.strokeStyle = `${theme.boardFrame}99`;
+        bctx.lineWidth = 6.5;
+        bctx.stroke();
+        bctx.strokeStyle = theme.boardFrameLight;
+        bctx.lineWidth = 2.6;
+        bctx.stroke();
 
-    // Pass 3: Translucent Royal-Glass Alternating Wells + Shimmering Glacier Ice!
+        // Pass 3: Rich Translucent Jewel Alternating Wells (high figure-ground contrast for colorful 3D critters!)
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (!this.mask[r]?.[c]) continue;
+            const x = c * cs + 2;
+            const y = r * cs + 2;
+            const s = cs - 4;
+            bctx.fillStyle = (r + c) % 2 === 0 ? theme.cellA : theme.cellB;
+            bctx.beginPath();
+            bctx.roundRect(x, y, s, s, 11);
+            bctx.fill();
+
+            bctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            bctx.beginPath();
+            bctx.roundRect(x + 3, y + 2, s - 6, s * 0.22, 6);
+            bctx.fill();
+          }
+        }
+      }
+      this.boardCache = off;
+    }
+
+    if (this.boardCache) {
+      ctx.drawImage(this.boardCache, 0, 0, this.boardPx, this.boardPx);
+    }
+
+    // Dynamic Shimmering Glacier Ice overlay (only drawn on active jelly cells!)
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
-        if (!this.mask[r]?.[c]) continue;
+        const jLvl = this.jelly[r][c];
+        if (!this.mask[r]?.[c] || jLvl <= 0) continue;
         const x = c * cs + 2;
         const y = r * cs + 2;
         const s = cs - 4;
-        ctx.fillStyle = (r + c) % 2 === 0 ? theme.cellA : theme.cellB;
-        ctx.beginPath();
-        ctx.roundRect(x, y, s, s, 11);
-        ctx.fill();
-
-        // Subtle recessed crystal top catchlight (zero harsh white borders!)
-        ctx.fillStyle = theme.isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.16)';
-        ctx.beginPath();
-        ctx.roundRect(x + 3, y + 2, s - 6, s * 0.24, 6);
-        ctx.fill();
-
-        const jLvl = this.jelly[r][c];
-        if (jLvl > 0) {
-          // Luminous Shimmering Crystal Glacier Block!
-          const jGrad = ctx.createLinearGradient(x, y, x + s, y + s);
-          if (jLvl >= 2) {
-            jGrad.addColorStop(0, 'rgba(224, 248, 255, 0.92)');
-            jGrad.addColorStop(0.5, 'rgba(56, 200, 255, 0.78)');
-            jGrad.addColorStop(1, 'rgba(2, 132, 199, 0.85)');
-          } else {
-            jGrad.addColorStop(0, 'rgba(224, 248, 255, 0.68)');
-            jGrad.addColorStop(0.5, 'rgba(56, 200, 255, 0.45)');
-            jGrad.addColorStop(1, 'rgba(14, 165, 233, 0.52)');
-          }
-          ctx.fillStyle = jGrad;
-          ctx.beginPath();
-          ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 9);
-          ctx.fill();
-          ctx.strokeStyle = jLvl >= 2 ? '#ffffff' : '#bae6fd';
-          ctx.lineWidth = jLvl >= 2 ? 2.8 : 2.0;
-          ctx.stroke();
-
-          // Diagonal glass ice-shine slash
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-          ctx.beginPath();
-          ctx.moveTo(x + 6, y + 3);
-          ctx.lineTo(x + s * 0.56, y + 3);
-          ctx.lineTo(x + 3, y + s * 0.56);
-          ctx.lineTo(x + 3, y + 8);
-          ctx.closePath();
-          ctx.fill();
+        const jGrad = ctx.createLinearGradient(x, y, x + s, y + s);
+        if (jLvl >= 2) {
+          jGrad.addColorStop(0, 'rgba(224, 248, 255, 0.92)');
+          jGrad.addColorStop(0.5, 'rgba(56, 200, 255, 0.78)');
+          jGrad.addColorStop(1, 'rgba(2, 132, 199, 0.85)');
+        } else {
+          jGrad.addColorStop(0, 'rgba(224, 248, 255, 0.68)');
+          jGrad.addColorStop(0.5, 'rgba(56, 200, 255, 0.45)');
+          jGrad.addColorStop(1, 'rgba(14, 165, 233, 0.52)');
         }
+        ctx.fillStyle = jGrad;
+        ctx.beginPath();
+        ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 9);
+        ctx.fill();
+        ctx.strokeStyle = jLvl >= 2 ? '#ffffff' : '#bae6fd';
+        ctx.lineWidth = jLvl >= 2 ? 2.8 : 2.0;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y + 3);
+        ctx.lineTo(x + s * 0.56, y + 3);
+        ctx.lineTo(x + 3, y + s * 0.56);
+        ctx.lineTo(x + 3, y + 8);
+        ctx.closePath();
+        ctx.fill();
       }
     }
 
@@ -2144,10 +2286,10 @@ export class CritterCrushEngine {
           sy *= 1 - wave;
         }
         if (this.swapAnim) {
-          const t = this.swapAnim.reverting
-            ? Math.sin(this.swapAnim.progress * Math.PI) * 0.5
-            : this.swapAnim.progress;
-          const hop = Math.sin(this.swapAnim.progress * Math.PI) * 0.2;
+          const raw = Math.min(1, this.swapAnim.progress);
+          const smooth = 1 - Math.pow(1 - raw, 3); // Silky iOS cubic-out spring feel!
+          const t = this.swapAnim.reverting ? Math.sin(raw * Math.PI) * 0.5 : smooth;
+          const hop = Math.sin(raw * Math.PI) * 0.18;
           if (r === this.swapAnim.r1 && c === this.swapAnim.c1) {
             cx += (this.swapAnim.c2 - this.swapAnim.c1) * cs * t;
             cy += (this.swapAnim.r2 - this.swapAnim.r1) * cs * t;
@@ -2159,6 +2301,21 @@ export class CritterCrushEngine {
             sx *= 1 - hop * 0.35;
             sy *= 1 - hop * 0.35;
           }
+        }
+
+        // Incoming-strike energized glow & micro-tremble right before synced blast impacts!
+        if (this.activeWave && this.activeWave.targetKeys.has(`${r},${c}`)) {
+          const vib = Math.sin(this.timeSec * 52 + r * 3 + c * 5) * 2.2;
+          cx += vib;
+          sx *= 1.08;
+          sy *= 1.08;
+          const lockGlow = ctx.createRadialGradient(cx, cy, cs * 0.1, cx, cy, cs * 0.58);
+          lockGlow.addColorStop(0, 'rgba(255, 255, 230, 0.72)');
+          lockGlow.addColorStop(1, 'rgba(255, 212, 59, 0)');
+          ctx.fillStyle = lockGlow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cs * 0.58, 0, Math.PI * 2);
+          ctx.fill();
         }
 
         const isSel = Boolean(this.selected && this.selected.r === r && this.selected.c === c);
@@ -2239,11 +2396,9 @@ export class CritterCrushEngine {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.lineCap = 'round';
-      // Wide outer neon plasma flare
-      ctx.strokeStyle = rk.color;
-      ctx.shadowColor = rk.color;
-      ctx.shadowBlur = 16;
-      ctx.lineWidth = Math.max(8, this.cellPx * 0.72 * (1 - t * 0.55));
+      // Wide outer neon plasma flare (fast layered alpha pass — ZERO slow ctx.shadowBlur!)
+      ctx.strokeStyle = `${rk.color}66`;
+      ctx.lineWidth = Math.max(12, this.cellPx * 0.96 * (1 - t * 0.5));
       ctx.beginPath();
       if (rk.dir === 'h') {
         ctx.moveTo(Math.max(0, rk.cx - dist), rk.cy);
@@ -2254,10 +2409,13 @@ export class CritterCrushEngine {
       }
       ctx.stroke();
 
+      ctx.strokeStyle = rk.color;
+      ctx.lineWidth = Math.max(7, this.cellPx * 0.56 * (1 - t * 0.52));
+      ctx.stroke();
+
       // White-hot inner laser core
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.5, this.cellPx * 0.28 * (1 - t * 0.45));
+      ctx.lineWidth = Math.max(3.5, this.cellPx * 0.26 * (1 - t * 0.45));
       ctx.stroke();
 
       // Twin flying fiery rocket cones shooting in both directions!

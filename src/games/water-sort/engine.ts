@@ -2235,8 +2235,6 @@ export class WaterSortEngine {
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 3.5;
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.roundRect(r.x - 6, r.y - 10, r.w + 12, r.h + 18, 18);
       ctx.stroke();

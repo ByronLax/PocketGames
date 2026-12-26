@@ -62,8 +62,8 @@ interface FmDiffSpec {
 
 const FM_DIFFS: readonly FmDiffSpec[] = [
   { id: 'chill', label: 'Chill', desc: 'Roomy jar • 2 free Pop boosters', radiusScale: 0.9, bounce: 0.1, scoreMult: 1, freePops: 2 },
-  { id: 'classic', label: 'Classic', desc: 'Authentic kawaii merge physics', radiusScale: 1, bounce: 0.14, scoreMult: 1, freePops: 1 },
-  { id: 'frenzy', label: 'Frenzy', desc: 'Plump bouncy fruits • 1.5× score!', radiusScale: 1.06, bounce: 0.22, scoreMult: 1.5, freePops: 1 },
+  { id: 'classic', label: 'Classic', desc: 'Authentic kawaii merge physics', radiusScale: 1.02, bounce: 0.15, scoreMult: 1, freePops: 1 },
+  { id: 'frenzy', label: 'Frenzy', desc: 'Plump bouncy fruits • 1.5× score!', radiusScale: 1.1, bounce: 0.26, scoreMult: 1.5, freePops: 1 },
 ];
 
 interface FruitSpec {
@@ -1552,12 +1552,9 @@ export class FruitMergeEngine {
     ctx.lineCap = 'round';
     ctx.lineWidth = 6.5;
     ctx.strokeStyle = isDark ? 'rgba(253, 224, 71, 0.46)' : 'rgba(255, 255, 255, 0.58)';
-    ctx.shadowColor = isDark ? 'rgba(253, 224, 71, 0.28)' : 'rgba(67, 20, 7, 0.22)';
-    ctx.shadowBlur = 12;
     traceVessel();
     ctx.stroke();
 
-    ctx.shadowBlur = 0;
     ctx.lineWidth = 2.2;
     ctx.strokeStyle = isDark ? 'rgba(255, 248, 200, 0.88)' : 'rgba(255, 255, 255, 0.94)';
     traceVessel();
@@ -1672,15 +1669,16 @@ export class FruitMergeEngine {
       const nextSpec = FRUITS[Math.min(FRUITS.length - 1, f.tier + 1)];
 
       ctx.save();
-      // Glowing fusion energy ribbon linking the two merging fruits
-      ctx.strokeStyle = '#fff9c4';
-      ctx.shadowColor = nextSpec.color;
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = Math.max(4, f.r * 0.5 * (1 - t * 0.4));
+      // Glowing fusion energy ribbon linking the two merging fruits (fast layered stroke — ZERO shadowBlur!)
+      ctx.strokeStyle = `${nextSpec.color}66`;
+      ctx.lineWidth = Math.max(8, f.r * 0.86 * (1 - t * 0.4));
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff9c4';
+      ctx.lineWidth = Math.max(4, f.r * 0.44 * (1 - t * 0.4));
       ctx.stroke();
       ctx.restore();
 
@@ -1720,18 +1718,19 @@ export class FruitMergeEngine {
       ctx.restore();
     }
 
-    // Expanding merge shockwave rings
+    // Expanding merge shockwave rings (ZERO shadowBlur!)
     for (const rg of this.rings) {
       const t = rg.life / rg.maxLife;
       const rad = rg.maxR * (0.25 + 0.75 * (1 - Math.pow(1 - t, 3)));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.3);
       ctx.strokeStyle = rg.color;
-      ctx.shadowColor = rg.color;
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = Math.max(2, 6 * (1 - t));
+      ctx.lineWidth = Math.max(4, 12 * (1 - t));
       ctx.beginPath();
       ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.lineWidth = Math.max(2, 6 * (1 - t));
       ctx.stroke();
       ctx.restore();
     }
@@ -1984,12 +1983,12 @@ export class FruitMergeEngine {
       const fit = FRUIT_SPRITE_FIT[spec.tier] ?? { scale: 3.05, yShift: 0 };
       const sz = iconMode ? r * (spec.tier === 7 || spec.tier === 10 ? 2.65 : 2.52) : r * fit.scale;
       const yShift = iconMode ? (spec.tier === 7 || spec.tier === 10 ? -r * 0.14 : -r * 0.05) : r * fit.yShift;
-      ctx.save();
-      ctx.shadowColor = 'rgba(32, 18, 6, 0.26)';
-      ctx.shadowBlur = Math.max(3, r * 0.18);
-      ctx.shadowOffsetY = r * 0.08;
+      // Fast ambient contact shadow ellipse (replaces expensive per-fruit ctx.shadowBlur!)
+      ctx.fillStyle = 'rgba(32, 18, 6, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.14, r * 0.94, r * 0.88, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.drawImage(sprite, -sz * 0.5, -sz * 0.5 + yShift, sz, sz);
-      ctx.restore();
 
       const faceY = spec.tier === 0 ? 0.24 : spec.tier === 5 ? 0.18 : spec.tier === 7 || spec.tier === 10 ? 0.06 : 0.04;
       const faceScale = spec.tier === 0 ? 0.76 : 0.98;

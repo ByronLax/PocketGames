@@ -451,8 +451,8 @@ export function generateTileMatchLevel(levelNum: number): TileMatchLevelDef {
 
   // Scale desired tile count progressively from 24 (Lvl 1) up to 66-75 (Lvl 80-120), strictly divisible by 3!
   const desiredTriples = Math.min(
-    24,
-    8 + Math.floor(safe * 0.35) + Math.min(4, tier),
+    30,
+    9 + Math.floor(safe * 0.45) + Math.min(4, tier),
   );
   const desiredTiles = desiredTriples * 3;
 
@@ -487,7 +487,7 @@ export function generateTileMatchLevel(levelNum: number): TileMatchLevelDef {
   // Number of distinct tile icons scales cleanly from 5 (Lvl 1) to 14 (Lvl 100+)
   const numTypes = Math.min(
     TILE_ICON_COUNT,
-    Math.min(usableTriples, 5 + Math.floor((safe - 1) / 4)),
+    Math.min(usableTriples, 6 + Math.floor((safe - 1) / 3)),
   );
 
   // Constructive peel-order assignment:

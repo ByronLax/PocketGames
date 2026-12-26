@@ -1,4 +1,4 @@
-/* Water Sort — Polished Mobile Puzzle App UI */
+﻿/* Water Sort â€” Polished Mobile Puzzle App UI */
 
 .ws-root {
   position: relative;
@@ -93,7 +93,6 @@
   white-space: nowrap;
   background: rgba(15, 23, 42, 0.56);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   font-size: 0.82rem;
@@ -124,7 +123,6 @@
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(10px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   font-size: 0.82rem;
   font-weight: 800;
@@ -137,7 +135,6 @@
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(10px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   color: #e2e8f0;
@@ -403,7 +400,6 @@
   border-radius: 18px;
   background: rgba(15, 23, 42, 0.58);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(12px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
@@ -499,7 +495,6 @@
   white-space: nowrap;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(12px);
   font-family: var(--pg-font-display, 'Fredoka', ui-rounded, system-ui, sans-serif);
   font-size: 0.96rem;
   font-weight: 700;
@@ -624,7 +619,6 @@
   border-radius: 18px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -727,7 +721,7 @@
   }
 }
 
-/* Toast notification — positioned cleanly above bottom dock */
+/* Toast notification â€” positioned cleanly above bottom dock */
 .ws-toast {
   position: absolute;
   bottom: calc(92px + env(safe-area-inset-bottom));
@@ -769,7 +763,6 @@
   inset: 0;
   z-index: 40;
   background: rgba(7, 11, 23, 0.76);
-  backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
   padding: calc(16px + env(safe-area-inset-top)) 14px
@@ -1372,7 +1365,6 @@
 
 .ws-root.ws-theme-light .ws-modal-backdrop {
   background: rgba(241, 245, 249, 0.46);
-  backdrop-filter: blur(6px);
 }
 
 .ws-root.ws-theme-light .ws-modal,
@@ -1534,7 +1526,6 @@
   background-image: var(--ws-bg-img);
   background-size: cover;
   background-position: center;
-  filter: saturate(1.18) contrast(1.05);
 }
 
 .ws-root::after {
@@ -1720,7 +1711,6 @@
   background: rgba(255, 255, 255, 0.72);
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-  backdrop-filter: blur(8px);
 }
 
 .ws-root[data-dark='1'] .ws-subhud {

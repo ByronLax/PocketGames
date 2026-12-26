@@ -23,8 +23,8 @@ interface DiffSpec {
 
 const DIFFICULTIES: readonly DiffSpec[] = [
   { id: 'easy', label: 'Easy 5×5', size: 5, fourChance: 0.1, goal: 2048, scoreMult: 1, desc: 'Spacious 5×5 board • Relaxed merges' },
-  { id: 'classic', label: 'Classic 4×4', size: 4, fourChance: 0.12, goal: 2048, scoreMult: 1, desc: 'Iconic 4×4 challenge • Goal 2048' },
-  { id: 'master', label: 'Master 4×4', size: 4, fourChance: 0.35, goal: 4096, scoreMult: 1.5, desc: 'Fast 4-spawns • Goal 4096 • 1.5× pts' },
+  { id: 'classic', label: 'Classic 4×4', size: 4, fourChance: 0.14, goal: 2048, scoreMult: 1, desc: 'Iconic 4×4 challenge • Goal 2048' },
+  { id: 'master', label: 'Master 4×4', size: 4, fourChance: 0.38, goal: 4096, scoreMult: 1.5, desc: 'Fast 4-spawns • Goal 4096 • 1.5× pts' },
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swatches: string[] }[] = [
@@ -43,17 +43,17 @@ interface TileMoveAnim {
   spawned?: boolean;
 }
 
-// Max-saturation Royal Jewel 3D Tile Palette (zero washed-out pastels!)
+// Max-saturation Royal Jewel 3D Tile Palette (zero washed-out pastels, high WCAG ink contrast!)
 const TILE_STYLES: Record<number, { grad: string; base: string; fg: string; glow?: string }> = {
-  2: { grad: 'linear-gradient(155deg, #6be7ff 0%, #00b8ff 48%, #0068d6 100%)', base: '#003d8a', fg: '#ffffff' },
-  4: { grad: 'linear-gradient(155deg, #75ffb0 0%, #00e064 48%, #009440 100%)', base: '#005723', fg: '#ffffff' },
-  8: { grad: 'linear-gradient(155deg, #fff28a 0%, #ffd000 48%, #e67e00 100%)', base: '#8c3f00', fg: '#ffffff', glow: 'rgba(255,208,0,0.5)' },
-  16: { grad: 'linear-gradient(155deg, #ffc475 0%, #ff7300 48%, #d43200 100%)', base: '#7d1800', fg: '#ffffff', glow: 'rgba(255,115,0,0.52)' },
-  32: { grad: 'linear-gradient(155deg, #ff8ca3 0%, #ff2454 48%, #b8002e 100%)', base: '#6e0019', fg: '#ffffff', glow: 'rgba(255,36,84,0.56)' },
-  64: { grad: 'linear-gradient(155deg, #ff99d6 0%, #ff2ba6 48%, #ad006b 100%)', base: '#66003e', fg: '#ffffff', glow: 'rgba(255,43,166,0.6)' },
-  128: { grad: 'linear-gradient(155deg, #e0a8ff 0%, #a33bff 48%, #5e00c2 100%)', base: '#340070', fg: '#ffffff', glow: 'rgba(174,72,255,0.65)' },
-  256: { grad: 'linear-gradient(155deg, #9effef 0%, #00e6c3 48%, #008578 100%)', base: '#004d46', fg: '#ffffff', glow: 'rgba(0,235,200,0.68)' },
-  512: { grad: 'linear-gradient(155deg, #a8adff 0%, #575aff 48%, #2729b8 100%)', base: '#151670', fg: '#ffffff', glow: 'rgba(99,102,255,0.72)' },
+  2: { grad: 'linear-gradient(155deg, #0ea5e9 0%, #0284c7 48%, #035397 100%)', base: '#023b70', fg: '#ffffff' },
+  4: { grad: 'linear-gradient(155deg, #16a34a 0%, #15803d 48%, #14532d 100%)', base: '#0a3d1e', fg: '#ffffff' },
+  8: { grad: 'linear-gradient(155deg, #fff28a 0%, #ffd000 48%, #e68a00 100%)', base: '#8c3f00', fg: '#2b1400', glow: 'rgba(255,208,0,0.45)' },
+  16: { grad: 'linear-gradient(155deg, #fb923c 0%, #ea580c 48%, #c2410c 100%)', base: '#7c2d12', fg: '#ffffff', glow: 'rgba(234,88,12,0.5)' },
+  32: { grad: 'linear-gradient(155deg, #f43f5e 0%, #e11d48 48%, #9f1239 100%)', base: '#6e0019', fg: '#ffffff', glow: 'rgba(225,29,72,0.54)' },
+  64: { grad: 'linear-gradient(155deg, #ec4899 0%, #db2777 48%, #9d174d 100%)', base: '#66003e', fg: '#ffffff', glow: 'rgba(219,39,119,0.58)' },
+  128: { grad: 'linear-gradient(155deg, #a855f7 0%, #7e22ce 48%, #581c87 100%)', base: '#340070', fg: '#ffffff', glow: 'rgba(147,51,234,0.62)' },
+  256: { grad: 'linear-gradient(155deg, #14b8a6 0%, #0f766e 48%, #115e59 100%)', base: '#042f2e', fg: '#ffffff', glow: 'rgba(20,184,166,0.65)' },
+  512: { grad: 'linear-gradient(155deg, #6366f1 0%, #4338ca 48%, #312e81 100%)', base: '#1e1b4b', fg: '#ffffff', glow: 'rgba(99,102,241,0.68)' },
   1024: { grad: 'linear-gradient(155deg, #fff099 0%, #ff8800 44%, #ff1e6e 100%)', base: '#800033', fg: '#ffffff', glow: 'rgba(255,100,120,0.78)' },
   2048: { grad: 'linear-gradient(155deg, #ffffff 0%, #fff066 36%, #ffaa00 72%, #ff5500 100%)', base: '#8a3500', fg: '#3b1500', glow: 'rgba(255,212,0,0.92)' },
   4096: { grad: 'linear-gradient(155deg, #ffffff 0%, #00f5ff 38%, #a33bff 72%, #ff2ba6 100%)', base: '#4c0080', fg: '#ffffff', glow: 'rgba(0,245,255,0.92)' },

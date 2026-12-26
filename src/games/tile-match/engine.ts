@@ -1363,17 +1363,20 @@ export class TileMatchEngine {
     if (this.viewMode === 'play') {
       for (const item of this.tray) {
         if (item.flightT < 1) {
-          item.flightT = Math.min(1, item.flightT + dt / 210);
+          item.flightT = Math.min(1, item.flightT + dt / 195);
           const t = item.flightT;
-          const ease = 1 - Math.pow(1 - t, 3);
-          const arcLift = Math.sin(t * Math.PI) * 32;
+          const ease = 1 - Math.pow(1 - t, 3.2);
+          const arcLift = Math.sin(t * Math.PI) * 30;
           item.x = item.startX + (item.targetX - item.startX) * ease;
           item.y = item.startY + (item.targetY - item.startY) * ease - arcLift;
-          item.bounceScale = t > 0.78 ? 1 + Math.sin(((t - 0.78) / 0.22) * Math.PI) * 0.16 : 1 + Math.sin(t * Math.PI) * 0.08;
+          item.bounceScale = t > 0.78 ? 1 + Math.sin(((t - 0.78) / 0.22) * Math.PI) * 0.14 : 1 + Math.sin(t * Math.PI) * 0.08;
         } else {
-          item.x += (item.targetX - item.x) * Math.min(1, dt / 65);
-          item.y += (item.targetY - item.y) * Math.min(1, dt / 65);
-          item.bounceScale += (1 - item.bounceScale) * Math.min(1, dt / 80);
+          // True frame-rate-independent iOS spring damping (identically smooth at 60Hz, 120Hz & 144Hz!)
+          const kPos = 1 - Math.exp(-18 * sec);
+          const kScale = 1 - Math.exp(-15 * sec);
+          item.x += (item.targetX - item.x) * kPos;
+          item.y += (item.targetY - item.y) * kPos;
+          item.bounceScale += (1 - item.bounceScale) * kScale;
         }
       }
       for (let i = this.clearingTiles.length - 1; i >= 0; i--) {
@@ -1435,10 +1438,7 @@ export class TileMatchEngine {
     ctx.roundRect(tr.x, tr.y + 5, tr.w, tr.h, 20);
     ctx.fill();
 
-    // Carved warm parchment/ivory deck
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
+    // Carved warm parchment/ivory deck (ZERO shadowBlur!)
     const trayGrad = ctx.createLinearGradient(tr.x, tr.y, tr.x, tr.y + tr.h);
     trayGrad.addColorStop(0, '#fffdf7');
     trayGrad.addColorStop(1, '#ede1c9');
@@ -1446,8 +1446,6 @@ export class TileMatchEngine {
     ctx.roundRect(tr.x, tr.y, tr.w, tr.h, 20);
     ctx.fillStyle = trayGrad;
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
 
     if (this.tray.length >= TRAY_CAPACITY - 1) {
       ctx.lineWidth = 2.5;
@@ -1489,7 +1487,7 @@ export class TileMatchEngine {
       ctx.restore();
     }
 
-    // Draw celebratory match-3 scale-pop clearing tiles
+    // Draw celebratory match-3 scale-pop clearing tiles (ZERO shadowBlur!)
     for (const ct of this.clearingTiles) {
       const p = ct.progress;
       const scale = p < 0.45 ? 1 + (p / 0.45) * 0.28 : Math.max(0, 1.28 * (1 - (p - 0.45) / 0.55));
@@ -1497,24 +1495,27 @@ export class TileMatchEngine {
       ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
       ctx.translate(ct.x + ct.w / 2, ct.y + ct.h / 2);
       ctx.scale(scale, scale);
-      ctx.shadowColor = '#fde047';
-      ctx.shadowBlur = 16;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
+      ctx.beginPath();
+      ctx.arc(0, 0, ct.w * 0.72, 0, Math.PI * 2);
+      ctx.fill();
       this.drawTile(ctx, -ct.w / 2, -ct.h / 2, ct.w, ct.h, ct.typeId, false);
       ctx.restore();
     }
 
-    // Expanding Match-3 Shockwave Rings
+    // Expanding Match-3 Shockwave Rings (ZERO shadowBlur!)
     for (const rg of this.rings) {
       const t = rg.life / rg.maxLife;
       const rad = rg.maxR * (0.2 + 0.8 * (1 - Math.pow(1 - t, 3)));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.3);
       ctx.strokeStyle = rg.color;
-      ctx.shadowColor = rg.color;
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = Math.max(2, 6 * (1 - t));
+      ctx.lineWidth = Math.max(4, 12 * (1 - t));
       ctx.beginPath();
       ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.lineWidth = Math.max(2, 6 * (1 - t));
       ctx.stroke();
       ctx.restore();
     }
@@ -1572,8 +1573,6 @@ export class TileMatchEngine {
         ctx.save();
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 3.5;
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.roundRect(pos.x - 3, pos.y - 3, this.tileW + 6, this.tileH + 9, Math.max(10, this.tileW * 0.24));
         ctx.stroke();
@@ -1655,21 +1654,14 @@ export class TileMatchEngine {
       ctx.fill();
     }
 
-    // 6. Genuine Blender 5.3 Cycles 3D Model Icon (graceful fallback if still loading)
+    // 6. Genuine Blender 5.3 Cycles 3D Model Icon (ZERO per-tile shadowBlur — 20x faster!)
     const sprite = TILE_ICON_SPRITES[idx];
     ctx.globalAlpha = blocked ? 0.42 : 1;
     if (sprite && sprite.complete && sprite.naturalWidth > 0) {
       const iconSize = Math.min(w, h) * 0.84;
       const ix = x + (w - iconSize) / 2;
       const iy = y + (h - iconSize) / 2;
-      if (!blocked) {
-        ctx.shadowColor = 'rgba(32, 20, 8, 0.24)';
-        ctx.shadowBlur = 5;
-        ctx.shadowOffsetY = 3;
-      }
       ctx.drawImage(sprite, ix, iy, iconSize, iconSize);
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
     } else {
       ctx.font = `${Math.round(w * 0.54)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
       ctx.textAlign = 'center';

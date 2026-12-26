@@ -1208,7 +1208,7 @@ export class BlockBlastEngine {
         this.grid[r][c] = seedColors[idx % seedColors.length];
       });
     }
-    this.dock = generateDockPieces(this.grid);
+    this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
     this.score = 0;
     this.bestAtRunStart = this.sdk.getBestScore();
     this.newBestCelebrated = false;
@@ -1243,7 +1243,7 @@ export class BlockBlastEngine {
   private onRerollClick = (): void => {
     if (this.gameOver || this.rerollsLeft <= 0 || this.drag) return;
     this.rerollsLeft--;
-    this.dock = generateDockPieces(this.grid);
+    this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
     this.selectedDockIndex = null;
     this.hoverBoardPos = null;
     this.audio.playRevive();
@@ -1416,7 +1416,7 @@ export class BlockBlastEngine {
     }
 
     if (!hasAnyValidMove(this.grid, this.dock)) {
-      this.dock = generateDockPieces(this.grid);
+      this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
     }
 
     this.triggerBoardShake(220, 6);
@@ -1930,7 +1930,7 @@ export class BlockBlastEngine {
         this.streak = 0;
       }
       this.clearedInCurrentHand = false;
-      this.dock = generateDockPieces(this.grid);
+      this.dock = generateDockPieces(this.grid, this.difficulty, this.score);
     }
 
     this.syncHud(true);
@@ -2245,8 +2245,6 @@ export class BlockBlastEngine {
       } else if (p.shape === 'spark') {
         const moveAngle = Math.atan2(p.vy, p.vx);
         ctx.rotate(moveAngle);
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 8;
         ctx.beginPath();
         ctx.roundRect(-p.size, -1.6, p.size * 2, 3.2, 2);
         ctx.fill();
@@ -2292,17 +2290,18 @@ export class BlockBlastEngine {
       ctx.restore();
     }
 
-    // Expanding shockwave blast rings
+    // Expanding shockwave blast rings (fast dual-stroke glow — ZERO shadowBlur!)
     for (const sr of this.shockRings) {
       const t = sr.life / sr.maxLife;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.32);
       ctx.strokeStyle = sr.color;
-      ctx.lineWidth = Math.max(2, 10 * (1 - t));
-      ctx.shadowColor = sr.color;
-      ctx.shadowBlur = 18;
+      ctx.lineWidth = Math.max(4, 18 * (1 - t));
       ctx.beginPath();
       ctx.arc(sr.x, sr.y, sr.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
+      ctx.lineWidth = Math.max(2, 8 * (1 - t));
       ctx.stroke();
       ctx.restore();
     }
@@ -2385,10 +2384,11 @@ export class BlockBlastEngine {
     const inDanger = activePieces.length > 1 && fittingCount === 1 && !this.gameOver;
 
     ctx.save();
-    // Sculpted borderless Clash stone/slate 3D board bevel (zero harsh yellow outline!)
-    ctx.shadowColor = 'rgba(6, 3, 24, 0.56)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 10;
+    // Sculpted borderless Clash stone/slate 3D board bevel (fast offset drop shadow — ZERO shadowBlur!)
+    ctx.fillStyle = 'rgba(6, 3, 24, 0.34)';
+    ctx.beginPath();
+    ctx.roundRect(x - 8, y - 2, w + 16, h + 18, 24);
+    ctx.fill();
     ctx.beginPath();
     ctx.roundRect(x - 9, y - 9, w + 18, h + 18, 22);
     const rimGrad = ctx.createLinearGradient(x - 9, y - 9, x - 9, y + h + 9);
@@ -2396,8 +2396,6 @@ export class BlockBlastEngine {
     rimGrad.addColorStop(1, theme.isLight ? '#d8c9ae' : '#14193a');
     ctx.fillStyle = rimGrad;
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
 
     if (inDanger) {
       ctx.lineWidth = 3;
@@ -2521,18 +2519,20 @@ export class BlockBlastEngine {
       }
     }
 
-    // Blazing row/column clear beams
+    // Blazing row/column clear beams (fast layered bloom — ZERO shadowBlur!)
     for (const bm of this.clearBeams) {
       const t = bm.life / bm.maxLife;
       const alpha = Math.max(0, 1 - t);
       const shrink = Math.max(0.15, 1 - t * 0.72);
       ctx.save();
       ctx.globalAlpha = alpha * 0.92;
-      ctx.shadowColor = '#ffd400';
-      ctx.shadowBlur = 22;
       if (bm.axis === 'row') {
         const bh = cs * shrink;
         const by = y + (bm.index + 0.5) * cs - bh / 2;
+        ctx.fillStyle = 'rgba(255, 212, 0, 0.28)';
+        ctx.beginPath();
+        ctx.roundRect(x - 8, by - 5, w + 16, bh + 10, (bh + 10) / 2);
+        ctx.fill();
         const g = ctx.createLinearGradient(x, by, x, by + bh);
         g.addColorStop(0, bm.color);
         g.addColorStop(0.5, '#ffffff');
@@ -2544,6 +2544,10 @@ export class BlockBlastEngine {
       } else {
         const bw = cs * shrink;
         const bx = x + (bm.index + 0.5) * cs - bw / 2;
+        ctx.fillStyle = 'rgba(255, 212, 0, 0.28)';
+        ctx.beginPath();
+        ctx.roundRect(bx - 5, y - 8, bw + 10, h + 16, (bw + 10) / 2);
+        ctx.fill();
         const g = ctx.createLinearGradient(bx, y, bx + bw, y);
         g.addColorStop(0, bm.color);
         g.addColorStop(0.5, '#ffffff');
@@ -2588,9 +2592,10 @@ export class BlockBlastEngine {
       }
 
       ctx.save();
-      ctx.shadowColor = 'rgba(6, 3, 24, 0.34)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = 'rgba(6, 3, 24, 0.24)';
+      ctx.beginPath();
+      ctx.roundRect(slot.x + shakeX + 1, slot.y + 4, slot.w, slot.h, 16);
+      ctx.fill();
       ctx.beginPath();
       ctx.roundRect(slot.x + shakeX, slot.y, slot.w, slot.h, 16);
       ctx.fillStyle = isSelected
@@ -2598,11 +2603,9 @@ export class BlockBlastEngine {
           ? 'rgba(224, 242, 254, 0.94)'
           : 'rgba(56, 189, 248, 0.22)'
         : theme.isLight
-          ? 'rgba(255, 252, 244, 0.88)'
-          : 'rgba(18, 22, 54, 0.72)';
+          ? 'rgba(255, 252, 244, 0.92)'
+          : 'rgba(18, 22, 54, 0.84)';
       ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
       if (isSelected) {
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = '#38bdf8';
@@ -2652,9 +2655,13 @@ export class BlockBlastEngine {
 
     const ctx = this.ctx;
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 10;
+    // Fast grounded drop-shadow beneath floating dragged piece (ZERO shadowBlur!)
+    ctx.fillStyle = 'rgba(6, 8, 24, 0.26)';
+    for (const cell of piece.cells) {
+      ctx.beginPath();
+      ctx.roundRect(startX + cell.c * tileSize + gap / 2, startY + cell.r * tileSize + gap / 2 + 8, tileSize - gap, tileSize - gap, Math.max(4, (tileSize - gap) * 0.2));
+      ctx.fill();
+    }
 
     for (const cell of piece.cells) {
       this.drawGlossyBlock(
@@ -2723,23 +2730,27 @@ export class BlockBlastEngine {
     }
 
     if (glowAmount > 0.01) {
-      ctx.shadowColor = def.glow;
-      ctx.shadowBlur = 14 * glowAmount;
+      ctx.fillStyle = def.glow;
+      ctx.globalAlpha = alpha * Math.min(0.45, glowAmount * 0.35);
+      ctx.beginPath();
+      ctx.roundRect(x - 3, y - 3, size + 6, size + 6, radius + 2);
+      ctx.fill();
+      ctx.globalAlpha = alpha;
     }
 
     if (style === 'neon' && colorHex !== '#ffffff') {
-      // Electric cyber-neon block
+      // Electric cyber-neon block (fast double stroke — ZERO shadowBlur!)
       ctx.beginPath();
       ctx.roundRect(x, y, size, size, radius);
       ctx.fillStyle = 'rgba(10, 17, 36, 0.88)';
       ctx.fill();
 
-      ctx.shadowColor = def.base;
-      ctx.shadowBlur = 10;
+      ctx.lineWidth = Math.max(3.5, size * 0.14);
+      ctx.strokeStyle = def.glow;
+      ctx.stroke();
       ctx.lineWidth = Math.max(2, size * 0.085);
       ctx.strokeStyle = def.base;
       ctx.stroke();
-      ctx.shadowBlur = 0;
 
       const inset = Math.max(4, size * 0.22);
       ctx.beginPath();

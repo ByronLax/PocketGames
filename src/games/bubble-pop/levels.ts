@@ -122,9 +122,9 @@ export function generateBubbleLevel(levelNum: number): BubbleLevelDef {
   const rng = mulberry32(safe * 13337 + 509);
   const form = FORMATIONS[(safe - 1) % FORMATIONS.length];
 
-  const colorCount = safe <= 3 ? 4 : safe <= 35 ? 5 : 6;
-  const fillRows = Math.min(7, 4 + Math.floor((safe - 1) / 14));
-  const clusterAffinity = Math.max(0.46, 0.72 - safe * 0.002); // High cluster fun early, crisp strategy later
+  const colorCount = safe <= 2 ? 4 : safe <= 11 ? 5 : 6;
+  const fillRows = Math.min(8, 4 + Math.floor((safe - 1) / 7));
+  const clusterAffinity = Math.max(0.34, 0.66 - safe * 0.004); // High cluster fun early, crisp strategy later
 
   const grid = Array.from({ length: BUBBLE_ROWS }, () => Array<number>(BUBBLE_COLS).fill(-1));
   const colorShift = Math.floor(rng() * colorCount);
@@ -207,7 +207,7 @@ export function generateBubbleLevel(levelNum: number): BubbleLevelDef {
   }
 
   // Generous, mathematically fair shot budget calibrated to actual bubbleCount & colorCount!
-  const shots = Math.max(26, Math.min(54, Math.round(bubbleCount * 0.72) + 12 + (colorCount >= 6 ? 4 : 0)));
+  const shots = Math.max(18, Math.min(48, Math.round(bubbleCount * 0.5) + 8 + (colorCount >= 6 ? 3 : 0)));
 
   return {
     level: safe,

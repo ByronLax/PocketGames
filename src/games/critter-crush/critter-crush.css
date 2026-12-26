@@ -1,4 +1,4 @@
-.cc-root {
+﻿.cc-root {
   position: relative;
   width: 100%;
   height: 100dvh;
@@ -25,7 +25,6 @@
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
-  filter: saturate(1.16) contrast(1.04);
 }
 
 /* Soft luminous sunlight vignette + sparkle motes over the backdrop */
@@ -243,7 +242,6 @@
   padding: 4px 12px;
   border-radius: 999px;
   background: rgba(34, 12, 72, 0.56);
-  backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.32);
   font-size: 0.82rem;
   font-weight: 800;
@@ -649,7 +647,6 @@
   position: absolute;
   inset: 0;
   background: rgba(12, 6, 36, 0.76);
-  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;

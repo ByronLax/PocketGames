@@ -1,5 +1,5 @@
 /* PocketGames Offline-First Service Worker (PWA / TWA Play Store ready) */
-const CACHE_NAME = 'pocketgames-v15';
+const CACHE_NAME = 'pocketgames-v17';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -56,18 +56,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3D models & hero renders: network-first so updated Blender assets appear immediately
+  // 3D models, sprites & backdrops: instant cache-first (versioned via CACHE_NAME!) for 0ms PWA loads
   if (url.pathname.startsWith('/models/')) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
           return res;
-        })
-        .catch(() => caches.match(req))
+        });
+      })
     );
     return;
   }

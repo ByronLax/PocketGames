@@ -254,11 +254,11 @@ export class SignatureFxSystem {
     dir: 'h' | 'v' | 'area',
   ): { label: string; soundKind: string } {
     const info = resolveSignatureAttack(theme, typeId);
-    // ~0.98s–1.08s total: 0.00..0.28 expressive anticipation wind-up, 0.28..0.84 3D signature strike, 0.84..1.00 juicy finish!
+    // ~0.72s–0.80s total: 0.00..0.16s expressive anticipation wind-up, 0.16..0.76s synced 3D strike!
     const maxLife =
       info.kind === 'frog_tongue' || info.kind === 'octopus_whip' || info.kind === 'emerald_vines' || info.kind === 'puppy_bone'
-        ? 1.06
-        : 0.96;
+        ? 0.80
+        : 0.72;
     this.anims.push({
       kind: info.kind,
       windup: info.windup,
@@ -289,10 +289,10 @@ export class SignatureFxSystem {
   draw(ctx: CanvasRenderingContext2D, cellPx: number, timeSec = 0): void {
     for (const a of this.anims) {
       const t = Math.min(1, a.life / a.maxLife);
-      // Act 1: Anticipation wind-up w in [0..1] over t in [0..0.28]
-      // Act 2+3: Action strike s in [0..1] over t in [0.28..1.0]
-      const w = Math.min(1, t / 0.28);
-      const s = t <= 0.28 ? 0 : (t - 0.28) / 0.72;
+      // Act 1: Expressive anticipation wind-up w in [0..1] over t in [0..0.22] (~0.16s)
+      // Act 2+3: Synced 3D strike s in [0..1] over t in [0.22..1.0] (synced with tile destruction!)
+      const w = Math.min(1, t / 0.22);
+      const s = t <= 0.22 ? 0 : (t - 0.22) / 0.78;
 
       ctx.save();
       switch (a.kind) {
@@ -405,7 +405,7 @@ export class SignatureFxSystem {
     let sy = 1;
     let rot = 0;
 
-    if (t < 0.28) {
+    if (t < 0.22) {
       // ACT 1: Distinct character anticipation wind-up!
       switch (a.windup) {
         case 'mouth_open': {
@@ -524,7 +524,7 @@ export class SignatureFxSystem {
     ctx.globalAlpha = exit;
 
     // Volumetric 3D radial power-up halo behind hero (ZERO border strokes!)
-    const haloR = cs * (t < 0.28 ? 0.65 + w * 0.65 : 1.18 * (1 - s * 0.25));
+    const haloR = cs * (t < 0.22 ? 0.65 + w * 0.65 : 1.18 * (1 - s * 0.25));
     const halo = ctx.createRadialGradient(hx, hy, cs * 0.06, hx, hy, haloR);
     halo.addColorStop(0, 'rgba(255, 255, 240, 0.92)');
     halo.addColorStop(0.45, `${a.color}88`);
@@ -535,7 +535,7 @@ export class SignatureFxSystem {
     ctx.fill();
 
     // Act 1 converging power-up charge orbs rushing INWARD toward the hero!
-    if (t < 0.28) {
+    if (t < 0.22) {
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2 + w * 4.2;
         const dist = cs * (1.25 * (1 - w) + 0.22);
@@ -565,9 +565,9 @@ export class SignatureFxSystem {
     drawCrushPiece(ctx, a.theme, a.typeId, 'none', 0, 0, cs * 0.52, timeSec, 0, sx, false, sy);
 
     // Extra character-specific facial anticipation props (Frog open mouth, Owl glowing eyes, Dino magma mouth!)
-    if (a.windup === 'mouth_open' && t > 0.1 && t < 0.88) {
+    if (a.windup === 'mouth_open' && t > 0.08 && t < 0.88) {
       // Wide-open 3D shaded Frog mouth cavity!
-      const openAmt = t < 0.28 ? Math.min(1, (t - 0.1) / 0.16) : t < 0.8 ? 1 : Math.max(0, (0.88 - t) / 0.08);
+      const openAmt = t < 0.22 ? Math.min(1, (t - 0.08) / 0.14) : t < 0.8 ? 1 : Math.max(0, (0.88 - t) / 0.08);
       const mr = cs * 0.26 * openAmt * sx * 0.68;
       const mg = ctx.createRadialGradient(0, cs * 0.18, 1, 0, cs * 0.18, mr);
       mg.addColorStop(0, '#5a0024');
@@ -577,9 +577,9 @@ export class SignatureFxSystem {
       ctx.beginPath();
       ctx.ellipse(0, cs * 0.22, mr * 1.25, mr * 0.82, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else if (a.windup === 'eye_charge' && t < 0.45) {
+    } else if (a.windup === 'eye_charge' && t < 0.42) {
       // Two bright glowing volumetric 3D charging eye orbs!
-      const glow = t < 0.28 ? w : Math.max(0, 1 - (t - 0.28) / 0.17);
+      const glow = t < 0.22 ? w : Math.max(0, 1 - (t - 0.22) / 0.2);
       for (const side of [-1, 1]) {
         draw3DSphere(ctx, side * cs * 0.2, -cs * 0.08, cs * 0.18 * glow, '#ffffff', '#7df9ff', a.color, false);
       }
@@ -886,11 +886,18 @@ export class SignatureFxSystem {
       for (const offset of [-cs * 0.16, cs * 0.16]) {
         const ox = hx + (a.dir === 'v' ? offset : 0);
         const oy = hy + (a.dir === 'v' ? 0 : offset);
+        // Fast volumetric translucent outer bloom (replaces slow ctx.shadowBlur = 22!)
         ctx.save();
-        ctx.shadowColor = a.color;
-        ctx.shadowBlur = 22;
-        draw3DTube(ctx, ox, oy, (ox + tx) * 0.5, (oy + ty) * 0.5, tx, ty, cs * 0.28 * (1 - s * 0.3), a.color, a.accent, '#ffffff');
+        ctx.globalAlpha = alpha * 0.32;
+        ctx.strokeStyle = a.color;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = cs * 0.56 * (1 - s * 0.3);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
         ctx.restore();
+        draw3DTube(ctx, ox, oy, (ox + tx) * 0.5, (oy + ty) * 0.5, tx, ty, cs * 0.28 * (1 - s * 0.3), a.color, a.accent, '#ffffff');
       }
       draw3DSphere(ctx, tx, ty, cs * 0.32 * (1 - s * 0.4), '#ffffff', a.accent, a.color, false);
     }
@@ -1153,17 +1160,23 @@ export class SignatureFxSystem {
       }
       pts.push([tar.x, tar.y]);
 
-      // Outer volumetric bloom bolt
-      ctx.shadowColor = a.color;
-      ctx.shadowBlur = 20;
+      // Outer volumetric bloom bolt (fast layered glow — ZERO ctx.shadowBlur!)
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.32;
       ctx.strokeStyle = a.color;
-      ctx.lineWidth = cs * 0.22 * (1 - s * 0.35);
+      ctx.lineWidth = cs * 0.42 * (1 - s * 0.35);
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = cs * 0.2 * (1 - s * 0.35);
       ctx.beginPath();
       pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
       ctx.stroke();
 
       // Hot plasma inner core
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = cs * 0.08;
       ctx.stroke();
@@ -1414,19 +1427,21 @@ export class SignatureFxSystem {
       ctx.rotate(-0.24 + s * 9.5);
       ctx.scale(1, a.dir === 'h' ? 0.36 : a.dir === 'v' ? 2.1 : 0.64);
 
-      ctx.shadowColor = '#ffaa00';
-      ctx.shadowBlur = 24;
-      ctx.strokeStyle = 'rgba(255, 136, 0, 0.78)';
-      ctx.lineWidth = cs * 0.48 * (1 - s * 0.35);
+      // Fast layered neon aura (ZERO ctx.shadowBlur!)
+      ctx.strokeStyle = 'rgba(255, 136, 0, 0.32)';
+      ctx.lineWidth = cs * 0.78 * (1 - s * 0.35);
       ctx.beginPath();
       ctx.arc(0, 0, maxR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#ffea47';
-      ctx.lineWidth = cs * 0.24 * (1 - s * 0.35);
+      ctx.strokeStyle = 'rgba(255, 136, 0, 0.82)';
+      ctx.lineWidth = cs * 0.42 * (1 - s * 0.35);
       ctx.stroke();
 
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffea47';
+      ctx.lineWidth = cs * 0.22 * (1 - s * 0.35);
+      ctx.stroke();
+
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = cs * 0.08;
       ctx.stroke();

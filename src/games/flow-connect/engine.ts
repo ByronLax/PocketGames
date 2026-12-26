@@ -1129,13 +1129,14 @@ export class FlowConnectEngine {
           const b = path[segIdx + 1];
           const px = (a.c + 0.5 + (b.c - a.c) * segT) * cell;
           const py = (a.r + 0.5 + (b.r - a.r) * segT) * cell;
+          ctx.fillStyle = `${pair.color}55`;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(6.2, pipeW * 0.68), 0, Math.PI * 2);
+          ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.shadowColor = pair.color;
-          ctx.shadowBlur = 14;
           ctx.beginPath();
           ctx.arc(px, py, Math.max(3.6, pipeW * 0.38), 0, Math.PI * 2);
           ctx.fill();
-          ctx.shadowBlur = 0;
         }
       }
       // Active drag live energy comet orb at the moving pipe tip!
@@ -1186,11 +1187,7 @@ export class FlowConnectEngine {
         ctx.arc(cx, cy + 2.5, dotR * 1.14, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3D Spherical Crystal Gem Gradient (borderless!)
-        if (isDark) {
-          ctx.shadowColor = pair.color;
-          ctx.shadowBlur = connected ? 18 : 11;
-        }
+        // 3D Spherical Crystal Gem Gradient (borderless & ZERO slow shadowBlur — aura already drawn above!)
         const grad = ctx.createRadialGradient(
           cx - dotR * 0.34,
           cy - dotR * 0.36,
@@ -1207,7 +1204,6 @@ export class FlowConnectEngine {
         ctx.beginPath();
         ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowBlur = 0;
 
         // Curved top-left specular candy glaze + pinpoint sparkle
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -1232,18 +1228,19 @@ export class FlowConnectEngine {
       }
     }
 
-    // Expanding Neon Connection Shockwaves & Star Sparks!
+    // Expanding Neon Connection Shockwaves & Star Sparks (ZERO shadowBlur!)
     for (const rg of this.burstRings) {
       const t = rg.life / rg.maxLife;
       const rad = this.cellPx * 0.2 + (rg.maxR - this.cellPx * 0.2) * (1 - Math.pow(1 - t, 3));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.32);
       ctx.strokeStyle = rg.color;
-      ctx.shadowColor = rg.color;
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = Math.max(1.8, 5 * (1 - t));
+      ctx.lineWidth = Math.max(4, 12 * (1 - t));
       ctx.beginPath();
       ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.lineWidth = Math.max(1.8, 5 * (1 - t));
       ctx.stroke();
       ctx.restore();
     }
@@ -1254,8 +1251,6 @@ export class FlowConnectEngine {
       ctx.translate(sp.x, sp.y);
       ctx.rotate(sp.rot);
       ctx.fillStyle = sp.color;
-      ctx.shadowColor = sp.color;
-      ctx.shadowBlur = 8;
       const rr = sp.r * 1.45;
       ctx.beginPath();
       for (let k = 0; k < 4; k++) {
@@ -1277,8 +1272,6 @@ export class FlowConnectEngine {
       ctx.save();
       ctx.strokeStyle = this.activePairId !== null ? '#facc15' : '#38bdf8';
       ctx.lineWidth = 3;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.roundRect(gx, gy, cell - 6, cell - 6, 10);
       ctx.stroke();

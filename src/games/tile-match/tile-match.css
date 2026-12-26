@@ -1,4 +1,4 @@
-/* Tile Match — Cozy Pastel Triple-Tile Puzzle UI */
+﻿/* Tile Match â€” Cozy Pastel Triple-Tile Puzzle UI */
 
 .tm-root {
   position: relative;
@@ -73,7 +73,6 @@
   background: rgba(255, 255, 255, 0.82);
   border: 1px solid rgba(148, 163, 184, 0.34);
   color: #1e293b;
-  backdrop-filter: blur(10px);
   box-shadow: 0 5px 14px rgba(100, 116, 139, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
@@ -401,7 +400,6 @@
   inset: 0;
   z-index: 40;
   background: rgba(15, 23, 42, 0.62);
-  backdrop-filter: blur(7px);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -614,7 +612,6 @@
   background-image: var(--tm-bg-img);
   background-size: cover;
   background-position: center;
-  filter: saturate(1.18) contrast(1.05);
 }
 
 .tm-root::after {
@@ -818,7 +815,6 @@
 
 .tm-dock {
   background: rgba(255, 255, 255, 0.34);
-  backdrop-filter: blur(10px);
   border-top: 1.5px solid rgba(255, 255, 255, 0.55);
   border-radius: 22px 22px 0 0;
   padding-top: 10px;

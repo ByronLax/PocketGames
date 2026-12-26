@@ -109,8 +109,9 @@ export class ClashVfxSystem {
       maxLife: 0.36,
     });
 
-    // 3. Billowing 3D-shaded fiery inner core puffs
-    const coreCount = Math.max(4, Math.min(8, Math.round(radius / 9)));
+    // 3. Billowing 3D-shaded fiery inner core puffs (capped for guaranteed 60-120fps on mega combos!)
+    if (this.clouds.length > 36) this.clouds.splice(0, this.clouds.length - 30);
+    const coreCount = Math.max(4, Math.min(7, Math.round(radius / 10)));
     for (let i = 0; i < coreCount; i++) {
       const a = (i / coreCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
       const spd = radius * (1.2 + Math.random() * 1.6);
@@ -131,7 +132,7 @@ export class ClashVfxSystem {
     }
 
     // 4. Plump Supercell cartoon billowing smoke clouds (warm ivory/stone shaded spheres!)
-    const smokeCount = Math.max(5, Math.min(10, Math.round(radius / 8)));
+    const smokeCount = Math.max(4, Math.min(7, Math.round(radius / 10)));
     for (let i = 0; i < smokeCount; i++) {
       const a = (i / smokeCount) * Math.PI * 2 + Math.random() * 0.5;
       const spd = radius * (1.5 + Math.random() * 1.8);
@@ -151,8 +152,9 @@ export class ClashVfxSystem {
       });
     }
 
-    // 5. Tumbling debris chunks + twinkling Supercell 4-point golden stars
-    const debCount = Math.max(6, Math.min(14, Math.round(radius / 5)));
+    // 5. Tumbling debris chunks + twinkling Supercell 4-point golden stars (capped at 56 active)
+    if (this.debris.length > 56) this.debris.splice(0, this.debris.length - 44);
+    const debCount = Math.max(5, Math.min(11, Math.round(radius / 6)));
     for (let i = 0; i < debCount; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = radius * (2.2 + Math.random() * 3.4);

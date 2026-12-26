@@ -243,7 +243,7 @@ const JELLY_PATTERNS: readonly JellyPattern[] = [
 export function generateCrushLevel(levelNum: number): CrushLevelDef {
   const safe = Math.max(1, Math.floor(levelNum));
   const rng = mulberry32(safe * 65537 + 1231);
-  const typeCount = safe <= 3 ? 5 : 6;
+  const typeCount = safe <= 2 ? 5 : 6;
   const shape = BOARD_SHAPES[(safe - 1) % BOARD_SHAPES.length];
   const pattern = JELLY_PATTERNS[(safe - 1) % JELLY_PATTERNS.length];
 
@@ -257,8 +257,8 @@ export function generateCrushLevel(levelNum: number): CrushLevelDef {
   const mode = safe % 3;
 
   if (mode === 1) {
-    const numGoals = safe >= 25 ? 3 : 2;
-    const baseTarget = Math.min(24, 10 + Math.floor(safe * 0.2));
+    const numGoals = safe >= 10 ? 3 : 2;
+    const baseTarget = Math.min(34, 12 + Math.floor(safe * 0.35));
     const offset = Math.floor(rng() * typeCount);
     for (let i = 0; i < numGoals; i++) {
       goals.push({
@@ -268,7 +268,7 @@ export function generateCrushLevel(levelNum: number): CrushLevelDef {
       });
     }
     const totalToCollect = goals.reduce((acc, g) => acc + g.target, 0);
-    const moves = Math.max(22, Math.min(34, Math.round(totalToCollect * 0.45) + 12));
+    const moves = Math.max(18, Math.min(30, Math.round(totalToCollect * 0.4) + 8));
     return {
       level: safe,
       name: shape.name,
@@ -282,7 +282,7 @@ export function generateCrushLevel(levelNum: number): CrushLevelDef {
   }
 
   let totalFrostLayers = 0;
-  const allowDouble = safe >= 16;
+  const allowDouble = safe >= 6;
   for (let r = 0; r < CRUSH_GRID; r++) {
     for (let c = 0; c < CRUSH_GRID; c++) {
       if (!mask[r][c] || !pattern.cells(r, c)) continue;
@@ -309,13 +309,13 @@ export function generateCrushLevel(levelNum: number): CrushLevelDef {
 
   if (mode === 0) {
     const tId = Math.floor(rng() * typeCount);
-    const collectTarget = Math.min(22, 10 + Math.floor(safe * 0.15));
+    const collectTarget = Math.min(30, 12 + Math.floor(safe * 0.3));
     goals.push({ kind: 'collect', typeId: tId, target: collectTarget });
   }
 
   const moves = Math.max(
-    22,
-    Math.min(36, Math.round(totalFrostLayers * 0.65) + (mode === 0 ? 12 : 10)),
+    20,
+    Math.min(30, Math.round(totalFrostLayers * 0.7) + (mode === 0 ? 8 : 6)),
   );
 
   return {

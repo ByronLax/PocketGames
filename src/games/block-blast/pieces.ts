@@ -150,13 +150,21 @@ function instantiateTemplate(tpl: PieceTemplate): DockPiece {
   };
 }
 
-function pickWeightedTemplate(pool: readonly PieceTemplate[] = PIECE_TEMPLATES): PieceTemplate {
+function pickWeightedTemplate(
+  pool: readonly PieceTemplate[] = PIECE_TEMPLATES,
+  hardBias = 0
+): PieceTemplate {
   let total = 0;
-  for (const tpl of pool) total += tpl.weight;
+  const weights = pool.map((tpl) => {
+    const big = tpl.cells.length >= 4 ? 1 + hardBias : tpl.cells.length <= 2 ? Math.max(0.35, 1 - hardBias * 0.45) : 1;
+    const w = tpl.weight * big;
+    total += w;
+    return w;
+  });
   let roll = Math.random() * total;
-  for (const tpl of pool) {
-    roll -= tpl.weight;
-    if (roll <= 0) return tpl;
+  for (let i = 0; i < pool.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return pool[i];
   }
   return pool[0];
 }
@@ -212,15 +220,28 @@ export function hasAnyValidMove(
  * Smart deal logic: deals 3 varied polyominoes and avoids instant dead-deals
  * when the board has space by swapping in a playable piece if needed.
  */
-export function generateDockPieces(grid: BoardGrid): (DockPiece | null)[] {
+export function generateDockPieces(
+  grid: BoardGrid,
+  difficulty: 'chill' | 'classic' | 'master' = 'classic',
+  score = 0
+): (DockPiece | null)[] {
+  // Progressive challenge bias: scales smoothly with score & mode while guaranteeing playable deals!
+  const scoreTier = Math.min(1.1, score / 1400);
+  const hardBias =
+    difficulty === 'chill'
+      ? Math.max(0, scoreTier * 0.35 - 0.15)
+      : difficulty === 'master'
+        ? 0.65 + scoreTier * 0.85
+        : 0.15 + scoreTier * 0.7;
+
   const pieces: DockPiece[] = [];
   const usedIds = new Set<string>();
 
   for (let i = 0; i < 3; i++) {
-    let tpl = pickWeightedTemplate();
+    let tpl = pickWeightedTemplate(PIECE_TEMPLATES, hardBias);
     // Avoid 3 identical shapes in the same hand
     if (usedIds.has(tpl.id)) {
-      tpl = pickWeightedTemplate();
+      tpl = pickWeightedTemplate(PIECE_TEMPLATES, hardBias);
     }
     usedIds.add(tpl.id);
     pieces.push(instantiateTemplate(tpl));
@@ -233,27 +254,28 @@ export function generateDockPieces(grid: BoardGrid): (DockPiece | null)[] {
       canPieceFitAnywhere(grid, instantiateTemplate(tpl))
     );
     if (fitting.length > 0) {
-      const pick = pickWeightedTemplate(fitting);
+      const pick = pickWeightedTemplate(fitting, hardBias * 0.5);
       pieces[1] = instantiateTemplate(pick);
       fittingCount = 1;
     }
   }
 
-  // If board is moderately crowded (>45% full) and only 1 big piece fits, try making a second slot helpful
+  // On Chill/early Classic, offer a little extra breathing room when board is crowded; Master stays intense!
   let occupied = 0;
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
       if (grid[r][c] !== null) occupied++;
     }
   }
-  if (occupied >= 30 && fittingCount < 2) {
+  const rescueThresh = difficulty === 'chill' ? 28 : difficulty === 'classic' ? 38 : 99;
+  if (occupied >= rescueThresh && fittingCount < 2) {
     const compactFitting = PIECE_TEMPLATES.filter(
       (tpl) => tpl.cells.length <= 4 && canPieceFitAnywhere(grid, instantiateTemplate(tpl))
     );
     if (compactFitting.length > 0) {
       const nonFittingIdx = pieces.findIndex((p) => !canPieceFitAnywhere(grid, p));
       if (nonFittingIdx !== -1) {
-        pieces[nonFittingIdx] = instantiateTemplate(pickWeightedTemplate(compactFitting));
+        pieces[nonFittingIdx] = instantiateTemplate(pickWeightedTemplate(compactFitting, 0));
       }
     }
   }

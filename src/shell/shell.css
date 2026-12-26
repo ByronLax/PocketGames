@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --pg-bg: #0b1120;
   --pg-surface: #131c31;
   --pg-surface-2: #1b2842;
@@ -417,7 +417,6 @@ button:focus:not(:focus-visible),
   padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
   background: rgba(19, 28, 49, 0.92);
   border-bottom: 1px solid var(--pg-border);
-  backdrop-filter: blur(10px);
   z-index: 10;
 }
 
@@ -495,7 +494,6 @@ button:focus:not(:focus-visible),
   position: absolute;
   inset: 0;
   background: rgba(11, 17, 32, 0.78);
-  backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   padding: 20px;
@@ -735,7 +733,6 @@ button:focus:not(:focus-visible),
   top: 0;
   z-index: 25;
   background: rgba(11, 17, 32, 0.82);
-  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--pg-border);
   padding-top: env(safe-area-inset-top);
 }
@@ -1418,7 +1415,6 @@ a.pg-store-btn:hover {
   flex: 0 0 auto;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
   background: rgba(11, 17, 32, 0.84);
-  backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(148, 163, 184, 0.12);
   z-index: 15;
 }
@@ -1672,7 +1668,6 @@ a.pg-store-btn:hover {
   font-size: 0.7rem;
   font-weight: 800;
   color: #f8fafc;
-  backdrop-filter: blur(6px);
 }
 
 .pg-tile-info {
@@ -1855,7 +1850,6 @@ a.pg-store-btn:hover {
   grid-template-columns: repeat(3, 1fr);
   padding: 6px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
   background: rgba(11, 17, 32, 0.92);
-  backdrop-filter: blur(18px);
   border-top: 1px solid rgba(148, 163, 184, 0.14);
   z-index: 20;
 }

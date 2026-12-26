@@ -1476,33 +1476,37 @@ export class BubblePopEngine {
       this.drawOrb(this.shot.x, this.shot.y, this.bubbleR - 0.6, this.shot.color, this.shot.fireball);
     }
 
-    // 5b. Bloat-pop white flash bursts on popped bubbles
+    // 5b. Bloat-pop white flash bursts on popped bubbles (ZERO shadowBlur!)
     for (const fl of this.flashes) {
       const t = fl.life / fl.maxLife;
       const rad = fl.r * (0.9 + t * 0.55);
       ctx.save();
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.36);
+      ctx.fillStyle = fl.color;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, rad * 1.45, 0, Math.PI * 2);
+      ctx.fill();
       ctx.globalAlpha = Math.max(0, 1 - t);
       ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = fl.color;
-      ctx.shadowBlur = 16;
       ctx.beginPath();
       ctx.arc(fl.x, fl.y, rad, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 6. Expanding Soap-Bubble Pop Shockwave Rings
+    // 6. Expanding Soap-Bubble Pop Shockwave Rings (ZERO shadowBlur!)
     for (const rg of this.rings) {
       const t = rg.life / rg.maxLife;
       const rad = this.bubbleR * 0.5 + (rg.maxR - this.bubbleR * 0.5) * (1 - Math.pow(1 - t, 3));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.3);
       ctx.strokeStyle = rg.color;
-      ctx.shadowColor = rg.color;
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = Math.max(1.8, 5.5 * (1 - t));
+      ctx.lineWidth = Math.max(4, 11 * (1 - t));
       ctx.beginPath();
       ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.lineWidth = Math.max(1.8, 5.5 * (1 - t));
       ctx.stroke();
       ctx.restore();
     }

@@ -25,8 +25,8 @@ interface DiffSpec {
 
 const DIFFICULTIES: readonly DiffSpec[] = [
   { id: 'relaxed', label: 'Relaxed', desc: 'Wide blocks • Gentle speed', baseSize: 132, baseSpeed: 108, maxSpeed: 195, speedStep: 1.9, perfectTol: 10.5, multLabel: '1×' },
-  { id: 'classic', label: 'Classic', desc: 'Balanced 3D arcade pace', baseSize: 118, baseSpeed: 136, maxSpeed: 255, speedStep: 2.8, perfectTol: 7.5, multLabel: '1.5×' },
-  { id: 'pro', label: 'Pro', desc: 'Fast glide • Razor perfects', baseSize: 102, baseSpeed: 168, maxSpeed: 315, speedStep: 3.6, perfectTol: 5.2, multLabel: '2×' },
+  { id: 'classic', label: 'Classic', desc: 'Balanced 3D arcade pace', baseSize: 118, baseSpeed: 156, maxSpeed: 290, speedStep: 3.6, perfectTol: 6, multLabel: '1.5×' },
+  { id: 'pro', label: 'Pro', desc: 'Fast glide • Razor perfects', baseSize: 102, baseSpeed: 190, maxSpeed: 340, speedStep: 4.6, perfectTol: 4.2, multLabel: '2×' },
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; hueStart: number; swatches: string[] }[] = [
@@ -597,7 +597,7 @@ export class StackTowerEngine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="st-modal-head"><h2 class="st-modal-title">Themes</h2><button class="st-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="st-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--st-accent)' : '1.5px solid var(--st-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
+        ${THEMES.map((t) => `<button class="st-theme-opt ${this.save.theme === t.id ? 'is-active' : ''}" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -766,7 +766,7 @@ export class StackTowerEngine {
   private update(dt: number): void {
     this.animTime += dt;
     const targetCam = Math.max(0, this.stack.length - 4);
-    this.cameraLayer += (targetCam - this.cameraLayer) * Math.min(1, dt * 6.5);
+    this.cameraLayer += (targetCam - this.cameraLayer) * (1 - Math.exp(-7.5 * dt));
 
     if (this.modal === 'none') {
       const prev = this.stack[this.stack.length - 1];

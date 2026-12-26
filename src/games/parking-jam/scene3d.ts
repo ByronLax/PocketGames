@@ -461,9 +461,9 @@ export class ParkingJamScene3D {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Khronos PBR Neutral preserves bold, juicy toy-city colors without ACES washout!
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 0.98;
@@ -483,7 +483,7 @@ export class ParkingJamScene3D {
     this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.95);
     this.sunLight.position.set(5.5, 11.5, 6.0);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(768, 768);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 26;
     const s = 5.4;
@@ -1249,7 +1249,7 @@ export class ParkingJamScene3D {
           }
           v.pitchTilt = Math.max(-0.06, Math.min(0.06, -deltaCoord * 0.35));
         } else {
-          v.pitchTilt *= Math.max(0, 1 - dt * 12);
+          v.pitchTilt *= Math.exp(-14 * dt);
         }
         v.bodyGroup.rotation.z = v.pitchTilt;
 
@@ -1274,7 +1274,7 @@ export class ParkingJamScene3D {
 
       // Smooth lifting boom barrier gate + status beacon turning bright green when clear!
       const targetGate = snap.exitZoom > 0 ? Math.min(1, snap.exitZoom * 2.5) : snap.heroClearFrac;
-      this.gateOpenCurrent += (targetGate - this.gateOpenCurrent) * Math.min(1, dt * 9);
+      this.gateOpenCurrent += (targetGate - this.gateOpenCurrent) * (1 - Math.exp(-10 * dt));
       if (this.gateArm) {
         this.gateArm.rotation.x = -this.gateOpenCurrent * (Math.PI * 0.44);
       }

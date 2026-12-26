@@ -141,11 +141,13 @@ const RAW_LEVELS: readonly { par: number; v: readonly [number, number, number, 0
   { par: 22, v: [[2,0,2,0],[0,1,2,1],[3,2,2,1],[0,2,2,1],[1,5,2,1],[2,4,3,1],[4,5,2,1],[5,0,2,0],[0,4,2,0],[2,3,2,1],[3,0,2,0],[5,3,2,0],[0,3,2,1]] }, // Lvl 120 (BFS min 22 moves)
 ];
 
-export const TOTAL_PARKING_LEVELS = RAW_LEVELS.length;
+// Pacing: keep one 2-move intro, then skip the other trivial 2-move puzzles so the ramp starts brisk.
+const PLAY_LEVELS = RAW_LEVELS.filter((_, i) => i === 0 || i >= 8);
+export const TOTAL_PARKING_LEVELS = PLAY_LEVELS.length;
 
 export function getParkingLevel(levelNum: number): ParkingLevelSpec {
   const safe = Math.max(1, Math.floor(levelNum));
-  const raw = RAW_LEVELS[(safe - 1) % RAW_LEVELS.length];
+  const raw = PLAY_LEVELS[(safe - 1) % PLAY_LEVELS.length];
   const colorShift = (safe - 1) % CAR_PALETTE.length;
   const cars: ParkingCarDef[] = raw.v.map(([r, c, len, d], idx) => ({
     id: idx,
@@ -158,3 +160,4 @@ export function getParkingLevel(levelNum: number): ParkingLevelSpec {
   }));
   return { level: safe, parMoves: raw.par, cars };
 }
+
