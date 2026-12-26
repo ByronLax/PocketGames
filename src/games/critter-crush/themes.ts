@@ -189,7 +189,7 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     tagline: 'Kitty, Puppy, Hamster, Dino, Bunny & Bear',
     isDark: false,
     bgGradient: 'linear-gradient(180deg, #ff4fa8 0%, #a855f7 48%, #22b8ff 100%)',
-    bgImage: 'models/critter-crush/bg_candy.jpg',
+    bgImage: 'models/critter-crush/bg_pets.jpg',
     boardFrame: '#7c3aed',
     boardFrameLight: '#e9d5ff',
     boardBg: 'rgba(34, 18, 76, 0.54)',
@@ -261,7 +261,7 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     tagline: 'Ruby, Sapphire, Topaz, Emerald, Rose & Amethyst',
     isDark: true,
     bgGradient: 'radial-gradient(circle at 50% 8%, #c026ff 0%, #4b109c 48%, #14052e 100%)',
-    bgImage: 'models/critter-crush/bg_cosmic.jpg',
+    bgImage: 'models/critter-crush/bg_gems.jpg',
     boardFrame: '#facc15',
     boardFrameLight: '#fef9c3',
     boardBg: 'rgba(22, 8, 52, 0.82)',
@@ -793,7 +793,7 @@ export function drawCrushPiece(
     return;
   }
 
-  const r = radius * 0.92;
+  const r = radius * 0.96;
 
   // HIGH-IMPACT POWER-UP GLOW / WRAPPER BACKDROP
   if (power === 'bomb') {
@@ -805,11 +805,12 @@ export function drawCrushPiece(
   // Distinct sculpted 3D character / planet / sea creature / gem art per theme!
   const sprite3D = getThemeSprite(themeId, typeId);
   if (sprite3D) {
-    const sSize = r * (themeId === 'gems' ? 2.02 : 2.18);
+    // Auto-cropped 91%-fill Blender Cycles 3D sprites fill the tile lushly & boldly like Candy Crush!
+    const sSize = r * (themeId === 'gems' ? 2.08 : 2.18);
     ctx.save();
-    ctx.shadowColor = 'rgba(8, 12, 30, 0.42)';
-    ctx.shadowBlur = Math.max(4, r * 0.24);
-    ctx.shadowOffsetY = Math.max(2, r * 0.12);
+    ctx.shadowColor = 'rgba(8, 12, 30, 0.48)';
+    ctx.shadowBlur = Math.max(5, r * 0.28);
+    ctx.shadowOffsetY = Math.max(2.5, r * 0.14);
     ctx.drawImage(sprite3D, -sSize * 0.5, -sSize * 0.5, sSize, sSize);
     ctx.restore();
   } else if (themeId === 'farm') {

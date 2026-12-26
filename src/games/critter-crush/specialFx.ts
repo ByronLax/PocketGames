@@ -3,9 +3,9 @@ import { drawCrushPiece, type CrushThemeId } from './themes';
 export type SignatureAttackKind =
   | 'frog_tongue'
   | 'fox_dash'
-  | 'bunny_slam'
+  | 'bunny_carrot'
   | 'chick_cyclone'
-  | 'piggy_slam'
+  | 'piggy_wreck'
   | 'owl_beams'
   | 'rocket_barrage'
   | 'saturn_saw'
@@ -19,8 +19,38 @@ export type SignatureAttackKind =
   | 'turtle_shell'
   | 'jelly_lightning'
   | 'octopus_whip'
-  | 'candy_burst'
-  | 'gem_prism';
+  | 'kitty_slash'
+  | 'puppy_bone'
+  | 'hamster_ball'
+  | 'dino_fire'
+  | 'bear_honey'
+  | 'ruby_laser'
+  | 'sapphire_icicles'
+  | 'topaz_volt'
+  | 'emerald_vines'
+  | 'prism_refract'
+  | 'void_implode'
+  | 'soda_geyser'
+  | 'sugar_tornado'
+  | 'citrus_wheel'
+  | 'mint_frost'
+  | 'heart_shower'
+  | 'pop_rocks';
+
+export type WindupStyle =
+  | 'mouth_open'
+  | 'crouch_jump'
+  | 'inflate_slam'
+  | 'coil_dash'
+  | 'spin_up'
+  | 'eye_charge'
+  | 'claw_clack'
+  | 'breach_spout'
+  | 'shell_tuck'
+  | 'swell_plasma'
+  | 'inhale_roar'
+  | 'hover_lock'
+  | 'collapse_core';
 
 export interface SignatureTarget {
   x: number;
@@ -30,6 +60,7 @@ export interface SignatureTarget {
 
 export interface SignatureAttackAnim {
   kind: SignatureAttackKind;
+  windup: WindupStyle;
   theme: CrushThemeId;
   typeId: number;
   originX: number;
@@ -43,79 +74,166 @@ export interface SignatureAttackAnim {
   label: string;
 }
 
+interface SigSpec {
+  kind: SignatureAttackKind;
+  windup: WindupStyle;
+  label: string;
+  soundKind: string;
+}
+
 /**
- * Resolves the bespoke animated signature power-up attack & hype label for EVERY theme + character!
+ * Resolves the bespoke 3-act borderless 3D signature attack, anticipation wind-up,
+ * hype label, and synced sound profile for EVERY piece across ALL 6 themes (36 total!).
  */
-export function resolveSignatureAttack(
-  theme: CrushThemeId,
-  typeId: number,
-): { kind: SignatureAttackKind; label: string; soundKind: string } {
+export function resolveSignatureAttack(theme: CrushThemeId, typeId: number): SigSpec {
   const t = ((typeId % 6) + 6) % 6;
   if (theme === 'farm') {
-    const map: { kind: SignatureAttackKind; label: string; soundKind: string }[] = [
-      { kind: 'fox_dash', label: '🔥 FOX FIRE DASH!', soundKind: 'dash' },
-      { kind: 'bunny_slam', label: '⚡ BUNNY MEGA STOMP!', soundKind: 'slam' },
-      { kind: 'chick_cyclone', label: '🌪️ CHICK CYCLONE!', soundKind: 'cyclone' },
-      { kind: 'frog_tongue', label: '🐸 TONGUE CHOMP!', soundKind: 'tongue' },
-      { kind: 'piggy_slam', label: '💥 PIGGY BELLY SLAM!', soundKind: 'slam' },
-      { kind: 'owl_beams', label: '👁️ OWL LUNAR BEAMS!', soundKind: 'laser' },
+    const map: SigSpec[] = [
+      { kind: 'fox_dash', windup: 'coil_dash', label: '🔥 FOX FIRE DASH!', soundKind: 'dash' },
+      { kind: 'bunny_carrot', windup: 'crouch_jump', label: '🥕 BUNNY CARROT BLAST!', soundKind: 'jump_carrot' },
+      { kind: 'chick_cyclone', windup: 'spin_up', label: '🌪️ CHICK FEATHER CYCLONE!', soundKind: 'cyclone' },
+      { kind: 'frog_tongue', windup: 'mouth_open', label: '🐸 TONGUE CHOMP!', soundKind: 'tongue' },
+      { kind: 'piggy_wreck', windup: 'inflate_slam', label: '💥 PIGGY BELLY SLAM!', soundKind: 'slam' },
+      { kind: 'owl_beams', windup: 'eye_charge', label: '👁️ OWL LUNAR BEAMS!', soundKind: 'laser' },
     ];
     return map[t];
   }
   if (theme === 'space') {
-    const map: { kind: SignatureAttackKind; label: string; soundKind: string }[] = [
-      { kind: 'rocket_barrage', label: '🚀 MISSILE SALVO!', soundKind: 'rocket' },
-      { kind: 'saturn_saw', label: '🪐 SATURN RING SAW!', soundKind: 'saw' },
-      { kind: 'supernova', label: '☀️ SUPERNOVA FLARE!', soundKind: 'nova' },
-      { kind: 'tractor_beam', label: '🛸 TRACTOR ABDUCTION!', soundKind: 'ufo' },
-      { kind: 'plasma_cannon', label: '⚡ ORBITAL PLASMA!', soundKind: 'laser' },
-      { kind: 'meteor_shower', label: '☄️ METEOR BARRAGE!', soundKind: 'meteor' },
+    const map: SigSpec[] = [
+      { kind: 'rocket_barrage', windup: 'coil_dash', label: '🚀 MISSILE SALVO!', soundKind: 'rocket' },
+      { kind: 'saturn_saw', windup: 'spin_up', label: '🪐 SATURN RING SAW!', soundKind: 'saw' },
+      { kind: 'supernova', windup: 'collapse_core', label: '☀️ SUPERNOVA FLARE!', soundKind: 'nova' },
+      { kind: 'tractor_beam', windup: 'hover_lock', label: '🛸 TRACTOR ABDUCTION!', soundKind: 'ufo' },
+      { kind: 'plasma_cannon', windup: 'eye_charge', label: '⚡ ORBITAL PLASMA!', soundKind: 'laser' },
+      { kind: 'meteor_shower', windup: 'hover_lock', label: '☄️ METEOR BARRAGE!', soundKind: 'meteor' },
     ];
     return map[t];
   }
   if (theme === 'ocean') {
-    const map: { kind: SignatureAttackKind; label: string; soundKind: string }[] = [
-      { kind: 'crab_claws', label: '🦀 MEGA PINCER SNAP!', soundKind: 'snap' },
-      { kind: 'whale_wave', label: '🐋 TIDAL WAVE SURGE!', soundKind: 'wave' },
-      { kind: 'starfish_shuriken', label: '⭐ STAR SHURIKEN!', soundKind: 'saw' },
-      { kind: 'turtle_shell', label: '🐢 HYDRO SHELL SPIN!', soundKind: 'dash' },
-      { kind: 'jelly_lightning', label: '⚡ VOLT LIGHTNING!', soundKind: 'zap' },
-      { kind: 'octopus_whip', label: '🐙 TENTACLE INK WHIP!', soundKind: 'tongue' },
+    const map: SigSpec[] = [
+      { kind: 'crab_claws', windup: 'claw_clack', label: '🦀 MEGA PINCER SNAP!', soundKind: 'snap' },
+      { kind: 'whale_wave', windup: 'breach_spout', label: '🐋 TIDAL WAVE SURGE!', soundKind: 'wave' },
+      { kind: 'starfish_shuriken', windup: 'spin_up', label: '⭐ STAR SHURIKEN!', soundKind: 'saw' },
+      { kind: 'turtle_shell', windup: 'shell_tuck', label: '🐢 HYDRO SHELL SPIN!', soundKind: 'dash' },
+      { kind: 'jelly_lightning', windup: 'swell_plasma', label: '⚡ VOLT LIGHTNING!', soundKind: 'zap' },
+      { kind: 'octopus_whip', windup: 'swell_plasma', label: '🐙 TENTACLE INK WHIP!', soundKind: 'tongue' },
     ];
     return map[t];
   }
   if (theme === 'pets') {
-    const map: { kind: SignatureAttackKind; label: string; soundKind: string }[] = [
-      { kind: 'crab_claws', label: '🐱 CLAW SLASH!', soundKind: 'snap' },
-      { kind: 'whale_wave', label: '🐶 SONIC BARK WAVE!', soundKind: 'wave' },
-      { kind: 'turtle_shell', label: '🐹 TURBO BALL ROLL!', soundKind: 'dash' },
-      { kind: 'fox_dash', label: '🦖 DINO FLAME ROAR!', soundKind: 'rocket' },
-      { kind: 'bunny_slam', label: '🐰 HYPER HOP SLAM!', soundKind: 'slam' },
-      { kind: 'piggy_slam', label: '🐻 HONEY PAW SMASH!', soundKind: 'slam' },
+    const map: SigSpec[] = [
+      { kind: 'kitty_slash', windup: 'coil_dash', label: '🐱 ROSE CLAW SLASH!', soundKind: 'snap' },
+      { kind: 'puppy_bone', windup: 'crouch_jump', label: '🦴 BONE BOOMERANG!', soundKind: 'jump_carrot' },
+      { kind: 'hamster_ball', windup: 'shell_tuck', label: '🐹 TURBO BALL ROLL!', soundKind: 'dash' },
+      { kind: 'dino_fire', windup: 'inhale_roar', label: '🦖 DINO FLAME BREATH!', soundKind: 'fire_breath' },
+      { kind: 'bunny_carrot', windup: 'crouch_jump', label: '🐰 HYPER CARROT HOP!', soundKind: 'jump_carrot' },
+      { kind: 'bear_honey', windup: 'inflate_slam', label: '🍯 GOLDEN HONEY SMASH!', soundKind: 'honey_splash' },
     ];
     return map[t];
   }
   if (theme === 'gems') {
-    const map: { kind: SignatureAttackKind; label: string; soundKind: string }[] = [
-      { kind: 'owl_beams', label: '♦️ RUBY INFERNO BEAM!', soundKind: 'laser' },
-      { kind: 'meteor_shower', label: '💎 GLACIAL FROST NOVA!', soundKind: 'meteor' },
-      { kind: 'jelly_lightning', label: '⚡ TOPAZ THUNDER!', soundKind: 'zap' },
-      { kind: 'octopus_whip', label: '💚 EMERALD VINE WHIP!', soundKind: 'tongue' },
-      { kind: 'gem_prism', label: '✨ PRISM REFRACTION!', soundKind: 'nova' },
-      { kind: 'supernova', label: '🔮 VOID IMPLOSION!', soundKind: 'ufo' },
+    const map: SigSpec[] = [
+      { kind: 'ruby_laser', windup: 'eye_charge', label: '♦️ RUBY INFERNO BEAM!', soundKind: 'laser' },
+      { kind: 'sapphire_icicles', windup: 'hover_lock', label: '💎 GLACIAL ICICLE STORM!', soundKind: 'meteor' },
+      { kind: 'topaz_volt', windup: 'swell_plasma', label: '⚡ TOPAZ THUNDERBOLT!', soundKind: 'zap' },
+      { kind: 'emerald_vines', windup: 'swell_plasma', label: '💚 EMERALD CRYSTAL VINES!', soundKind: 'tongue' },
+      { kind: 'prism_refract', windup: 'spin_up', label: '✨ PRISM REFRACTION!', soundKind: 'nova' },
+      { kind: 'void_implode', windup: 'collapse_core', label: '🔮 VOID GRAVITY COLLAPSE!', soundKind: 'ufo' },
     ];
     return map[t];
   }
-  // Candy Wonderland
-  const candyMap: { kind: SignatureAttackKind; label: string; soundKind: string }[] = [
-    { kind: 'whale_wave', label: '🍒 FIZZ SODA SURGE!', soundKind: 'wave' },
-    { kind: 'chick_cyclone', label: '🌀 SUGAR TORNADO!', soundKind: 'cyclone' },
-    { kind: 'saturn_saw', label: '🍋 CITRUS SLICE SAW!', soundKind: 'saw' },
-    { kind: 'meteor_shower', label: '❄️ MINT FROST SHATTER!', soundKind: 'meteor' },
-    { kind: 'candy_burst', label: '💖 HEART CONFETTI!', soundKind: 'nova' },
-    { kind: 'jelly_lightning', label: '🍇 POP-ROCKS ZAP!', soundKind: 'zap' },
+  const candyMap: SigSpec[] = [
+    { kind: 'soda_geyser', windup: 'breach_spout', label: '🍒 FIZZ SODA GEYSER!', soundKind: 'wave' },
+    { kind: 'sugar_tornado', windup: 'spin_up', label: '🌀 SUGAR TORNADO!', soundKind: 'cyclone' },
+    { kind: 'citrus_wheel', windup: 'spin_up', label: '🍋 CITRUS SLICE WHEEL!', soundKind: 'saw' },
+    { kind: 'mint_frost', windup: 'collapse_core', label: '❄️ MINT FROST SHATTER!', soundKind: 'meteor' },
+    { kind: 'heart_shower', windup: 'crouch_jump', label: '💖 3D HEART SHOWER!', soundKind: 'nova' },
+    { kind: 'pop_rocks', windup: 'swell_plasma', label: '🍇 POP-ROCKS VOLT!', soundKind: 'zap' },
   ];
   return candyMap[t];
+}
+
+/** Helper: draw a glossy borderless 3D shaded sphere (ZERO 2D stroke borders!) */
+function draw3DSphere(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  lightCol: string,
+  midCol: string,
+  darkCol: string,
+  shadow = true,
+): void {
+  if (r <= 0.6) return;
+  if (shadow) {
+    ctx.fillStyle = 'rgba(10, 6, 24, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.28, r * 0.96, r * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const g = ctx.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.06, x, y, r);
+  g.addColorStop(0, lightCol);
+  g.addColorStop(0.45, midCol);
+  g.addColorStop(1, darkCol);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp studio specular highlight dot
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.32, y - r * 0.34, r * 0.28, r * 0.16, -0.55, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Helper: draw a glossy borderless 3D curved tube/cylinder via layered gradient passes */
+function draw3DTube(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  mx: number,
+  my: number,
+  x1: number,
+  y1: number,
+  width: number,
+  darkCol: string,
+  midCol: string,
+  specCol: string,
+): void {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Soft floating 3D cast drop shadow underneath
+  ctx.strokeStyle = 'rgba(12, 4, 24, 0.34)';
+  ctx.lineWidth = width * 1.08;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + width * 0.24);
+  ctx.quadraticCurveTo(mx, my + width * 0.3, x1, y1 + width * 0.24);
+  ctx.stroke();
+
+  // Cylindrical deep-shaded lower volume
+  ctx.strokeStyle = darkCol;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + width * 0.06);
+  ctx.quadraticCurveTo(mx, my + width * 0.06, x1, y1 + width * 0.06);
+  ctx.stroke();
+
+  // Mid lit volume shifted slightly upward for 3D cylindrical form
+  ctx.strokeStyle = midCol;
+  ctx.lineWidth = width * 0.78;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 - width * 0.03);
+  ctx.quadraticCurveTo(mx, my - width * 0.04, x1, y1 - width * 0.03);
+  ctx.stroke();
+
+  // Wet studio top specular highlight ribbon
+  ctx.strokeStyle = specCol;
+  ctx.lineWidth = width * 0.26;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 - width * 0.19);
+  ctx.quadraticCurveTo(mx, my - width * 0.22, x1, y1 - width * 0.19);
+  ctx.stroke();
 }
 
 export class SignatureFxSystem {
@@ -136,14 +254,14 @@ export class SignatureFxSystem {
     dir: 'h' | 'v' | 'area',
   ): { label: string; soundKind: string } {
     const info = resolveSignatureAttack(theme, typeId);
+    // ~0.98s–1.08s total: 0.00..0.28 expressive anticipation wind-up, 0.28..0.84 3D signature strike, 0.84..1.00 juicy finish!
     const maxLife =
-      info.kind === 'frog_tongue' || info.kind === 'octopus_whip'
-        ? 0.86
-        : info.kind === 'saturn_saw' || info.kind === 'crab_claws' || info.kind === 'whale_wave' || info.kind === 'rocket_barrage'
-          ? 0.78
-          : 0.72;
+      info.kind === 'frog_tongue' || info.kind === 'octopus_whip' || info.kind === 'emerald_vines' || info.kind === 'puppy_bone'
+        ? 1.06
+        : 0.96;
     this.anims.push({
       kind: info.kind,
+      windup: info.windup,
       theme,
       typeId,
       originX,
@@ -171,161 +289,320 @@ export class SignatureFxSystem {
   draw(ctx: CanvasRenderingContext2D, cellPx: number, timeSec = 0): void {
     for (const a of this.anims) {
       const t = Math.min(1, a.life / a.maxLife);
+      // Act 1: Anticipation wind-up w in [0..1] over t in [0..0.28]
+      // Act 2+3: Action strike s in [0..1] over t in [0.28..1.0]
+      const w = Math.min(1, t / 0.28);
+      const s = t <= 0.28 ? 0 : (t - 0.28) / 0.72;
+
       ctx.save();
       switch (a.kind) {
         case 'frog_tongue':
-          this.drawFrogTongue(ctx, a, t, cellPx, timeSec);
+          this.drawFrogTongue(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'octopus_whip':
-          this.drawTentacleWhip(ctx, a, t, cellPx, timeSec);
+        case 'bunny_carrot':
+          this.drawBunnyCarrots(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'saturn_saw':
-          this.drawSaturnSaw(ctx, a, t, cellPx, timeSec);
+        case 'piggy_wreck':
+          this.drawPiggyWreck(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'rocket_barrage':
-          this.drawRocketBarrage(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.38);
+        case 'fox_dash':
+          this.drawFoxFireDash(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'whale_wave':
-          this.drawTidalWave(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.38);
-          break;
-        case 'crab_claws':
-          this.drawCrabClaws(ctx, a, t, cellPx, timeSec);
-          break;
-        case 'jelly_lightning':
-          this.drawChainLightning(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.38);
+        case 'chick_cyclone':
+        case 'sugar_tornado':
+          this.drawFeatherCyclone(ctx, a, t, w, s, cellPx, timeSec);
           break;
         case 'owl_beams':
         case 'plasma_cannon':
-          this.drawTwinBeams(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.38);
+        case 'ruby_laser':
+          this.drawVolumetricTwinBeams(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'chick_cyclone':
-          this.drawCyclone(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.35);
+        case 'crab_claws':
+          this.drawCrabPincers3D(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'fox_dash':
-        case 'turtle_shell':
-          this.drawCometDash(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.38);
-          break;
-        case 'tractor_beam':
-          this.drawTractorBeam(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.4);
-          break;
-        case 'meteor_shower':
-          this.drawMeteorShower(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.35);
+        case 'whale_wave':
+        case 'soda_geyser':
+          this.drawTidalWave3D(ctx, a, t, w, s, cellPx, timeSec);
           break;
         case 'starfish_shuriken':
-          this.drawShuriken(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.35);
+        case 'citrus_wheel':
+          this.drawSpinningShurikens3D(ctx, a, t, w, s, cellPx, timeSec);
           break;
-        case 'bunny_slam':
-        case 'piggy_slam':
-          this.drawSeismicSlam(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.44);
+        case 'turtle_shell':
+        case 'hamster_ball':
+          this.drawRollingSphere3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'jelly_lightning':
+        case 'topaz_volt':
+        case 'pop_rocks':
+          this.drawBioLightning3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'octopus_whip':
+        case 'emerald_vines':
+          this.drawTentacles3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'kitty_slash':
+          this.drawKittySlash3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'puppy_bone':
+          this.drawPuppyBone3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'dino_fire':
+          this.drawDinoFireBreath3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'bear_honey':
+          this.drawBearHoneySplash3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'rocket_barrage':
+          this.drawRocketSalvo3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'saturn_saw':
+          this.drawSaturnRingSaw3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'tractor_beam':
+          this.drawTractorBeam3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'meteor_shower':
+        case 'sapphire_icicles':
+        case 'mint_frost':
+          this.drawCrystalMeteors3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'heart_shower':
+          this.drawHeartShower3D(ctx, a, t, w, s, cellPx, timeSec);
+          break;
+        case 'void_implode':
+          this.drawVoidImplosion3D(ctx, a, t, w, s, cellPx, timeSec);
           break;
         case 'supernova':
-        case 'gem_prism':
-        case 'candy_burst':
+        case 'prism_refract':
         default:
-          this.drawSupernova(ctx, a, t, cellPx);
-          this.drawHeroPerformer(ctx, a, t, cellPx, timeSec, 1.38);
+          this.drawSupernova3D(ctx, a, t, w, s, cellPx, timeSec);
           break;
       }
       ctx.restore();
     }
   }
 
-  /** Renders the heroic 3D character visibly enlarged & pulsing as it performs its signature power-up! */
-  private drawHeroPerformer(
+  /**
+   * Expressive Staged 3D Hero Performer!
+   * Animates a distinct Disney/Pixar anticipation move during w (0..1) — puffing up,
+   * crouching & jumping high, opening mouth, spinning up, charging eyes, clacking, or inhaling!
+   */
+  private drawStagedHero(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
     timeSec: number,
-    peakScale = 1.42,
-  ): void {
-    const enter = Math.min(1, t / 0.14);
-    const exit = t > 0.78 ? Math.max(0, 1 - (t - 0.78) / 0.22) : 1;
-    const sc = (0.9 + (peakScale - 0.9) * Math.sin(enter * (Math.PI / 2))) * (0.4 + 0.6 * exit);
-    const bounce = 1 + Math.sin(t * 24) * 0.08;
+    peakScale = 1.56,
+  ): { hx: number; hy: number; scale: number } {
+    const exit = t > 0.82 ? Math.max(0, 1 - (t - 0.82) / 0.18) : 1;
+    let hx = a.originX;
+    let hy = a.originY;
+    let sx = 1;
+    let sy = 1;
+    let rot = 0;
+
+    if (t < 0.28) {
+      // ACT 1: Distinct character anticipation wind-up!
+      switch (a.windup) {
+        case 'mouth_open': {
+          // Swell cheeks wide & rise slightly preparing to whip tongue!
+          const ease = Math.sin(w * Math.PI * 0.5);
+          sx = 1 + ease * (peakScale * 1.08 - 1);
+          sy = 1 + ease * (peakScale * 0.92 - 1);
+          hy -= ease * cs * 0.16;
+          break;
+        }
+        case 'crouch_jump': {
+          // Squash crouch (0..0.42), then energetic high leap (0.42..1.0)!
+          if (w < 0.42) {
+            const c = w / 0.42;
+            sx = 1 + c * 0.42;
+            sy = 1 - c * 0.26;
+            hy += c * cs * 0.2;
+          } else {
+            const j = (w - 0.42) / 0.58;
+            const arc = Math.sin(j * Math.PI * 0.65);
+            sx = 1.15 + arc * 0.35;
+            sy = 1.2 + arc * 0.45;
+            hy -= arc * cs * 0.92;
+            rot = Math.sin(j * Math.PI) * 0.22;
+          }
+          break;
+        }
+        case 'inflate_slam': {
+          // Inflate giant like a balloon + leap up before belly-slam!
+          const inf = Math.sin(w * Math.PI * 0.5);
+          sx = 1 + inf * (peakScale * 1.16 - 1);
+          sy = 1 + inf * (peakScale * 1.12 - 1);
+          hy -= Math.sin(w * Math.PI * 0.85) * cs * 0.78;
+          rot = Math.sin(w * 20) * 0.08;
+          break;
+        }
+        case 'coil_dash': {
+          // Pull coiled back crouching & vibrating with energy!
+          sx = 1.2 + w * 0.36;
+          sy = 0.88 + w * 0.28;
+          hx += Math.sin(w * 32) * cs * 0.08;
+          rot = -0.16 * w;
+          break;
+        }
+        case 'spin_up': {
+          // Rapid rev-up spin growing bigger!
+          const sc = 1 + w * (peakScale - 1);
+          sx = sc;
+          sy = sc;
+          rot = w * w * Math.PI * 2.5;
+          hy -= Math.sin(w * Math.PI) * cs * 0.24;
+          break;
+        }
+        case 'eye_charge':
+        case 'hover_lock': {
+          // Levitate upward with dramatic aura!
+          const sc = 1 + Math.sin(w * Math.PI * 0.5) * (peakScale - 1);
+          sx = sc;
+          sy = sc;
+          hy -= w * cs * 0.42;
+          break;
+        }
+        case 'claw_clack':
+        case 'inhale_roar': {
+          // Puff chest hugely shaking & roaring!
+          const puff = Math.sin(w * Math.PI * 0.5);
+          sx = 1 + puff * (peakScale * 1.06 - 1);
+          sy = 1 + puff * (peakScale * 1.08 - 1);
+          hy -= puff * cs * 0.25;
+          rot = Math.sin(w * 28) * 0.12;
+          break;
+        }
+        case 'breach_spout': {
+          // Dip then breach upward!
+          const breach = Math.sin(w * Math.PI * 0.85);
+          sx = 1.05 + breach * 0.46;
+          sy = 1.05 + breach * 0.5;
+          hy -= breach * cs * 0.65;
+          break;
+        }
+        case 'shell_tuck': {
+          const sc = 1 + w * 0.46;
+          sx = sc;
+          sy = sc;
+          rot = w * w * Math.PI * 3.5;
+          break;
+        }
+        case 'collapse_core': {
+          // Pull inward dramatically before huge supernova blast!
+          const sq = w < 0.7 ? 1 - (w / 0.7) * 0.28 : 0.72 + ((w - 0.7) / 0.3) * 0.95;
+          sx = sq;
+          sy = sq;
+          break;
+        }
+        case 'swell_plasma':
+        default: {
+          const sc = 1 + Math.sin(w * Math.PI * 0.5) * (peakScale - 1);
+          sx = sc * (1 + Math.sin(w * 20) * 0.08);
+          sy = sc * (1 - Math.sin(w * 20) * 0.08);
+          break;
+        }
+      }
+    } else {
+      // ACT 2+3: Heroic strike pose + elastic recoil!
+      const slamDrop = (a.windup === 'crouch_jump' || a.windup === 'inflate_slam' || a.windup === 'breach_spout')
+        ? Math.max(0, 1 - s * 4.5) * cs * 0.55
+        : 0;
+      const bounce = 1 + Math.sin(s * 18) * 0.09 * (1 - s);
+      const sc = peakScale * (0.45 + 0.55 * exit);
+      sx = sc * bounce;
+      sy = sc * (2 - bounce);
+      hy -= slamDrop;
+    }
+
     ctx.save();
     ctx.globalAlpha = exit;
-    // Soft spotlight aura behind performing hero
-    const g = ctx.createRadialGradient(a.originX, a.originY, cs * 0.1, a.originX, a.originY, cs * 0.95);
-    g.addColorStop(0, 'rgba(255, 255, 235, 0.85)');
-    g.addColorStop(0.55, `${a.color}66`);
-    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = g;
+
+    // Volumetric 3D radial power-up halo behind hero (ZERO border strokes!)
+    const haloR = cs * (t < 0.28 ? 0.65 + w * 0.65 : 1.18 * (1 - s * 0.25));
+    const halo = ctx.createRadialGradient(hx, hy, cs * 0.06, hx, hy, haloR);
+    halo.addColorStop(0, 'rgba(255, 255, 240, 0.92)');
+    halo.addColorStop(0.45, `${a.color}88`);
+    halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(a.originX, a.originY, cs * 0.95, 0, Math.PI * 2);
+    ctx.arc(hx, hy, haloR, 0, Math.PI * 2);
     ctx.fill();
 
-    drawCrushPiece(
-      ctx,
-      a.theme,
-      a.typeId,
-      'none',
-      a.originX,
-      a.originY,
-      cs * 0.48,
-      timeSec,
-      0,
-      sc * bounce,
-      false,
-      sc * (2 - bounce),
-    );
-    ctx.restore();
-  }
+    // Act 1 converging power-up charge orbs rushing INWARD toward the hero!
+    if (t < 0.28) {
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + w * 4.2;
+        const dist = cs * (1.25 * (1 - w) + 0.22);
+        draw3DSphere(
+          ctx,
+          hx + Math.cos(ang) * dist,
+          hy + Math.sin(ang) * dist,
+          cs * 0.12 * (0.5 + w * 0.5),
+          '#ffffff',
+          a.accent,
+          a.color,
+          false,
+        );
+      }
+    }
 
-  /**
-   * Iconic Frog Sticky Elastic Tongue Whip & Chomp!
-   * Enlarged 3D Frog sits at origin while its bright glossy pink elastic tongue whips all the way
-   * across every target cell, sticks onto them with a wet splat bulb, and reels them back into its mouth!
-   */
-  private drawFrogTongue(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-    timeSec: number,
-  ): void {
-    // Fast whip out (0..0.28), juicy hold at full reach (0.28..0.48), elastic reel-in chomp (0.48..0.88)!
-    const ext =
-      t < 0.28
-        ? Math.sin((t / 0.28) * (Math.PI / 2))
-        : t < 0.48
-          ? 1.0
-          : t < 0.88
-            ? Math.max(0, 1 - (t - 0.48) / 0.4)
-            : 0;
-    const alpha = t < 0.88 ? 1 : Math.max(0, (1 - t) / 0.12);
-
-    // Draw enlarged 3D Frog performer FIRST so its tongue visibly shoots OUT of its mouth!
-    this.drawHeroPerformer(ctx, a, t, cs, timeSec, 1.52);
+    // Soft floating 3D ground drop shadow beneath jumping hero
+    const elev = Math.max(0, a.originY - hy);
+    ctx.fillStyle = `rgba(8, 6, 24, ${Math.max(0.12, 0.36 - elev / (cs * 4))})`;
+    ctx.beginPath();
+    ctx.ellipse(hx, a.originY + cs * 0.42, cs * 0.52 * (1 - elev / (cs * 4.5)), cs * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.save();
-    ctx.globalAlpha = alpha;
-    const mouthX = a.originX;
-    const mouthY = a.originY + cs * 0.18;
+    ctx.translate(hx, hy);
+    if (rot) ctx.rotate(rot);
+    drawCrushPiece(ctx, a.theme, a.typeId, 'none', 0, 0, cs * 0.52, timeSec, 0, sx, false, sy);
 
-    // Pick furthest tips along each direction (row -> far left + far right; bomb -> 5 radial directions!)
+    // Extra character-specific facial anticipation props (Frog open mouth, Owl glowing eyes, Dino magma mouth!)
+    if (a.windup === 'mouth_open' && t > 0.1 && t < 0.88) {
+      // Wide-open 3D shaded Frog mouth cavity!
+      const openAmt = t < 0.28 ? Math.min(1, (t - 0.1) / 0.16) : t < 0.8 ? 1 : Math.max(0, (0.88 - t) / 0.08);
+      const mr = cs * 0.26 * openAmt * sx * 0.68;
+      const mg = ctx.createRadialGradient(0, cs * 0.18, 1, 0, cs * 0.18, mr);
+      mg.addColorStop(0, '#5a0024');
+      mg.addColorStop(0.65, '#9d023c');
+      mg.addColorStop(1, '#ff4d88');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.ellipse(0, cs * 0.22, mr * 1.25, mr * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (a.windup === 'eye_charge' && t < 0.45) {
+      // Two bright glowing volumetric 3D charging eye orbs!
+      const glow = t < 0.28 ? w : Math.max(0, 1 - (t - 0.28) / 0.17);
+      for (const side of [-1, 1]) {
+        draw3DSphere(ctx, side * cs * 0.2, -cs * 0.08, cs * 0.18 * glow, '#ffffff', '#7df9ff', a.color, false);
+      }
+    } else if (a.windup === 'inhale_roar' && t < 0.36) {
+      // Glowing magma fire-breath charge inside Dino's open jaws!
+      draw3DSphere(ctx, 0, cs * 0.12, cs * 0.24 * w, '#ffffff', '#ffe047', '#ff3800', false);
+    }
+    ctx.restore();
+    ctx.restore();
+    return { hx, hy, scale: (sx + sy) * 0.5 };
+  }
+
+  private pickFurthestTips(a: SignatureAttackAnim, ox: number, oy: number, cs: number, maxTips: number): SignatureTarget[] {
     const sorted = [...a.targets].sort(
-      (p, q) =>
-        Math.hypot(q.x - mouthX, q.y - mouthY) -
-        Math.hypot(p.x - mouthX, p.y - mouthY),
+      (p, q) => Math.hypot(q.x - ox, q.y - oy) - Math.hypot(p.x - ox, p.y - oy),
     );
     const tips: SignatureTarget[] = [];
     for (const cand of sorted) {
-      if (Math.hypot(cand.x - mouthX, cand.y - mouthY) < cs * 0.5) continue;
+      if (Math.hypot(cand.x - ox, cand.y - oy) < cs * 0.5) continue;
       if (
         tips.every((ex) => {
-          const a1 = Math.atan2(cand.y - mouthY, cand.x - mouthX);
-          const a2 = Math.atan2(ex.y - mouthY, ex.x - mouthX);
+          const a1 = Math.atan2(cand.y - oy, cand.x - ox);
+          const a2 = Math.atan2(ex.y - oy, ex.x - ox);
           let da = Math.abs(a1 - a2);
           if (da > Math.PI) da = Math.PI * 2 - da;
           return da > 0.65;
@@ -333,9 +610,32 @@ export class SignatureFxSystem {
       ) {
         tips.push(cand);
       }
-      if (tips.length >= (a.dir === 'area' ? 5 : 2)) break;
+      if (tips.length >= maxTips) break;
     }
+    return tips;
+  }
 
+  /** 1. FROG — Open-Mouth Wind-Up -> Borderless Glossy 3D Elastic Pink Tongue Whip & Chomp! */
+  private drawFrogTongue(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.56);
+    if (s <= 0) return;
+
+    const ext = s < 0.28 ? Math.sin((s / 0.28) * (Math.PI / 2)) : s < 0.52 ? 1.0 : Math.max(0, 1 - (s - 0.52) / 0.42);
+    const alpha = s < 0.9 ? 1 : Math.max(0, (1 - s) / 0.1);
+    const mouthX = hx;
+    const mouthY = hy + cs * 0.2;
+    const tips = this.pickFurthestTips(a, mouthX, mouthY, cs, a.dir === 'area' ? 5 : 2);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
     for (const tip of tips) {
       const tx = mouthX + (tip.x - mouthX) * ext;
       const ty = mouthY + (tip.y - mouthY) * ext;
@@ -345,596 +645,949 @@ export class SignatureFxSystem {
       if (len < 4) continue;
       const nx = -dy / len;
       const ny = dx / len;
-      const whip = Math.sin(t * 24) * cs * 0.24 * (1 - t * 0.45);
+      const whip = Math.sin(s * 22) * cs * 0.24 * (1 - s * 0.45);
       const midX = (mouthX + tx) * 0.5 + nx * whip;
       const midY = (mouthY + ty) * 0.5 + ny * whip;
 
-      ctx.lineCap = 'round';
-      // Deep berry-plum outer depth rim so the pink tongue POPS off every tile!
-      ctx.strokeStyle = '#7a002b';
-      ctx.lineWidth = cs * 0.36;
-      ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY);
-      ctx.quadraticCurveTo(midX, midY, tx, ty);
-      ctx.stroke();
+      // Pure 3D cylindrical shaded tongue — ZERO flat 2D outlines!
+      draw3DTube(ctx, mouthX, mouthY, midX, midY, tx, ty, cs * 0.32, '#b3004b', '#ff3380', '#ffd6eb');
 
-      // Vibrant hot-pink elastic frog tongue body
-      ctx.strokeStyle = '#ff2a78';
-      ctx.lineWidth = cs * 0.26;
-      ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY);
-      ctx.quadraticCurveTo(midX, midY, tx, ty);
-      ctx.stroke();
+      // Plump wet 3D glossy pink tongue tip bulb!
+      const bulbR = cs * (0.31 + (s > 0.24 && s < 0.55 ? 0.08 : 0));
+      draw3DSphere(ctx, tx, ty, bulbR, '#ffe6f2', '#ff2e7a', '#99003d', true);
 
-      // Glossy wet bubblegum-pink specular sheen ribbon
-      ctx.strokeStyle = '#ffd1e6';
-      ctx.lineWidth = cs * 0.1;
-      ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY - 2);
-      ctx.quadraticCurveTo(midX, midY - 2.5, tx, ty - 2);
-      ctx.stroke();
-
-      // Plump glossy sticky frog-tongue tip splat!
-      const bulbR = cs * (0.31 + (t > 0.32 && t < 0.55 ? 0.11 : 0));
-      const bg = ctx.createRadialGradient(tx - bulbR * 0.3, ty - bulbR * 0.3, 1.5, tx, ty, bulbR);
-      bg.addColorStop(0, '#ffe4f2');
-      bg.addColorStop(0.5, '#ff2e77');
-      bg.addColorStop(1, '#8c0036');
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(tx, ty, bulbR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Snagged glowing candy/critter orb getting reeled straight back into the Frog's mouth!
-      if (t >= 0.38 && t < 0.88) {
-        ctx.fillStyle = tip.color;
-        ctx.shadowColor = '#ffffff';
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(tx, ty, cs * 0.26 * Math.max(0.3, ext), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+      // Snagged glossy 3D glowing candy orb getting reeled straight into the Frog's mouth!
+      if (s >= 0.46 && s < 0.92 && ext > 0.15) {
+        draw3DSphere(ctx, tx, ty - cs * 0.06, cs * 0.24 * ext, '#ffffff', tip.color, '#200a38', false);
       }
-    }
-
-    // Lime-green comic CHOMP sparkle ring when tongue finishes reeling in!
-    if (t > 0.72) {
-      const ct = (t - 0.72) / 0.28;
-      const mouthR = cs * (0.4 + ct * 0.9);
-      ctx.strokeStyle = '#a3ff3b';
-      ctx.lineWidth = cs * 0.14 * (1 - ct);
-      ctx.beginPath();
-      ctx.arc(mouthX, mouthY, mouthR, 0, Math.PI * 2);
-      ctx.stroke();
     }
     ctx.restore();
   }
 
-  /** Octopus 6-Tentacle / Emerald Vine Whip Slash! */
-  private drawTentacleWhip(
+  /** 2. BUNNY & MAGIC BUNNY — High Jump Wind-Up -> Spinning 3D Glossy Carrots Burst! */
+  private drawBunnyCarrots(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
     timeSec: number,
   ): void {
-    const ext = Math.sin(Math.min(1, t * 1.35) * Math.PI);
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.68) / 0.32);
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.54);
+    if (s <= 0) return;
+
+    const alpha = s < 0.78 ? 1 : Math.max(0, (1 - s) / 0.22);
+    const prog = Math.min(1, s * 1.32);
     ctx.save();
     ctx.globalAlpha = alpha;
-    const count = Math.min(7, Math.max(3, a.targets.length));
-    for (let i = 0; i < count; i++) {
-      const target = a.targets[Math.floor((i * a.targets.length) / count)];
-      if (!target) continue;
-      const tx = a.originX + (target.x - a.originX) * ext;
-      const ty = a.originY + (target.y - a.originY) * ext;
-      const dx = tx - a.originX;
-      const dy = ty - a.originY;
-      const len = Math.hypot(dx, dy);
-      if (len < 4) continue;
-      const nx = -dy / len;
-      const ny = dx / len;
-      const curl = Math.sin(t * 18 + i * 1.5) * cs * 0.45;
-      const mx = (a.originX + tx) * 0.5 + nx * curl;
-      const my = (a.originY + ty) * 0.5 + ny * curl;
+    const targets = a.targets.slice(0, 7);
+    for (let i = 0; i < targets.length; i++) {
+      const tar = targets[i];
+      const arc = Math.sin(prog * Math.PI) * cs * 1.15;
+      const cx = hx + (tar.x - hx) * prog;
+      const cy = hy + (tar.y - hy) * prog - arc;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(s * 14 + i * 1.2);
 
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#3b0764';
-      ctx.lineWidth = cs * 0.3;
+      // Soft drop shadow
+      ctx.fillStyle = 'rgba(12, 6, 22, 0.26)';
       ctx.beginPath();
-      ctx.moveTo(a.originX, a.originY);
-      ctx.quadraticCurveTo(mx, my, tx, ty);
-      ctx.stroke();
+      ctx.ellipse(0, cs * 0.22, cs * 0.36, cs * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      ctx.strokeStyle = a.color;
-      ctx.lineWidth = cs * 0.22;
-      ctx.stroke();
+      // 3D shaded glossy orange carrot cone (borderless!)
+      const cg = ctx.createLinearGradient(-cs * 0.35, -cs * 0.18, cs * 0.35, cs * 0.2);
+      cg.addColorStop(0, '#ffd080');
+      cg.addColorStop(0.45, '#ff7300');
+      cg.addColorStop(1, '#b53800');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(cs * 0.44, 0);
+      ctx.quadraticCurveTo(cs * 0.1, -cs * 0.22, -cs * 0.28, -cs * 0.18);
+      ctx.quadraticCurveTo(-cs * 0.36, 0, -cs * 0.28, cs * 0.18);
+      ctx.quadraticCurveTo(cs * 0.1, cs * 0.22, cs * 0.44, 0);
+      ctx.closePath();
+      ctx.fill();
 
-      // Suction-cup highlights along tentacle
-      ctx.fillStyle = '#fde6ff';
-      for (const frac of [0.32, 0.58, 0.84]) {
-        const sx = (1 - frac) * (1 - frac) * a.originX + 2 * (1 - frac) * frac * mx + frac * frac * tx;
-        const sy = (1 - frac) * (1 - frac) * a.originY + 2 * (1 - frac) * frac * my + frac * frac * ty;
+      // Glossy specular ridge along carrot top
+      ctx.fillStyle = 'rgba(255, 245, 220, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(cs * 0.02, -cs * 0.07, cs * 0.22, cs * 0.045, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3D glossy green leafy carrot crown tufts
+      for (const ang of [-0.45, 0, 0.45]) {
+        ctx.save();
+        ctx.translate(-cs * 0.28, 0);
+        ctx.rotate(ang);
+        const lg = ctx.createLinearGradient(-cs * 0.26, -cs * 0.08, 0, cs * 0.08);
+        lg.addColorStop(0, '#a3ff5c');
+        lg.addColorStop(1, '#11802c');
+        ctx.fillStyle = lg;
         ctx.beginPath();
-        ctx.arc(sx, sy, cs * 0.08, 0, Math.PI * 2);
+        ctx.ellipse(-cs * 0.14, 0, cs * 0.16, cs * 0.065, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
+      ctx.restore();
     }
     ctx.restore();
-    this.drawHeroPerformer(ctx, a, t, cs, timeSec, 1.42);
   }
 
-  /** Saturn Spinning Golden Asteroid Ring Sawblade! */
-  private drawSaturnSaw(
+  /** 3. PIGGY — Giant Balloon Inflate + Jump -> Belly-Slam 3D Shockwave & Flying 3D Gold Coins! */
+  private drawPiggyWreck(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
     timeSec: number,
   ): void {
-    const alpha = t < 0.74 ? 1 : (1 - t) / 0.26;
-    const maxR = cs * (a.dir === 'area' ? 2.55 : 4.2) * (0.35 + 0.65 * (1 - Math.pow(1 - t, 3)));
+    if (s > 0) {
+      // Soft glowing volumetric 3D golden-pink ground impact discs (NO hard rings!)
+      for (let ring = 0; ring < 3; ring++) {
+        const rt = Math.max(0, Math.min(1, (s - ring * 0.12) / 0.72));
+        if (rt <= 0 || rt >= 1) continue;
+        const rad = cs * (0.45 + rt * 2.95);
+        const rg = ctx.createRadialGradient(a.originX, a.originY, rad * 0.58, a.originX, a.originY, rad);
+        rg.addColorStop(0, 'rgba(255, 220, 90, 0)');
+        rg.addColorStop(0.75, ring === 1 ? `rgba(255, 212, 48, ${(1 - rt) * 0.75})` : `rgba(255, 72, 165, ${(1 - rt) * 0.65})`);
+        rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(a.originX, a.originY, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Flying 3D glossy golden piggy-bank coins!
+      const alpha = s < 0.78 ? 1 : Math.max(0, (1 - s) / 0.22);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + 0.3;
+        const dist = cs * (0.5 + s * 2.45);
+        const cx = a.originX + Math.cos(ang) * dist;
+        const cy = a.originY + Math.sin(ang) * dist - Math.sin(s * Math.PI) * cs * 0.85;
+        const spinW = Math.max(0.28, Math.abs(Math.cos(s * 16 + i)));
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(spinW, 1);
+        draw3DSphere(ctx, 0, 0, cs * 0.24, '#fff8b8', '#ffbf00', '#a65e00', true);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.66);
+  }
+
+  /** 4. FOX — Crouched Ember Coil -> Blazing Volumetric 3D Fire-Tail Comet Dash! */
+  private drawFoxFireDash(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const alpha = s < 0.75 ? 1 : Math.max(0, (1 - s) / 0.25);
+      const dist = s * cs * 8.2;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (const sign of [-1, 1]) {
+        const x2 = a.dir === 'v' ? a.originX : a.originX + sign * dist;
+        const y2 = a.dir === 'v' ? a.originY + sign * dist : a.originY;
+        const g = ctx.createLinearGradient(a.originX, a.originY, x2, y2);
+        g.addColorStop(0, 'rgba(255, 80, 0, 0)');
+        g.addColorStop(0.55, 'rgba(255, 92, 0, 0.85)');
+        g.addColorStop(0.88, '#ffd43b');
+        g.addColorStop(1, '#ffffff');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = cs * 0.72 * (1 - s * 0.35);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(a.originX, a.originY);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Trailing volumetric 3D flame spheres along the comet path!
+        for (let k = 0; k < 4; k++) {
+          const frac = Math.max(0, 1 - k * 0.22);
+          const fx = a.originX + (x2 - a.originX) * frac;
+          const fy = a.originY + (y2 - a.originY) * frac + Math.sin(s * 24 + k * 2) * cs * 0.14;
+          draw3DSphere(ctx, fx, fy, cs * (0.34 - k * 0.05) * (1 - s * 0.3), '#fff7b0', '#ff6d00', '#b81d00', false);
+        }
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.5);
+  }
+
+  /** 5. CHICK / CANDY SWIRL — Spin-Up Wind-Up -> Volumetric 3D Swirling Golden Feather Cyclone! */
+  private drawFeatherCyclone(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const alpha = s < 0.72 ? 1 : Math.max(0, (1 - s) / 0.28);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + s * 14;
+        const rad = cs * (0.4 + s * 2.85) * (0.75 + (i % 3) * 0.15);
+        const fx = a.originX + Math.cos(ang) * rad;
+        const fy = a.originY + Math.sin(ang) * rad;
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(ang + Math.PI * 0.35);
+        const fg = ctx.createLinearGradient(-cs * 0.3, 0, cs * 0.3, 0);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(0.45, a.accent);
+        fg.addColorStop(1, a.color);
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, cs * 0.34, cs * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+  }
+
+  /** 6. OWL / PLASMA / RUBY — Glowing Eye Charge Wind-Up -> Volumetric Borderless 3D Twin Energy Beams! */
+  private drawVolumetricTwinBeams(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+    if (s <= 0) return;
+    const alpha = s < 0.72 ? 1 : Math.max(0, (1 - s) / 0.28);
+    const prog = Math.min(1, s * 2.6);
     ctx.save();
-    ctx.globalAlpha = Math.max(0, alpha);
+    ctx.globalAlpha = alpha;
+    const tips = this.pickFurthestTips(a, hx, hy, cs, a.dir === 'area' ? 5 : 2);
+    for (const tip of tips) {
+      const tx = hx + (tip.x - hx) * prog;
+      const ty = hy + (tip.y - hy) * prog;
+      for (const offset of [-cs * 0.16, cs * 0.16]) {
+        const ox = hx + (a.dir === 'v' ? offset : 0);
+        const oy = hy + (a.dir === 'v' ? 0 : offset);
+        ctx.save();
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 22;
+        draw3DTube(ctx, ox, oy, (ox + tx) * 0.5, (oy + ty) * 0.5, tx, ty, cs * 0.28 * (1 - s * 0.3), a.color, a.accent, '#ffffff');
+        ctx.restore();
+      }
+      draw3DSphere(ctx, tx, ty, cs * 0.32 * (1 - s * 0.4), '#ffffff', a.accent, a.color, false);
+    }
+    ctx.restore();
+  }
+
+  /** 7. CRAB — Clacking Open Wind-Up -> Borderless Sculpted 3D Crimson Crescent Pincers! (ZERO 2D White Borders!) */
+  private drawCrabPincers3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const alpha = t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+    // Act 1 (w): Claws spread wide open and clack once; Act 2 (s): Violent SNAP SHUT!
+    const spread = t < 0.28 ? 0.55 + Math.sin(w * Math.PI) * 0.35 : Math.max(0.06, 0.78 * (1 - Math.min(1, s * 2.4)));
+    const scaleIn = t < 0.28 ? 0.45 + w * 0.55 : 1.0;
+    const reach = cs * 1.65 * scaleIn;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(a.originX, a.originY);
-    ctx.rotate(-0.24 + t * 8.5);
-    ctx.scale(1, a.dir === 'h' ? 0.36 : a.dir === 'v' ? 2.1 : 0.64);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.translate(cs * 0.24, 0);
+      ctx.rotate(-spread * 0.65);
 
-    // Outer fiery plasma halo
-    ctx.shadowColor = '#ffd43b';
-    ctx.shadowBlur = 24;
-    ctx.strokeStyle = '#ff9500';
-    ctx.lineWidth = cs * 0.42 * (1 - t * 0.35);
-    ctx.beginPath();
-    ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Bright gold razor disc
-    ctx.strokeStyle = '#ffea47';
-    ctx.lineWidth = cs * 0.24 * (1 - t * 0.35);
-    ctx.beginPath();
-    ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // White-hot inner saw edge
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = cs * 0.09;
-    ctx.beginPath();
-    ctx.arc(0, 0, maxR * 0.94, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Orbiting diamond asteroid saw-teeth along the spinning ring!
-    ctx.fillStyle = '#fff9d6';
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2;
+      // Soft floating 3D drop shadow beneath crimson shell
+      ctx.fillStyle = 'rgba(20, 4, 16, 0.32)';
       ctx.beginPath();
-      ctx.arc(Math.cos(ang) * maxR, Math.sin(ang) * maxR, cs * 0.13, 0, Math.PI * 2);
+      ctx.moveTo(cs * 0.44, cs * 0.96);
+      ctx.bezierCurveTo(reach * 1.04, cs * 0.72, reach * 1.12, -reach * 0.45, cs * 0.24, -reach * 0.84);
+      ctx.bezierCurveTo(reach * 0.62, -reach * 0.32, reach * 0.52, cs * 0.15, cs * 0.22, cs * 0.32);
+      ctx.closePath();
       ctx.fill();
+
+      // Volumetric 3D shaded glossy crimson crab claw (ZERO 2D border stroke!)
+      const cg = ctx.createRadialGradient(reach * 0.55, -reach * 0.25, cs * 0.08, reach * 0.45, 0, reach * 1.15);
+      cg.addColorStop(0, '#ffa3b5');
+      cg.addColorStop(0.32, '#ff2644');
+      cg.addColorStop(0.75, '#c40024');
+      cg.addColorStop(1, '#6e0012');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(cs * 0.42, cs * 0.88);
+      ctx.bezierCurveTo(reach * 1.02, cs * 0.62, reach * 1.1, -reach * 0.52, cs * 0.22, -reach * 0.9);
+      ctx.bezierCurveTo(reach * 0.62, -reach * 0.36, reach * 0.52, cs * 0.1, cs * 0.22, cs * 0.24);
+      ctx.lineTo(cs * 0.06, -cs * 0.04);
+      ctx.bezierCurveTo(cs * 0.1, cs * 0.42, cs * 0.2, cs * 0.74, cs * 0.42, cs * 0.88);
+      ctx.closePath();
+      ctx.fill();
+
+      // Creamy warm inner shell specular highlight
+      ctx.fillStyle = 'rgba(255, 232, 238, 0.58)';
+      ctx.beginPath();
+      ctx.ellipse(reach * 0.66, -reach * 0.22, cs * 0.12, reach * 0.32, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
 
-    // Draw the enlarged 3D Saturn right inside its blazing spinning ring-saw!
-    this.drawHeroPerformer(ctx, a, t, cs, timeSec, 1.44);
-  }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.5);
 
-  /** Orbital Micro-Rocket Missile Salvo with Smoky Trails! */
-  private drawRocketBarrage(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const prog = Math.min(1, t * 1.45);
-    const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
-    ctx.globalAlpha = alpha;
-    const step = Math.max(1, Math.floor(a.targets.length / 6));
-    for (let i = 0; i < a.targets.length; i += step) {
-      const tar = a.targets[i];
-      const arcH = (i % 2 === 0 ? -1 : 1) * cs * 0.9;
-      const mx = (a.originX + tar.x) * 0.5;
-      const my = (a.originY + tar.y) * 0.5 + arcH;
-      const u = prog;
-      const rx = (1 - u) * (1 - u) * a.originX + 2 * (1 - u) * u * mx + u * u * tar.x;
-      const ry = (1 - u) * (1 - u) * a.originY + 2 * (1 - u) * u * my + u * u * tar.y;
-
-      // Glowing smoke trail
-      ctx.strokeStyle = 'rgba(255, 190, 90, 0.72)';
-      ctx.lineWidth = cs * 0.12 * (1 - t * 0.4);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(a.originX, a.originY);
-      ctx.quadraticCurveTo(mx, my, rx, ry);
-      ctx.stroke();
-
-      // Blazing rocket warhead dot
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = '#ff3844';
-      ctx.shadowBlur = 14;
-      ctx.beginPath();
-      ctx.arc(rx, ry, cs * 0.18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+    // Volumetric glowing snap impact cross-flare (borderless!)
+    if (s > 0.22) {
+      const f = Math.min(1, (s - 0.22) / 0.28);
+      ctx.save();
+      ctx.globalAlpha = alpha * (1 - Math.max(0, s - 0.5) / 0.5);
+      ctx.translate(a.originX, a.originY);
+      const sl = cs * 2.15 * f;
+      for (const ang of [-0.55, 0.55]) {
+        ctx.save();
+        ctx.rotate(ang);
+        const sg = ctx.createLinearGradient(-sl, 0, sl, 0);
+        sg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        sg.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
+        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sl, cs * 0.14 * (1 - s * 0.4), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
     }
   }
 
-  /** Whale Crashing Ocean Tidal Wave Surge! */
-  private drawTidalWave(
+  /** 8. WHALE / SODA GEYSER — Breach & Spout Wind-Up -> Volumetric 3D Crashing Tidal Wave! */
+  private drawTidalWave3D(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
+    timeSec: number,
   ): void {
-    const alpha = t < 0.72 ? 0.92 : Math.max(0, (1 - t) / 0.28);
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+
+    // Act 1: 3D glossy water-spout fountain spraying up from Whale's blowhole!
+    if (t < 0.36) {
+      const sp = Math.sin(Math.min(1, t / 0.36) * Math.PI);
+      for (let i = -2; i <= 2; i++) {
+        const sx = hx + i * cs * 0.22 * sp;
+        const sy = hy - cs * (0.65 + (2 - Math.abs(i)) * 0.22) * sp;
+        draw3DSphere(ctx, sx, sy, cs * 0.16 * sp, '#ffffff', '#67e8f9', a.color, false);
+      }
+    }
+    if (s <= 0) return;
+
+    const alpha = s < 0.74 ? 0.95 : Math.max(0, (1 - s) / 0.26);
+    const sweep = s * cs * 8.2;
+    ctx.save();
     ctx.globalAlpha = alpha;
-    const sweep = t * cs * 8.5;
-    for (const dirSign of [-1, 1]) {
-      const wx = a.dir === 'v' ? a.originX : a.originX + dirSign * sweep;
-      const wy = a.dir === 'v' ? a.originY + dirSign * sweep : a.originY;
-      const r = cs * (0.95 + 0.35 * Math.sin(t * Math.PI));
-      const wg = ctx.createRadialGradient(wx, wy, 2, wx, wy, r);
-      wg.addColorStop(0, '#e0fbff');
-      wg.addColorStop(0.45, '#00b4ff');
-      wg.addColorStop(1, 'rgba(0, 110, 230, 0)');
+    for (const sign of [-1, 1]) {
+      const wx = a.dir === 'v' ? a.originX : a.originX + sign * sweep;
+      const wy = a.dir === 'v' ? a.originY + sign * sweep : a.originY;
+      const r = cs * (1.05 + 0.32 * Math.sin(s * Math.PI));
+      const wg = ctx.createRadialGradient(wx - r * 0.2, wy - r * 0.2, 3, wx, wy, r);
+      wg.addColorStop(0, '#e6fcff');
+      wg.addColorStop(0.45, a.color);
+      wg.addColorStop(1, 'rgba(0, 90, 210, 0)');
       ctx.fillStyle = wg;
       ctx.beginPath();
       ctx.arc(wx, wy, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Curling white seafoam crest droplets
-      ctx.fillStyle = '#ffffff';
+      // 3D glossy pearl seafoam bubbles riding the wave crest!
       for (let k = -2; k <= 2; k++) {
-        ctx.beginPath();
-        ctx.arc(
-          wx + (a.dir === 'v' ? k * cs * 0.24 : dirSign * cs * 0.25),
-          wy + (a.dir === 'v' ? dirSign * cs * 0.25 : k * cs * 0.24),
-          cs * 0.11,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
+        const bx = wx + (a.dir === 'v' ? k * cs * 0.28 : sign * cs * 0.26);
+        const by = wy + (a.dir === 'v' ? sign * cs * 0.26 : k * cs * 0.28);
+        draw3DSphere(ctx, bx, by, cs * 0.15, '#ffffff', '#c7f9ff', a.color, false);
       }
     }
+    ctx.restore();
   }
 
-  /** Crab Giant Articulated Crescent Crimson Pincer Snap-Slash! */
-  private drawCrabClaws(
+  /** 9. STARFISH / CITRUS WHEEL — Gyro Spin-Up -> 5 Spinning 3D Bevel-Shaded Shurikens! */
+  private drawSpinningShurikens3D(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
     timeSec: number,
   ): void {
-    const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
-    // Claws spread wide open (0..0.24), then VIOLENTLY SNAP SHUT (0.24..0.46) with blazing X-slash!
-    const spread =
-      t < 0.24
-        ? 0.45 + (t / 0.24) * 0.35
-        : t < 0.44
-          ? 0.8 * (1 - (t - 0.24) / 0.2) + 0.08
-          : 0.08;
-    const reach = cs * 1.68;
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.5);
+    if (s <= 0) return;
 
+    const alpha = s < 0.76 ? 1 : Math.max(0, (1 - s) / 0.24);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(a.originX, a.originY);
-
-    // Draw TWO sculpted crescent crab/lobster pincers flanking the Crab hero cleanly!
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.scale(side, 1);
-      ctx.rotate(-spread * 0.65);
-
-      // Outer curved giant lobster claw crescent (hollow inner pinch gap so Crab stays visible!)
-      const cg = ctx.createLinearGradient(cs * 0.25, -reach, reach, reach * 0.7);
-      cg.addColorStop(0, '#ff8aa0');
-      cg.addColorStop(0.45, '#ff1f40');
-      cg.addColorStop(1, '#8f0019');
-      ctx.fillStyle = cg;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.6;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      // Start at claw wrist at bottom-right
-      ctx.moveTo(cs * 0.45, cs * 0.92);
-      // Sweeping thick outer curved claw shell up to sharp hooked pincer tip
-      ctx.bezierCurveTo(reach * 1.05, cs * 0.65, reach * 1.15, -reach * 0.55, cs * 0.26, -reach * 0.92);
-      // Inner jagged jaw curving back down to claw joint
-      ctx.bezierCurveTo(reach * 0.65, -reach * 0.38, reach * 0.55, cs * 0.1, cs * 0.24, cs * 0.25);
-      // Lower thumb pincer tooth
-      ctx.lineTo(cs * 0.05, -cs * 0.05);
-      ctx.bezierCurveTo(cs * 0.1, cs * 0.45, cs * 0.2, cs * 0.78, cs * 0.45, cs * 0.92);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Glossy wet shell highlight along outer claw curve
-      ctx.strokeStyle = 'rgba(255, 224, 232, 0.8)';
-      ctx.lineWidth = cs * 0.1;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(reach * 0.78, cs * 0.38);
-      ctx.quadraticCurveTo(reach * 0.92, -reach * 0.25, cs * 0.42, -reach * 0.72);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-
-    // Enlarged 3D Red Crab hero roaring proudly right between its giant clamping pincers!
-    this.drawHeroPerformer(ctx, a, t, cs, timeSec, 1.44);
-
-    // Crisp blazing X-slash + spark impact right at the snap!
-    if (t >= 0.32) {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(a.originX, a.originY);
-      ctx.strokeStyle = '#ffffff';
-      ctx.shadowColor = '#ff2442';
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = cs * 0.18 * (1 - t * 0.52);
-      ctx.lineCap = 'round';
-      const sl = cs * 2.25 * Math.min(1, (t - 0.32) * 3.8);
-      ctx.beginPath();
-      ctx.moveTo(-sl, -sl * 0.62);
-      ctx.lineTo(sl, sl * 0.62);
-      ctx.moveTo(sl, -sl * 0.62);
-      ctx.lineTo(-sl, sl * 0.62);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  /** Jellyfish / Topaz Jagged Bio-Electric Chain Lightning! */
-  private drawChainLightning(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.55) / 0.45);
-    ctx.globalAlpha = alpha;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const tar of a.targets) {
-      const drawBolt = (col: string, lw: number) => {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = lw;
-        ctx.beginPath();
-        ctx.moveTo(a.originX, a.originY);
-        const segs = 5;
-        for (let s = 1; s < segs; s++) {
-          const f = s / segs;
-          const jx = (Math.sin(t * 60 + s * 7 + tar.x) * cs) * 0.24;
-          const jy = (Math.cos(t * 55 + s * 5 + tar.y) * cs) * 0.24;
-          ctx.lineTo(a.originX + (tar.x - a.originX) * f + jx, a.originY + (tar.y - a.originY) * f + jy);
-        }
-        ctx.lineTo(tar.x, tar.y);
-        ctx.stroke();
-      };
-      ctx.shadowColor = a.color;
-      ctx.shadowBlur = 16;
-      drawBolt(a.color, cs * 0.17);
-      drawBolt('#ffffff', cs * 0.065);
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  /** Owl Twin Lunar Optic Eye-Beams / Orbital Plasma Railgun! */
-  private drawTwinBeams(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.58) / 0.42);
-    ctx.globalAlpha = alpha;
-    const lw = cs * (0.28 + 0.14 * Math.sin(t * Math.PI)) * (1 - t * 0.35);
-    for (const offset of [-cs * 0.16, cs * 0.16]) {
-      for (const tar of a.targets) {
-        const ox = a.originX + (a.dir === 'v' ? offset : 0);
-        const oy = a.originY + (a.dir === 'v' ? 0 : offset);
-        ctx.shadowColor = a.color;
-        ctx.shadowBlur = 18;
-        ctx.strokeStyle = a.color;
-        ctx.lineWidth = lw;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(tar.x, tar.y);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = lw * 0.38;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-      }
-    }
-  }
-
-  /** Chick Feather Cyclone / Sugar Tornado! */
-  private drawCyclone(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.65) / 0.35);
-    ctx.globalAlpha = alpha;
-    for (const tar of a.targets.slice(0, 8)) {
-      const px = a.originX + (tar.x - a.originX) * Math.min(1, t * 1.6);
-      const py = a.originY + (tar.y - a.originY) * Math.min(1, t * 1.6);
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(t * 20);
-      ctx.strokeStyle = '#ffe552';
-      ctx.lineWidth = cs * 0.11;
-      ctx.beginPath();
-      ctx.arc(0, 0, cs * 0.45, 0, Math.PI * 1.35);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = cs * 0.06;
-      ctx.beginPath();
-      ctx.arc(0, 0, cs * 0.28, Math.PI, Math.PI * 2.25);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  /** Fox Blazing Fire-Dash / Sea Turtle Hydro-Shell Torpedo! */
-  private drawCometDash(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.68) / 0.32);
-    ctx.globalAlpha = alpha;
-    const dist = t * cs * 8.5;
-    for (const sign of [-1, 1]) {
-      const x2 = a.dir === 'v' ? a.originX : a.originX + sign * dist;
-      const y2 = a.dir === 'v' ? a.originY + sign * dist : a.originY;
-      const g = ctx.createLinearGradient(a.originX, a.originY, x2, y2);
-      g.addColorStop(0, `${a.color}00`);
-      g.addColorStop(0.65, a.color);
-      g.addColorStop(1, '#ffffff');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = cs * 0.56 * (1 - t * 0.35);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(a.originX, a.originY);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    }
-  }
-
-  /** UFO Emerald Tractor-Beam Abduction Cone! */
-  private drawTractorBeam(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const alpha = Math.sin(t * Math.PI);
-    ctx.globalAlpha = Math.max(0, alpha * 0.85);
-    for (const tar of a.targets) {
-      const g = ctx.createLinearGradient(a.originX, a.originY, tar.x, tar.y);
-      g.addColorStop(0, 'rgba(130, 255, 160, 0.85)');
-      g.addColorStop(1, 'rgba(0, 230, 104, 0.28)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(a.originX, a.originY);
-      ctx.lineTo(tar.x - cs * 0.35, tar.y + cs * 0.25);
-      ctx.lineTo(tar.x + cs * 0.35, tar.y - cs * 0.25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#c4ffde';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(tar.x, tar.y - t * cs * 0.45, cs * 0.32, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-
-  /** Cryo Comet Meteor Shower! */
-  private drawMeteorShower(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const prog = Math.min(1, t * 1.65);
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.65) / 0.35);
-    ctx.globalAlpha = alpha;
-    for (const tar of a.targets.slice(0, 9)) {
-      const sx = tar.x - cs * 2.2;
-      const sy = tar.y - cs * 2.6;
-      const cx = sx + (tar.x - sx) * prog;
-      const cy = sy + (tar.y - sy) * prog;
-      const g = ctx.createLinearGradient(sx, sy, cx, cy);
-      g.addColorStop(0, 'rgba(120, 220, 255, 0)');
-      g.addColorStop(1, '#a6f4ff');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = cs * 0.16;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx - (tar.x - sx) * 0.35, cy - (tar.y - sy) * 0.35);
-      ctx.lineTo(cx, cy);
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx, cy, cs * 0.14, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  /** Starfish Spinning Shuriken Ricochet Barrage! */
-  private drawShuriken(
-    ctx: CanvasRenderingContext2D,
-    a: SignatureAttackAnim,
-    t: number,
-    cs: number,
-  ): void {
-    const alpha = Math.max(0, 1 - Math.max(0, t - 0.68) / 0.32);
-    ctx.globalAlpha = alpha;
     for (const tar of a.targets.slice(0, 6)) {
-      const px = a.originX + (tar.x - a.originX) * Math.min(1, t * 1.5);
-      const py = a.originY + (tar.y - a.originY) * Math.min(1, t * 1.5);
+      const p = Math.min(1, s * 1.4);
+      const px = hx + (tar.x - hx) * p;
+      const py = hy + (tar.y - hy) * p;
       ctx.save();
       ctx.translate(px, py);
-      ctx.rotate(t * 28);
-      ctx.fillStyle = '#ffd400';
-      ctx.shadowColor = '#ff8800';
-      ctx.shadowBlur = 12;
+      ctx.rotate(s * 26);
+
+      const sg = ctx.createRadialGradient(-cs * 0.1, -cs * 0.1, 2, 0, 0, cs * 0.48);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.4, '#ffea47');
+      sg.addColorStop(1, '#cc6200');
+      ctx.fillStyle = sg;
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
         const ang = (i * Math.PI) / 5;
-        const rr = i % 2 === 0 ? cs * 0.42 : cs * 0.16;
+        const rr = i % 2 === 0 ? cs * 0.48 : cs * 0.2;
         if (i === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
         else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
       }
       ctx.closePath();
       ctx.fill();
+      draw3DSphere(ctx, 0, 0, cs * 0.14, '#ffffff', '#ffe57f', '#c25e00', false);
       ctx.restore();
     }
+    ctx.restore();
   }
 
-  /** Bunny / Piggy Seismic Hop & Belly-Flop Triple Shockwave! */
-  private drawSeismicSlam(
+  /** 10. SEA TURTLE / HAMSTER — Tuck & Spin Wind-Up -> Rolling 3D Hydro-Shell / Crystal-Gold Turbo Ball! */
+  private drawRollingSphere3D(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
+    timeSec: number,
   ): void {
-    for (let ring = 0; ring < 3; ring++) {
-      const rt = Math.max(0, Math.min(1, (t - ring * 0.11) / 0.72));
-      if (rt <= 0 || rt >= 1) continue;
-      ctx.globalAlpha = (1 - rt) * 0.9;
-      ctx.strokeStyle = ring === 1 ? '#ffd43b' : a.color;
-      ctx.lineWidth = cs * 0.22 * (1 - rt);
-      ctx.beginPath();
-      ctx.arc(a.originX, a.originY, cs * (0.4 + rt * 2.8), 0, Math.PI * 2);
-      ctx.stroke();
+    if (s > 0) {
+      const alpha = s < 0.78 ? 1 : Math.max(0, (1 - s) / 0.22);
+      const dist = s * cs * 8.0;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (const sign of [-1, 1]) {
+        const bx = a.dir === 'v' ? a.originX : a.originX + sign * dist;
+        const by = a.dir === 'v' ? a.originY + sign * dist : a.originY;
+
+        // Luminous speed wake ribbon
+        const wg = ctx.createLinearGradient(a.originX, a.originY, bx, by);
+        wg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        wg.addColorStop(1, `${a.color}cc`);
+        ctx.strokeStyle = wg;
+        ctx.lineWidth = cs * 0.65 * (1 - s * 0.35);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(a.originX, a.originY);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        // Spinning glossy 3D shell / translucent crystal hamster sphere!
+        const isHamster = a.kind === 'hamster_ball';
+        draw3DSphere(
+          ctx,
+          bx,
+          by,
+          cs * 0.48,
+          '#ffffff',
+          isHamster ? '#ffe066' : '#00f28a',
+          isHamster ? '#d97706' : '#006b3c',
+          true,
+        );
+      }
+      ctx.restore();
     }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.5);
   }
 
-  /** Supernova / Prism Refraction / Candy Confetti Nova! */
-  private drawSupernova(
+  /** 11. JELLYFISH / TOPAZ / POP-ROCKS — Swell Plasma Wind-Up -> Volumetric 3D Electric Tendrils! */
+  private drawBioLightning3D(
     ctx: CanvasRenderingContext2D,
     a: SignatureAttackAnim,
     t: number,
+    w: number,
+    s: number,
     cs: number,
+    timeSec: number,
   ): void {
-    const rad = cs * (0.4 + 2.9 * (1 - Math.pow(1 - t, 3)));
-    ctx.globalAlpha = Math.max(0, 1 - t);
-    const sg = ctx.createRadialGradient(a.originX, a.originY, 2, a.originX, a.originY, rad);
-    sg.addColorStop(0, '#ffffff');
-    sg.addColorStop(0.35, a.accent);
-    sg.addColorStop(0.7, a.color);
-    sg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.arc(a.originX, a.originY, rad, 0, Math.PI * 2);
-    ctx.fill();
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+    if (s <= 0) return;
+
+    const alpha = s < 0.72 ? 1 : Math.max(0, (1 - s) / 0.28);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const tar of a.targets) {
+      const pts: [number, number][] = [[hx, hy]];
+      for (let seg = 1; seg < 5; seg++) {
+        const f = seg / 5;
+        const jx = Math.sin(s * 52 + seg * 7 + tar.x) * cs * 0.28;
+        const jy = Math.cos(s * 48 + seg * 5 + tar.y) * cs * 0.28;
+        pts.push([hx + (tar.x - hx) * f + jx, hy + (tar.y - hy) * f + jy]);
+      }
+      pts.push([tar.x, tar.y]);
+
+      // Outer volumetric bloom bolt
+      ctx.shadowColor = a.color;
+      ctx.shadowBlur = 20;
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = cs * 0.22 * (1 - s * 0.35);
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.stroke();
+
+      // Hot plasma inner core
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = cs * 0.08;
+      ctx.stroke();
+
+      draw3DSphere(ctx, tar.x, tar.y, cs * 0.24 * (1 - s * 0.4), '#ffffff', a.accent, a.color, false);
+    }
+    ctx.restore();
+  }
+
+  /** 12. OCTOPUS / EMERALD VINES — Swell Wind-Up -> 6 Borderless Cylindrical 3D Tentacles & 3D Suction Orbs! */
+  private drawTentacles3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const isVine = a.kind === 'emerald_vines';
+    if (s > 0) {
+      const ext = s < 0.32 ? Math.sin((s / 0.32) * (Math.PI / 2)) : s < 0.56 ? 1.0 : Math.max(0, 1 - (s - 0.56) / 0.44);
+      const alpha = s < 0.85 ? 1 : Math.max(0, (1 - s) / 0.15);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const count = Math.min(7, Math.max(4, a.targets.length));
+      for (let i = 0; i < count; i++) {
+        const tar = a.targets[Math.floor((i * a.targets.length) / count)];
+        if (!tar) continue;
+        const tx = a.originX + (tar.x - a.originX) * ext;
+        const ty = a.originY + (tar.y - a.originY) * ext;
+        const dx = tx - a.originX;
+        const dy = ty - a.originY;
+        const len = Math.hypot(dx, dy);
+        if (len < 4) continue;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const curl = Math.sin(s * 16 + i * 1.6) * cs * 0.46;
+        const mx = (a.originX + tx) * 0.5 + nx * curl;
+        const my = (a.originY + ty) * 0.5 + ny * curl;
+
+        draw3DTube(
+          ctx,
+          a.originX,
+          a.originY,
+          mx,
+          my,
+          tx,
+          ty,
+          cs * 0.28,
+          isVine ? '#065f46' : '#4c1d95',
+          isVine ? '#10b981' : '#a855f7',
+          isVine ? '#bbf7d0' : '#f5d0fe',
+        );
+
+        // 3D glossy suction-cup pearls / emerald crystal buds along each tentacle!
+        for (const frac of [0.34, 0.6, 0.86]) {
+          const sx = (1 - frac) * (1 - frac) * a.originX + 2 * (1 - frac) * frac * mx + frac * frac * tx;
+          const sy = (1 - frac) * (1 - frac) * a.originY + 2 * (1 - frac) * frac * my + frac * frac * ty;
+          draw3DSphere(ctx, sx, sy, cs * 0.1, '#ffffff', isVine ? '#6ee7b7' : '#f9a8d4', isVine ? '#047857' : '#86198f', false);
+        }
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.54);
+  }
+
+  /** 13. KITTY (Magic Pets) — Crouched Coil -> Triple Curved Volumetric 3D Rose-Gold Claw Arcs! */
+  private drawKittySlash3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+    if (s <= 0) return;
+
+    const alpha = s < 0.72 ? 1 : Math.max(0, (1 - s) / 0.28);
+    const prog = Math.min(1, s * 2.1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(a.originX, a.originY);
+    ctx.rotate(-0.45);
+    for (const rowOff of [-cs * 0.44, 0, cs * 0.44]) {
+      const span = cs * 2.4 * prog;
+      draw3DTube(ctx, -span, rowOff - cs * 0.2, 0, rowOff - cs * 0.52, span, rowOff + cs * 0.18, cs * 0.22 * (1 - s * 0.35), '#be123c', '#ff4d8d', '#ffffff');
+    }
+    ctx.restore();
+  }
+
+  /** 14. PUPPY (Magic Pets) — Howl Jump -> Spinning Glossy 3D Ivory Bone Boomerang! */
+  private drawPuppyBone3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+    if (s <= 0) return;
+
+    const alpha = s < 0.84 ? 1 : Math.max(0, (1 - s) / 0.16);
+    const tips = this.pickFurthestTips(a, hx, hy, cs, a.dir === 'area' ? 3 : 2);
+    // Out-and-back boomerang path!
+    const ext = Math.sin(s * Math.PI);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (const tip of tips) {
+      const bx = hx + (tip.x - hx) * ext;
+      const by = hy + (tip.y - hy) * ext - Math.sin(s * Math.PI * 2) * cs * 0.45;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(s * 24);
+      // 3D glossy bone shaft + 4 plump ivory knobs (ZERO flat outlines!)
+      draw3DTube(ctx, -cs * 0.36, 0, 0, 0, cs * 0.36, 0, cs * 0.24, '#cbd5e1', '#f8fafc', '#ffffff');
+      for (const sx of [-cs * 0.36, cs * 0.36]) {
+        for (const sy of [-cs * 0.13, cs * 0.13]) {
+          draw3DSphere(ctx, sx, sy, cs * 0.16, '#ffffff', '#f1f5f9', '#94a3b8', true);
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** 15. DINO (Magic Pets) — Deep Inhale Magma Glow -> Volumetric Billowing 3D Fire-Breath Cone! */
+  private drawDinoFireBreath3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.56);
+    if (s <= 0) return;
+
+    const alpha = s < 0.78 ? 1 : Math.max(0, (1 - s) / 0.22);
+    const tips = this.pickFurthestTips(a, hx, hy, cs, a.dir === 'area' ? 4 : 2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (const tip of tips) {
+      for (let k = 1; k <= 6; k++) {
+        const frac = Math.min(1, s * 1.55) * (k / 6);
+        const fx = hx + (tip.x - hx) * frac + Math.sin(s * 28 + k * 2) * cs * 0.18;
+        const fy = hy + (tip.y - hy) * frac + Math.cos(s * 24 + k * 2) * cs * 0.18;
+        const fr = cs * (0.22 + frac * 0.36) * (1 - s * 0.22);
+        draw3DSphere(ctx, fx, fy, fr, '#fffde0', k <= 2 ? '#ffe033' : '#ff6200', '#a60d00', false);
+      }
+    }
+    ctx.restore();
+  }
+
+  /** 16. BEAR (Magic Pets) — Rear-Up Glow -> Lush Glossy 3D Golden Honey Splash & Amber Droplets! */
+  private drawBearHoneySplash3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const alpha = s < 0.78 ? 1 : Math.max(0, (1 - s) / 0.22);
+      const rad = cs * (0.5 + 2.4 * Math.sin(Math.min(1, s * 1.4) * (Math.PI / 2)));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // Rich volumetric golden amber honey splash pool
+      const hg = ctx.createRadialGradient(a.originX - rad * 0.2, a.originY - rad * 0.2, cs * 0.1, a.originX, a.originY, rad);
+      hg.addColorStop(0, '#fff4b8');
+      hg.addColorStop(0.5, 'rgba(255, 179, 0, 0.85)');
+      hg.addColorStop(0.85, 'rgba(194, 90, 0, 0.55)');
+      hg.addColorStop(1, 'rgba(180, 75, 0, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(a.originX, a.originY, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glossy flying 3D golden honey droplets!
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2 + 0.2;
+        const d = cs * (0.4 + s * 2.55);
+        const dx = a.originX + Math.cos(ang) * d;
+        const dy = a.originY + Math.sin(ang) * d - Math.sin(s * Math.PI) * cs * 0.55;
+        draw3DSphere(ctx, dx, dy, cs * 0.2 * (1 - s * 0.35), '#fff9d6', '#ffb703', '#9a4d00', true);
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.56);
+  }
+
+  /** 17. ROCKET (Cosmic Pop) — Ignition Shake -> Volumetric 3D Micro-Rocket Salvo! */
+  private drawRocketSalvo3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+    if (s <= 0) return;
+
+    const prog = Math.min(1, s * 1.45);
+    const alpha = s < 0.8 ? 1 : Math.max(0, (1 - s) / 0.2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const step = Math.max(1, Math.floor(a.targets.length / 6));
+    for (let i = 0; i < a.targets.length; i += step) {
+      const tar = a.targets[i];
+      const arcH = (i % 2 === 0 ? -1 : 1) * cs * 0.95;
+      const mx = (hx + tar.x) * 0.5;
+      const my = (hy + tar.y) * 0.5 + arcH;
+      const u = prog;
+      const rx = (1 - u) * (1 - u) * hx + 2 * (1 - u) * u * mx + u * u * tar.x;
+      const ry = (1 - u) * (1 - u) * hy + 2 * (1 - u) * u * my + u * u * tar.y;
+
+      draw3DTube(ctx, hx, hy, mx, my, rx, ry, cs * 0.16 * (1 - s * 0.35), 'rgba(255,110,0,0.55)', 'rgba(255,210,90,0.85)', '#ffffff');
+      draw3DSphere(ctx, rx, ry, cs * 0.22, '#ffffff', '#ff5252', '#9e001c', true);
+    }
+    ctx.restore();
+  }
+
+  /** 18. SATURN — Rev-Up Spin -> Borderless Volumetric 3D Golden Asteroid Ring Saw! */
+  private drawSaturnRingSaw3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const alpha = s < 0.76 ? 1 : Math.max(0, (1 - s) / 0.24);
+      const maxR = cs * (a.dir === 'area' ? 2.6 : 4.2) * (0.38 + 0.62 * (1 - Math.pow(1 - s, 3)));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(a.originX, a.originY);
+      ctx.rotate(-0.24 + s * 9.5);
+      ctx.scale(1, a.dir === 'h' ? 0.36 : a.dir === 'v' ? 2.1 : 0.64);
+
+      ctx.shadowColor = '#ffaa00';
+      ctx.shadowBlur = 24;
+      ctx.strokeStyle = 'rgba(255, 136, 0, 0.78)';
+      ctx.lineWidth = cs * 0.48 * (1 - s * 0.35);
+      ctx.beginPath();
+      ctx.arc(0, 0, maxR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffea47';
+      ctx.lineWidth = cs * 0.24 * (1 - s * 0.35);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = cs * 0.08;
+      ctx.stroke();
+
+      // 3D glossy orbiting golden asteroid spheres!
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        draw3DSphere(ctx, Math.cos(ang) * maxR, Math.sin(ang) * maxR, cs * 0.16, '#ffffff', '#ffe066', '#b45309', false);
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.54);
+  }
+
+  /** 19. UFO — Hover Lock Wind-Up -> Volumetric 3D Conical Emerald Tractor Beam Lifting Orbs! */
+  private drawTractorBeam3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const alpha = Math.sin(s * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha * 0.88);
+      for (const tar of a.targets) {
+        const g = ctx.createLinearGradient(a.originX, a.originY, tar.x, tar.y);
+        g.addColorStop(0, 'rgba(180, 255, 210, 0.92)');
+        g.addColorStop(1, 'rgba(0, 230, 120, 0.15)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(a.originX, a.originY);
+        ctx.lineTo(tar.x - cs * 0.38, tar.y + cs * 0.26);
+        ctx.lineTo(tar.x + cs * 0.38, tar.y - cs * 0.26);
+        ctx.closePath();
+        ctx.fill();
+        draw3DSphere(ctx, tar.x, tar.y - s * cs * 0.85, cs * 0.24, '#ffffff', '#6ee7b7', '#047857', false);
+      }
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.54);
+  }
+
+  /** 20. COMET / SAPPHIRE / MINT — Diagonal 3D Ice-Crystal Meteor Shower! */
+  private drawCrystalMeteors3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.5);
+    if (s <= 0) return;
+
+    const prog = Math.min(1, s * 1.55);
+    const alpha = s < 0.72 ? 1 : Math.max(0, (1 - s) / 0.28);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (const tar of a.targets.slice(0, 9)) {
+      const sx = tar.x - cs * 2.4;
+      const sy = tar.y - cs * 2.8;
+      const cx = sx + (tar.x - sx) * prog;
+      const cy = sy + (tar.y - sy) * prog;
+      draw3DTube(ctx, cx - (tar.x - sx) * 0.35, cy - (tar.y - sy) * 0.35, cx - (tar.x - sx) * 0.16, cy - (tar.y - sy) * 0.16, cx, cy, cs * 0.2, a.color, '#7dd3fc', '#ffffff');
+      draw3DSphere(ctx, cx, cy, cs * 0.22, '#ffffff', '#bae6fd', a.color, false);
+    }
+    ctx.restore();
+  }
+
+  /** 21. BERRY HEART (Candy) — Jump Wind-Up -> Bursting Glossy 3D Hearts! */
+  private drawHeartShower3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    const { hx, hy } = this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.52);
+    if (s <= 0) return;
+
+    const alpha = s < 0.78 ? 1 : Math.max(0, (1 - s) / 0.22);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (let i = 0; i < 9; i++) {
+      const ang = (i / 9) * Math.PI * 2;
+      const dist = cs * (0.4 + s * 2.65);
+      const x = hx + Math.cos(ang) * dist;
+      const y = hy + Math.sin(ang) * dist - Math.sin(s * Math.PI) * cs * 0.6;
+      const hr = cs * 0.26;
+      const g = ctx.createRadialGradient(x - hr * 0.3, y - hr * 0.3, 1, x, y, hr * 1.2);
+      g.addColorStop(0, '#ffd6ec');
+      g.addColorStop(0.5, '#ff2e93');
+      g.addColorStop(1, '#99004d');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x, y + hr * 0.8);
+      ctx.bezierCurveTo(x - hr * 1.2, y, x - hr * 1.1, y - hr, x, y - hr * 0.3);
+      ctx.bezierCurveTo(x + hr * 1.1, y - hr, x + hr * 1.2, y, x, y + hr * 0.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** 22. AMETHYST VOID — Core Collapse -> Swirling 3D Gravity Black-Hole Implosion! */
+  private drawVoidImplosion3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const rad = cs * (2.6 * Math.sin(s * Math.PI));
+      const vg = ctx.createRadialGradient(a.originX, a.originY, cs * 0.1, a.originX, a.originY, Math.max(4, rad));
+      vg.addColorStop(0, '#090218');
+      vg.addColorStop(0.45, 'rgba(139, 92, 246, 0.85)');
+      vg.addColorStop(0.8, 'rgba(232, 121, 249, 0.45)');
+      vg.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      ctx.fillStyle = vg;
+      ctx.beginPath();
+      ctx.arc(a.originX, a.originY, Math.max(4, rad), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.54);
+  }
+
+  /** 23. SOLAR NOVA / PRISM — Collapse Wind-Up -> Volumetric 3D Radiant Supernova Flare! */
+  private drawSupernova3D(
+    ctx: CanvasRenderingContext2D,
+    a: SignatureAttackAnim,
+    t: number,
+    w: number,
+    s: number,
+    cs: number,
+    timeSec: number,
+  ): void {
+    if (s > 0) {
+      const rad = cs * (0.45 + 3.1 * (1 - Math.pow(1 - s, 3)));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - s);
+      const sg = ctx.createRadialGradient(a.originX, a.originY, 2, a.originX, a.originY, rad);
+      sg.addColorStop(0, '#ffffff');
+      sg.addColorStop(0.32, a.accent);
+      sg.addColorStop(0.7, a.color);
+      sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(a.originX, a.originY, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    this.drawStagedHero(ctx, a, t, w, s, cs, timeSec, 1.56);
   }
 }

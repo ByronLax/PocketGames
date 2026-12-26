@@ -48,18 +48,18 @@ export class BlockBlastAudio {
   private readonly getSfxVolume: () => number;
   private readonly getBgmVolume: () => number;
 
-  // Warm aesthetic chillhop Rhodes progression: Cmaj9 -> Am9 -> Fmaj7 -> G6
+  // 116 BPM Royal Cobalt Calypso & Woody Xylophone Bounce: Ebmaj7 -> Cm9 -> Abmaj7 -> Bb13
   private static readonly BGM_CHORDS: readonly (readonly number[])[] = [
-    [130.81, 196.0, 246.94, 293.66], // Cmaj9
-    [110.0, 164.81, 220.0, 246.94],  // Am9
-    [174.61, 220.0, 261.63, 329.63], // Fmaj7
-    [196.0, 246.94, 293.66, 329.63], // G6
+    [155.56, 196.0, 233.08, 293.66], // Ebmaj7
+    [130.81, 155.56, 196.0, 293.66], // Cm9
+    [207.65, 261.63, 311.13, 392.0], // Abmaj7
+    [233.08, 293.66, 349.23, 392.0], // Bb13
   ];
   private static readonly BGM_MELODY: readonly (number | null)[] = [
-    523.25, null, 587.33, null, 659.25, null, 587.33, null,
-    440.0, null, 523.25, null, 493.88, null, null, null,
-    523.25, null, 659.25, null, 587.33, null, 440.0, null,
-    493.88, null, 587.33, null, 523.25, null, null, null,
+    622.25, null, 783.99, 698.46, null, 622.25, 587.33, null,
+    523.25, null, 622.25, null, 698.46, 587.33, null, null,
+    830.61, null, 783.99, 698.46, 622.25, null, 523.25, null,
+    587.33, 622.25, null, 698.46, 622.25, null, null, null,
   ];
 
   constructor(
@@ -170,7 +170,7 @@ export class BlockBlastAudio {
 
   private ensureBgmLoop(): void {
     if (this.disposed || this.bgmTimerId !== null) return;
-    const stepMs = 265; // ~113 BPM vibrant royal-arcade marimba & synth groove
+    const stepMs = 258; // 116 BPM Royal Cobalt Calypso Xylophone Groove
     this.bgmTimerId = window.setInterval(() => {
       if (this.disposed || !this.canPlayBgm()) return;
       const ctx = this.ctx;

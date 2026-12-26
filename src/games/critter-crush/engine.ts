@@ -2172,7 +2172,7 @@ export class CritterCrushEngine {
           ctx.arc(cx, cy, cs * 0.62, 0, Math.PI * 2);
           ctx.fill();
         }
-        drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.45, this.timeSec, p.phase, sx, isSel, sy);
+        drawCrushPiece(ctx, this.save.theme, p.type, p.power, cx, cy, cs * 0.475, this.timeSec, p.phase, sx, isSel, sy);
       }
     }
     ctx.restore();
@@ -2192,7 +2192,7 @@ export class CritterCrushEngine {
       }
       ctx.save();
       ctx.globalAlpha = alpha;
-      drawCrushPiece(ctx, this.save.theme, pp.type, pp.power, pp.x, pp.y, cs * 0.45, this.timeSec, pp.phase, sc, false, sc);
+      drawCrushPiece(ctx, this.save.theme, pp.type, pp.power, pp.x, pp.y, cs * 0.475, this.timeSec, pp.phase, sc, false, sc);
       // Incandescent white-gold pop flash sphere right over the exploding piece!
       const fg = ctx.createRadialGradient(pp.x, pp.y, 2, pp.x, pp.y, cs * 0.58 * sc);
       fg.addColorStop(0, `rgba(255, 255, 255, ${0.95 * (1 - t * 0.5)})`);

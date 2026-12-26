@@ -436,114 +436,151 @@ export class CritterCrushAudio {
   }
 
   /**
-   * Bespoke signature power-up sound effect for each animal / planet / sea creature!
+   * Staged 2-phase bespoke signature sound effect (250ms character anticipation wind-up -> impactful 3D strike)!
    */
   playSignature(soundKind: string): void {
     this.withSfx((ctx, dest, now) => {
+      // Phase 1 (0..0.25s): Musical power-up swell synced to hero jump / puff / mouth-open wind-up!
+      this.sweep(ctx, dest, 260, 720, 'sine', now, 0.22, 0.14);
+      this.voice(ctx, dest, 523.25, 'triangle', now + 0.04, 0.01, 0.18, 0.09);
+      const hit = now + 0.25;
+
       switch (soundKind) {
         case 'tongue': {
-          // Frog ribbit + elastic rubbery tongue whip THWIP + crunchy cartoon CHOMP!
-          this.sweep(ctx, dest, 145, 265, 'triangle', now, 0.08, 0.24);
-          this.sweep(ctx, dest, 240, 1280, 'sine', now + 0.05, 0.11, 0.28);
-          this.sweep(ctx, dest, 1180, 220, 'sine', now + 0.18, 0.14, 0.24);
-          this.kick(ctx, dest, now + 0.32, 0.32);
-          this.noise(ctx, dest, now + 0.3, 0.09, 0.22, 'bandpass', 1800, 1.4);
+          // Ribbit swell -> elastic rubbery tongue whip THWIP -> crunchy CHOMP!
+          this.sweep(ctx, dest, 155, 290, 'triangle', now + 0.05, 0.14, 0.22);
+          this.sweep(ctx, dest, 260, 1380, 'sine', hit, 0.12, 0.3);
+          this.sweep(ctx, dest, 1280, 210, 'sine', hit + 0.2, 0.16, 0.24);
+          this.kick(ctx, dest, hit + 0.36, 0.34);
+          this.noise(ctx, dest, hit + 0.34, 0.09, 0.22, 'bandpass', 1800, 1.4);
+          break;
+        }
+        case 'jump_carrot': {
+          // Springy BOING jump -> whistling spinning carrot/bone boomerang throws + juicy pops!
+          this.sweep(ctx, dest, 210, 880, 'sine', now + 0.04, 0.2, 0.24);
+          [0, 0.09, 0.18, 0.27].forEach((off, i) => {
+            this.sweep(ctx, dest, 680 + i * 110, 1220 + i * 90, 'triangle', hit + off, 0.09, 0.18);
+          });
+          this.kick(ctx, dest, hit, 0.26);
+          break;
+        }
+        case 'fire_breath': {
+          // Deep dino inhale -> roaring billowing volumetric flame cone!
+          this.noise(ctx, dest, now, 0.22, 0.15, 'bandpass', 620, 1.2);
+          this.sweep(ctx, dest, 140, 280, 'sawtooth', now + 0.04, 0.18, 0.12);
+          this.noise(ctx, dest, hit, 0.44, 0.34, 'lowpass', 1100);
+          this.sweep(ctx, dest, 240, 75, 'sawtooth', hit, 0.38, 0.18);
+          this.kick(ctx, dest, hit, 0.34);
+          break;
+        }
+        case 'honey_splash': {
+          // Warm low rumble -> rich glossy honey SPLAT & golden droplet chimes!
+          this.sweep(ctx, dest, 160, 420, 'triangle', now + 0.04, 0.18, 0.2);
+          this.kick(ctx, dest, hit, 0.34);
+          this.noise(ctx, dest, hit, 0.24, 0.22, 'lowpass', 950);
+          [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+            this.voice(ctx, dest, f, 'sine', hit + 0.06 + i * 0.05, 0.004, 0.24, 0.14);
+          });
           break;
         }
         case 'dash': {
-          // Blazing comet / hydro-shell spin-dash whoosh!
-          this.sweep(ctx, dest, 260, 1450, 'sawtooth', now, 0.2, 0.12);
-          this.noise(ctx, dest, now, 0.28, 0.26, 'bandpass', 1900, 0.8);
-          this.kick(ctx, dest, now, 0.26);
+          // Coil rev -> blazing fire-dash / hydro-shell / hamster-ball turbo whoosh!
+          this.sweep(ctx, dest, 280, 1550, 'sawtooth', hit, 0.22, 0.13);
+          this.noise(ctx, dest, hit, 0.32, 0.26, 'bandpass', 1900, 0.8);
+          this.kick(ctx, dest, hit, 0.28);
           break;
         }
         case 'slam': {
-          // Springy cartoon boing + heavy seismic ground slam!
-          this.sweep(ctx, dest, 190, 620, 'sine', now, 0.09, 0.24);
-          clashMortarBlast(ctx, dest, now + 0.07, this.noiseBuf, 1.1);
+          // Balloon inflate boing -> booming belly-slam + piggy gold coin jingles!
+          this.sweep(ctx, dest, 180, 640, 'sine', now + 0.03, 0.2, 0.24);
+          clashMortarBlast(ctx, dest, hit, this.noiseBuf, 1.15);
+          [1318.5, 1760, 2093].forEach((f, i) => {
+            this.voice(ctx, dest, f, 'sine', hit + 0.08 + i * 0.055, 0.002, 0.22, 0.11);
+          });
           break;
         }
         case 'cyclone': {
           // Whirling tornado cyclone flute spin!
           [420, 630, 880, 1180, 740].forEach((f, i) => {
-            this.sweep(ctx, dest, f, f * 1.45, 'triangle', now + i * 0.045, 0.09, 0.16);
+            this.sweep(ctx, dest, f, f * 1.45, 'triangle', hit + i * 0.045, 0.09, 0.17);
           });
-          this.noise(ctx, dest, now, 0.34, 0.2, 'bandpass', 2400, 1.8);
+          this.noise(ctx, dest, hit, 0.36, 0.22, 'bandpass', 2400, 1.8);
           break;
         }
         case 'laser': {
-          // Owl twin lunar optic beams / Orbital plasma railgun!
-          this.sweep(ctx, dest, 1680, 420, 'sawtooth', now, 0.24, 0.12);
-          this.sweep(ctx, dest, 2400, 880, 'sine', now + 0.02, 0.22, 0.18);
-          this.kick(ctx, dest, now, 0.24);
+          // Eye/core charge -> Owl twin lunar optic beams / Orbital plasma railgun!
+          this.sweep(ctx, dest, 1680, 420, 'sawtooth', hit, 0.26, 0.13);
+          this.sweep(ctx, dest, 2400, 880, 'sine', hit + 0.02, 0.24, 0.18);
+          this.kick(ctx, dest, hit, 0.26);
           break;
         }
         case 'rocket': {
-          // Orbital micro-rocket salvo!
-          this.noise(ctx, dest, now, 0.36, 0.25, 'bandpass', 1500, 0.7);
-          [0.08, 0.17, 0.26].forEach((off, i) => {
-            this.sweep(ctx, dest, 540 + i * 120, 180, 'triangle', now + off, 0.12, 0.22);
-            this.kick(ctx, dest, now + off, 0.22);
+          // Ignition -> Orbital micro-rocket salvo!
+          this.noise(ctx, dest, hit, 0.38, 0.26, 'bandpass', 1500, 0.7);
+          [0.06, 0.16, 0.26].forEach((off, i) => {
+            this.sweep(ctx, dest, 540 + i * 120, 180, 'triangle', hit + off, 0.12, 0.22);
+            this.kick(ctx, dest, hit + off, 0.24);
           });
           break;
         }
         case 'saw': {
-          // Saturn spinning golden asteroid ring-saw / Starfish ninja shuriken!
+          // Spin rev -> Saturn spinning golden asteroid ring-saw / Starfish ninja shuriken!
           [0, 0.07, 0.14, 0.21].forEach((off, i) => {
-            this.sweep(ctx, dest, 920 + i * 140, 1880 + i * 160, 'triangle', now + off, 0.08, 0.16);
+            this.sweep(ctx, dest, 920 + i * 140, 1880 + i * 160, 'triangle', hit + off, 0.09, 0.17);
           });
-          this.noise(ctx, dest, now, 0.26, 0.2, 'highpass', 3800);
+          this.noise(ctx, dest, hit, 0.28, 0.2, 'highpass', 3800);
           break;
         }
         case 'nova': {
-          // Supernova / Prism dramatic charge-suck into booming star chord!
-          this.sweep(ctx, dest, 140, 820, 'sine', now, 0.13, 0.22);
-          clashMortarBlast(ctx, dest, now + 0.11, this.noiseBuf, 1.15);
+          // Dramatic gravitational collapse -> booming star chord!
+          this.sweep(ctx, dest, 520, 140, 'sine', now + 0.04, 0.2, 0.22);
+          clashMortarBlast(ctx, dest, hit, this.noiseBuf, 1.15);
           [659.25, 987.77, 1318.51].forEach((f, i) => {
-            this.voice(ctx, dest, f, 'sine', now + 0.12 + i * 0.03, 0.004, 0.34, 0.15);
+            this.voice(ctx, dest, f, 'sine', hit + 0.05 + i * 0.035, 0.004, 0.36, 0.15);
           });
           break;
         }
         case 'ufo': {
-          // Sci-fi warbling tractor beam abduction!
+          // Hover warble -> sci-fi tractor beam abduction!
           [0, 0.06, 0.12, 0.18, 0.24].forEach((off, i) => {
-            this.sweep(ctx, dest, i % 2 === 0 ? 520 : 860, i % 2 === 0 ? 940 : 480, 'sine', now + off, 0.07, 0.19);
+            this.sweep(ctx, dest, i % 2 === 0 ? 520 : 860, i % 2 === 0 ? 940 : 480, 'sine', hit + off, 0.07, 0.19);
           });
-          this.voice(ctx, dest, 1320, 'triangle', now + 0.24, 0.005, 0.28, 0.16);
+          this.voice(ctx, dest, 1320, 'triangle', hit + 0.24, 0.005, 0.28, 0.16);
           break;
         }
         case 'meteor': {
           // Descending whistling comets + icy glass shatters!
-          [0, 0.07, 0.14].forEach((off) => {
-            this.sweep(ctx, dest, 1750, 340, 'sine', now + off, 0.14, 0.18);
-            this.noise(ctx, dest, now + off + 0.08, 0.08, 0.18, 'highpass', 4800);
+          [0, 0.08, 0.16].forEach((off) => {
+            this.sweep(ctx, dest, 1750, 340, 'sine', hit + off, 0.15, 0.18);
+            this.noise(ctx, dest, hit + off + 0.08, 0.08, 0.18, 'highpass', 4800);
           });
           break;
         }
         case 'snap': {
-          // Giant Crab Pincer double CLACK-CLACK + ocean splash!
-          [0, 0.11].forEach((off) => {
-            this.sweep(ctx, dest, 960, 260, 'triangle', now + off, 0.055, 0.3);
-            this.noise(ctx, dest, now + off, 0.045, 0.24, 'bandpass', 2800, 1.6);
+          // Warning clack -> Giant Crab Pincer SLAM / Kitty rose claw rip!
+          this.sweep(ctx, dest, 720, 340, 'triangle', now + 0.08, 0.05, 0.18);
+          [0, 0.1].forEach((off) => {
+            this.sweep(ctx, dest, 980, 240, 'triangle', hit + off, 0.06, 0.32);
+            this.noise(ctx, dest, hit + off, 0.05, 0.24, 'bandpass', 2800, 1.6);
           });
-          this.noise(ctx, dest, now + 0.14, 0.22, 0.18, 'lowpass', 1400);
+          this.noise(ctx, dest, hit + 0.12, 0.22, 0.18, 'lowpass', 1400);
           break;
         }
         case 'wave': {
-          // Whale resonant call + crashing tidal geyser roar!
-          this.sweep(ctx, dest, 220, 390, 'sine', now, 0.22, 0.24);
-          this.sweep(ctx, dest, 390, 250, 'sine', now + 0.2, 0.18, 0.18);
-          this.noise(ctx, dest, now + 0.05, 0.38, 0.28, 'lowpass', 1200);
+          // Whale breach call -> crashing tidal geyser roar!
+          this.sweep(ctx, dest, 220, 420, 'sine', now + 0.03, 0.22, 0.24);
+          this.sweep(ctx, dest, 410, 240, 'sine', hit, 0.22, 0.2);
+          this.noise(ctx, dest, hit, 0.4, 0.3, 'lowpass', 1200);
           break;
         }
         case 'zap':
         default: {
-          // Jellyfish bio-electric chain lightning crackle!
-          [0, 0.05, 0.1, 0.16].forEach((off, i) => {
-            this.sweep(ctx, dest, 1800 - i * 220, 420 + i * 260, 'sawtooth', now + off, 0.06, 0.13);
-            this.noise(ctx, dest, now + off, 0.05, 0.18, 'highpass', 4200);
+          // Plasma swell -> Jellyfish bio-electric chain lightning crackle!
+          [0, 0.055, 0.11, 0.165].forEach((off, i) => {
+            this.sweep(ctx, dest, 1800 - i * 220, 420 + i * 260, 'sawtooth', hit + off, 0.06, 0.14);
+            this.noise(ctx, dest, hit + off, 0.05, 0.18, 'highpass', 4200);
           });
-          this.kick(ctx, dest, now + 0.04, 0.24);
+          this.kick(ctx, dest, hit + 0.04, 0.26);
           break;
         }
       }

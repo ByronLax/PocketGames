@@ -1,12 +1,71 @@
 /* ==========================================================================
-   PocketGames — Supercell / Clash of Clans Borderless Sculpted 3D UI System
-   Eliminates all cheap thin neon/yellow wireframe borders across Hub & all 12
-   games, replacing them with tactile carved 3D glossy buttons, sunlit HUD
-   medallions, and warm parchment/stone Clash-style menus & score cards.
+   PocketGames — 12-Game Bespoke Borderless 3D Visual Identity System
+   Every game inherits crisp, borderless tactile 3D sculpting while defining
+   its OWN disciplined 2-color + 1-neutral palette, corner geometry, Home UI,
+   Gameplay HUD, Dock buttons, Menus, and Victory/Scorecard styling.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. POCKETGAMES HUB LOBBY (Clash-of-Clans Borderless Glossy Cards & Pills)
+   0. DEFAULT DESIGN TOKENS (Overridden per game below!)
+   -------------------------------------------------------------------------- */
+:root {
+  --ui-cta-top: #7ae838;
+  --ui-cta-mid: #4ac414;
+  --ui-cta-bot: #349c0a;
+  --ui-cta-edge: #1c5c04;
+  --ui-cta-fg: #ffffff;
+  --ui-cta-tshadow: 0 2px 0 rgba(0, 0, 0, 0.34);
+
+  --ui-sec-top: #fffdf8;
+  --ui-sec-bot: #ede3cf;
+  --ui-sec-edge: #9e8a6f;
+  --ui-sec-fg: #382515;
+  --ui-sec-tshadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+
+  --ui-accent-top: #ffe04d;
+  --ui-accent-bot: #f59705;
+  --ui-accent-edge: #964b00;
+  --ui-accent-fg: #3b1900;
+  --ui-accent-tshadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+
+  --ui-hud-top: #fffdf8;
+  --ui-hud-bot: #ece2cf;
+  --ui-hud-edge: #9e8a6f;
+  --ui-hud-fg: #2b1d12;
+
+  --ui-dock-top: #334155;
+  --ui-dock-bot: #1e293b;
+  --ui-dock-edge: #0f172a;
+  --ui-dock-fg: #ffffff;
+
+  --ui-dock-pri-top: #fbbf24;
+  --ui-dock-pri-bot: #d97706;
+  --ui-dock-pri-edge: #78350f;
+  --ui-dock-pri-fg: #2c1500;
+
+  --ui-modal-top: #fcf7ec;
+  --ui-modal-bot: #efe3cb;
+  --ui-modal-edge: #8f7758;
+  --ui-modal-fg: #362212;
+  --ui-modal-muted: #5c432c;
+
+  --ui-well-bg: #e4d6bb;
+  --ui-well-fg: #362212;
+  --ui-well-hi: #fff3c4;
+
+  --ui-banner-top: #3fb4ff;
+  --ui-banner-bot: #156de0;
+  --ui-banner-edge: #0b4494;
+  --ui-banner-fg: #ffffff;
+
+  --ui-radius: 16px;
+  --ui-cta-radius: 20px;
+  --ui-dock-radius: 17px;
+  --ui-modal-radius: 26px;
+}
+
+/* --------------------------------------------------------------------------
+   1. POCKETGAMES HUB LOBBY (Dark Navy & Sunlit Gold Showcase)
    -------------------------------------------------------------------------- */
 .pg-hero,
 .pg-daily-strip,
@@ -47,10 +106,12 @@
 }
 
 .pg-cta-primary,
-.pg-nav-play-btn {
+.pg-nav-play-btn,
+.pg-play-cta {
   border: none !important;
-  background: linear-gradient(180deg, #8df23c 0%, #58cc16 48%, #3ba409 100%) !important;
+  background: linear-gradient(180deg, #8df23c 0%, #58cc16 50%, #3ba409 100%) !important;
   color: #ffffff !important;
+  font-weight: 900 !important;
   text-shadow: 0 2px 0 #1c5c04 !important;
   box-shadow: 0 5px 0 #1f6404, inset 0 2.5px 0 rgba(255, 255, 255, 0.62) !important;
 }
@@ -61,7 +122,6 @@
   color: #dbeafe !important;
   font-weight: 800 !important;
   box-shadow: 0 4px 0 #0d1424, inset 0 2px 0 rgba(255, 255, 255, 0.14) !important;
-  transition: transform 0.1s ease, box-shadow 0.1s ease !important;
 }
 
 .pg-pill.is-active {
@@ -102,18 +162,243 @@
   box-shadow: 0 3px 0 #0d1428, inset 0 1.5px 0 rgba(255, 255, 255, 0.12) !important;
 }
 
-.pg-play-cta {
-  border: none !important;
-  background: linear-gradient(180deg, #8df23c 0%, #58cc16 50%, #3ba409 100%) !important;
-  color: #ffffff !important;
-  font-weight: 900 !important;
-  text-shadow: 0 1.5px 0 #1c5c04 !important;
-  box-shadow: 0 4px 0 #1f6404, inset 0 2px 0 rgba(255, 255, 255, 0.62) !important;
+/* ==========================================================================
+   2. TWELVE SIGNATURE PER-GAME THEMES (Disciplined 2-Color + 1-Neutral!)
+   ========================================================================== */
+
+/* 2.1 PARKING JAM — Sunlit Asphalt Slate & Taxi Amber Gold */
+.pj-root {
+  --ui-cta-top: #ffd644; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-edge: #78350f; --ui-cta-fg: #2b1400; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  --ui-sec-top: #3b4a62; --ui-sec-bot: #1e293b; --ui-sec-edge: #0f172a; --ui-sec-fg: #f8fafc; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-accent-top: #fde047; --ui-accent-bot: #eab308; --ui-accent-edge: #854d0e; --ui-accent-fg: #2b1400;
+  --ui-hud-top: #2c394f; --ui-hud-bot: #172031; --ui-hud-edge: #0b1120; --ui-hud-fg: #fef9c3;
+  --ui-dock-top: #334155; --ui-dock-bot: #1e293b; --ui-dock-edge: #0f172a; --ui-dock-fg: #f8fafc;
+  --ui-dock-pri-top: #fbbf24; --ui-dock-pri-bot: #d97706; --ui-dock-pri-edge: #78350f; --ui-dock-pri-fg: #2b1400;
+  --ui-modal-top: #fffdf5; --ui-modal-bot: #f3ead3; --ui-modal-edge: #9c8860; --ui-modal-fg: #1e293b; --ui-modal-muted: #475569;
+  --ui-well-bg: #e8dec2; --ui-well-fg: #1e293b; --ui-well-hi: #fef08a;
+  --ui-banner-top: #fbbf24; --ui-banner-bot: #d97706; --ui-banner-edge: #78350f; --ui-banner-fg: #2b1400;
+  --ui-radius: 15px; --ui-cta-radius: 18px; --ui-dock-radius: 15px; --ui-modal-radius: 24px;
 }
 
-/* --------------------------------------------------------------------------
-   2. PRIMARY PLAY CTAs & PRIMARY MODAL ACTIONS — Supercell Emerald 3D Pill
-   -------------------------------------------------------------------------- */
+/* 2.2 STACK TOWER — Twilight Indigo & Coral Rose Marble */
+.st-root {
+  --ui-cta-top: #ff7597; --ui-cta-mid: #f43f5e; --ui-cta-bot: #be123c; --ui-cta-edge: #6b0824; --ui-cta-fg: #ffffff; --ui-cta-tshadow: 0 2px 0 rgba(90, 6, 30, 0.55);
+  --ui-sec-top: #ffffff; --ui-sec-bot: #e8e9ff; --ui-sec-edge: #8f96d6; --ui-sec-fg: #272262; --ui-sec-tshadow: 0 1px 0 #ffffff;
+  --ui-accent-top: #818cf8; --ui-accent-bot: #4f46e5; --ui-accent-edge: #2e2694; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #ffffff; --ui-hud-bot: #ebe9ff; --ui-hud-edge: #8e94d4; --ui-hud-fg: #272262;
+  --ui-dock-top: #6366f1; --ui-dock-bot: #4338ca; --ui-dock-edge: #261f82; --ui-dock-fg: #ffffff;
+  --ui-dock-pri-top: #fb7185; --ui-dock-pri-bot: #e11d48; --ui-dock-pri-edge: #7f122d; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fcfaff; --ui-modal-bot: #ede9fe; --ui-modal-edge: #9389c7; --ui-modal-fg: #1e1b4b; --ui-modal-muted: #4c4682;
+  --ui-well-bg: #e2dcf9; --ui-well-fg: #1e1b4b; --ui-well-hi: #ffe4e6;
+  --ui-banner-top: #6366f1; --ui-banner-bot: #4338ca; --ui-banner-edge: #271f7d; --ui-banner-fg: #ffffff;
+  --ui-radius: 18px; --ui-cta-radius: 24px; --ui-dock-radius: 18px; --ui-modal-radius: 28px;
+}
+
+/* 2.3 CRITTER CRUSH — Dynamic Theme-Matched Palettes (NO Rainbow Soup!) */
+.cc-root {
+  --ui-cta-top: #4ade80; --ui-cta-mid: #16a34a; --ui-cta-bot: #15803d; --ui-cta-edge: #0c4d24; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #fffdf6; --ui-sec-bot: #ecedd8; --ui-sec-edge: #7b9662; --ui-sec-fg: #1c3a1e;
+  --ui-accent-top: #ffd644; --ui-accent-bot: #f59e0b; --ui-accent-edge: #92400e; --ui-accent-fg: #3b1900;
+  --ui-hud-top: #15803d; --ui-hud-bot: #0f5c2c; --ui-hud-edge: #08381a; --ui-hud-fg: #ffffff;
+  --ui-dock-top: #1ea654; --ui-dock-bot: #117339; --ui-dock-edge: #094521; --ui-dock-fg: #ffffff;
+  --ui-dock-pri-top: #ffb72b; --ui-dock-pri-bot: #ea7800; --ui-dock-pri-edge: #8a3f00; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fefdf6; --ui-modal-bot: #eef2dc; --ui-modal-edge: #78945e; --ui-modal-fg: #1b361d; --ui-modal-muted: #426143;
+  --ui-well-bg: #e1e8c8; --ui-well-fg: #1b361d; --ui-well-hi: #fef08a;
+  --ui-banner-top: #22c55e; --ui-banner-bot: #15803d; --ui-banner-edge: #0c4d24; --ui-banner-fg: #ffffff;
+  --ui-radius: 20px; --ui-cta-radius: 24px; --ui-dock-radius: 20px; --ui-modal-radius: 30px;
+}
+
+.cc-root[data-theme='ocean'] {
+  --ui-cta-top: #38e8ff; --ui-cta-mid: #0ea5e9; --ui-cta-bot: #0369a1; --ui-cta-edge: #063b5e; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #12406b; --ui-sec-bot: #0a2847; --ui-sec-edge: #05162b; --ui-sec-fg: #e0f7ff; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-accent-top: #fb7185; --ui-accent-bot: #e11d48; --ui-accent-edge: #881337; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #0f4675; --ui-hud-bot: #092c4d; --ui-hud-edge: #04172b; --ui-hud-fg: #e0f7ff;
+  --ui-dock-top: #0d5488; --ui-dock-bot: #083459; --ui-dock-edge: #041c33; --ui-dock-fg: #e0f7ff;
+  --ui-dock-pri-top: #22d3ee; --ui-dock-pri-bot: #0284c7; --ui-dock-pri-edge: #07466e; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #0e355c; --ui-modal-bot: #08213d; --ui-modal-edge: #041124; --ui-modal-fg: #e0f7ff; --ui-modal-muted: #93d5f2;
+  --ui-well-bg: #124675; --ui-well-fg: #e0f7ff; --ui-well-hi: #0891b2;
+  --ui-banner-top: #06b6d4; --ui-banner-bot: #0369a1; --ui-banner-edge: #053b5e; --ui-banner-fg: #ffffff;
+}
+
+.cc-root[data-theme='space'] {
+  --ui-cta-top: #60a5fa; --ui-cta-mid: #3b82f6; --ui-cta-bot: #1d4ed8; --ui-cta-edge: #132c82; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #2b2369; --ui-sec-bot: #191345; --ui-sec-edge: #0c0929; --ui-sec-fg: #e0e7ff; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-accent-top: #c084fc; --ui-accent-bot: #9333ea; --ui-accent-edge: #581c87; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #2e2570; --ui-hud-bot: #1b154a; --ui-hud-edge: #0d0a2b; --ui-hud-fg: #e0e7ff;
+  --ui-dock-top: #372c85; --ui-dock-bot: #211959; --ui-dock-edge: #100b33; --ui-dock-fg: #eef2ff;
+  --ui-dock-pri-top: #38bdf8; --ui-dock-pri-bot: #2563eb; --ui-dock-pri-edge: #17348f; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #241d5c; --ui-modal-bot: #140f3b; --ui-modal-edge: #090621; --ui-modal-fg: #eef2ff; --ui-modal-muted: #a5b4fc;
+  --ui-well-bg: #312778; --ui-well-fg: #eef2ff; --ui-well-hi: #6d28d9;
+  --ui-banner-top: #6366f1; --ui-banner-bot: #4338ca; --ui-banner-edge: #261f82; --ui-banner-fg: #ffffff;
+}
+
+.cc-root[data-theme='gems'] {
+  --ui-cta-top: #fde047; --ui-cta-mid: #eab308; --ui-cta-bot: #ca8a04; --ui-cta-edge: #713f12; --ui-cta-fg: #2b1400; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  --ui-sec-top: #3e1766; --ui-sec-bot: #250b42; --ui-sec-edge: #130426; --ui-sec-fg: #fef3c7; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-accent-top: #facc15; --ui-accent-bot: #d97706; --ui-accent-edge: #78350f; --ui-accent-fg: #2b1400;
+  --ui-hud-top: #451a70; --ui-hud-bot: #2a0d4a; --ui-hud-edge: #150529; --ui-hud-fg: #fef3c7;
+  --ui-dock-top: #4c1d7a; --ui-dock-bot: #2e0e52; --ui-dock-edge: #17062b; --ui-dock-fg: #fef3c7;
+  --ui-dock-pri-top: #facc15; --ui-dock-pri-bot: #ca8a04; --ui-dock-pri-edge: #713f12; --ui-dock-pri-fg: #2b1400;
+  --ui-modal-top: #341257; --ui-modal-bot: #1d0836; --ui-modal-edge: #0d031c; --ui-modal-fg: #fef9c3; --ui-modal-muted: #d8b4fe;
+  --ui-well-bg: #471c73; --ui-well-fg: #fef9c3; --ui-well-hi: #a16207;
+  --ui-banner-top: #eab308; --ui-banner-bot: #b45309; --ui-banner-edge: #6b2f06; --ui-banner-fg: #2b1400;
+}
+
+.cc-root[data-theme='candy'] {
+  --ui-cta-top: #ff66b5; --ui-cta-mid: #ec4899; --ui-cta-bot: #be185d; --ui-cta-edge: #700d38; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #fff5fa; --ui-sec-bot: #fbd9ec; --ui-sec-edge: #c4689a; --ui-sec-fg: #5c1138;
+  --ui-accent-top: #2dd4bf; --ui-accent-bot: #0d9488; --ui-accent-edge: #115e59; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #db2777; --ui-hud-bot: #9d174d; --ui-hud-edge: #5c0c2d; --ui-hud-fg: #ffffff;
+  --ui-dock-top: #ec4899; --ui-dock-bot: #be185d; --ui-dock-edge: #6e0d36; --ui-dock-fg: #ffffff;
+  --ui-dock-pri-top: #2dd4bf; --ui-dock-pri-bot: #0d9488; --ui-dock-pri-edge: #115e59; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fff7fb; --ui-modal-bot: #fce7f3; --ui-modal-edge: #c4689a; --ui-modal-fg: #500724; --ui-modal-muted: #831843;
+  --ui-well-bg: #f9d5e8; --ui-well-fg: #500724; --ui-well-hi: #ccfbf1;
+  --ui-banner-top: #ec4899; --ui-banner-bot: #be185d; --ui-banner-edge: #700d38; --ui-banner-fg: #ffffff;
+}
+
+.cc-root[data-theme='pets'] {
+  --ui-cta-top: #c084fc; --ui-cta-mid: #9333ea; --ui-cta-bot: #6b21a8; --ui-cta-edge: #3e1066; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #fcf7ff; --ui-sec-bot: #ebdcfc; --ui-sec-edge: #9b73c4; --ui-sec-fg: #3b0764;
+  --ui-accent-top: #f472b6; --ui-accent-bot: #db2777; --ui-accent-edge: #831843; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #7e22ce; --ui-hud-bot: #581c87; --ui-hud-edge: #320c52; --ui-hud-fg: #ffffff;
+  --ui-dock-top: #9333ea; --ui-dock-bot: #6b21a8; --ui-dock-edge: #3e1066; --ui-dock-fg: #ffffff;
+  --ui-dock-pri-top: #f472b6; --ui-dock-pri-bot: #db2777; --ui-dock-pri-edge: #831843; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fcf8ff; --ui-modal-bot: #f3e8ff; --ui-modal-edge: #9b73c4; --ui-modal-fg: #3b0764; --ui-modal-muted: #6b21a8;
+  --ui-well-bg: #e9d5ff; --ui-well-fg: #3b0764; --ui-well-hi: #fce7f3;
+  --ui-banner-top: #a855f7; --ui-banner-bot: #7e22ce; --ui-banner-edge: #4c1182; --ui-banner-fg: #ffffff;
+}
+
+/* 2.4 BRICK BREAKER — Cyber Obsidian, Electric Cyan & Plasma Magenta */
+.br-root {
+  --ui-cta-top: #38f2ff; --ui-cta-mid: #06b6d4; --ui-cta-bot: #0284c7; --ui-cta-edge: #064469; --ui-cta-fg: #041d29; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.52);
+  --ui-sec-top: #1d254d; --ui-sec-bot: #101533; --ui-sec-edge: #070a1c; --ui-sec-fg: #cffafe; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.55);
+  --ui-accent-top: #fb4d99; --ui-accent-bot: #db2777; --ui-accent-edge: #7a1040; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-hud-top: #1c244a; --ui-hud-bot: #0e132e; --ui-hud-edge: #06091a; --ui-hud-fg: #67e8f9;
+  --ui-dock-top: #1e2752; --ui-dock-bot: #111738; --ui-dock-edge: #070a1f; --ui-dock-fg: #cffafe;
+  --ui-dock-pri-top: #f43f8e; --ui-dock-pri-bot: #be185d; --ui-dock-pri-edge: #6b0c34; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #151b3d; --ui-modal-bot: #0b0f26; --ui-modal-edge: #040614; --ui-modal-fg: #e0f7ff; --ui-modal-muted: #93c5fd;
+  --ui-well-bg: #1e2857; --ui-well-fg: #e0f7ff; --ui-well-hi: #831843;
+  --ui-banner-top: #06b6d4; --ui-banner-bot: #0369a1; --ui-banner-edge: #053959; --ui-banner-fg: #ffffff;
+  --ui-radius: 12px; --ui-cta-radius: 14px; --ui-dock-radius: 12px; --ui-modal-radius: 20px;
+}
+
+/* 2.5 BLOCK BLAST — Royal Sapphire Cobalt & Warm Bullion Amber */
+.bb-root {
+  --ui-cta-top: #ffd644; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-edge: #7c3504; --ui-cta-fg: #2b1400; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  --ui-sec-top: #263f8c; --ui-sec-bot: #17275e; --ui-sec-edge: #0b1438; --ui-sec-fg: #eff6ff; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-accent-top: #fbbf24; --ui-accent-bot: #d97706; --ui-accent-edge: #78350f; --ui-accent-fg: #2b1400;
+  --ui-hud-top: #243c87; --ui-hud-bot: #152457; --ui-hud-edge: #0a1233; --ui-hud-fg: #fef3c7;
+  --ui-dock-top: #253d87; --ui-dock-bot: #162659; --ui-dock-edge: #0a1233; --ui-dock-fg: #eff6ff;
+  --ui-dock-pri-top: #fbbf24; --ui-dock-pri-bot: #d97706; --ui-dock-pri-edge: #78350f; --ui-dock-pri-fg: #2b1400;
+  --ui-modal-top: #1e3170; --ui-modal-bot: #121e4a; --ui-modal-edge: #080e29; --ui-modal-fg: #f8fafc; --ui-modal-muted: #bfdbfe;
+  --ui-well-bg: #29418c; --ui-well-fg: #f8fafc; --ui-well-hi: #b45309;
+  --ui-banner-top: #2563eb; --ui-banner-bot: #1d4ed8; --ui-banner-edge: #122d87; --ui-banner-fg: #ffffff;
+  --ui-radius: 14px; --ui-cta-radius: 18px; --ui-dock-radius: 14px; --ui-modal-radius: 24px;
+}
+
+/* 2.6 TILE MATCH — Zen Porcelain Ivory & Jade Bamboo */
+.tm-root {
+  --ui-cta-top: #34d399; --ui-cta-mid: #059669; --ui-cta-bot: #047857; --ui-cta-edge: #034734; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #fefcf6; --ui-sec-bot: #ede3cf; --ui-sec-edge: #917d5e; --ui-sec-fg: #2d1d10;
+  --ui-accent-top: #10b981; --ui-accent-bot: #047857; --ui-accent-edge: #034734; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #fdfaf2; --ui-hud-bot: #ebe0c7; --ui-hud-edge: #8c7758; --ui-hud-fg: #1b3629;
+  --ui-dock-top: #fdfaf2; --ui-dock-bot: #ebe0c7; --ui-dock-edge: #8c7758; --ui-dock-fg: #1b3629;
+  --ui-dock-pri-top: #10b981; --ui-dock-pri-bot: #047857; --ui-dock-pri-edge: #034734; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fefcf6; --ui-modal-bot: #efe6d2; --ui-modal-edge: #8c7758; --ui-modal-fg: #1b3629; --ui-modal-muted: #4b6154;
+  --ui-well-bg: #e2d7be; --ui-well-fg: #1b3629; --ui-well-hi: #d1fae5;
+  --ui-banner-top: #10b981; --ui-banner-bot: #047857; --ui-banner-edge: #034734; --ui-banner-fg: #ffffff;
+  --ui-radius: 15px; --ui-cta-radius: 18px; --ui-dock-radius: 15px; --ui-modal-radius: 24px;
+}
+
+/* 2.7 WATER SORT — Crystal Alchemist Abyss & Luminous Aqua */
+.ws-root {
+  --ui-cta-top: #45f0df; --ui-cta-mid: #14b8a6; --ui-cta-bot: #0f766e; --ui-cta-edge: #064440; --ui-cta-fg: #032624; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  --ui-sec-top: #124657; --ui-sec-bot: #092c38; --ui-sec-edge: #04171f; --ui-sec-fg: #ccfbf1; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.5);
+  --ui-accent-top: #2dd4bf; --ui-accent-bot: #0d9488; --ui-accent-edge: #064e4a; --ui-accent-fg: #032624;
+  --ui-hud-top: #124657; --ui-hud-bot: #092c38; --ui-hud-edge: #04171f; --ui-hud-fg: #99f6e4;
+  --ui-dock-top: #134a5c; --ui-dock-bot: #0a2f3d; --ui-dock-edge: #041821; --ui-dock-fg: #ccfbf1;
+  --ui-dock-pri-top: #2dd4bf; --ui-dock-pri-bot: #0d9488; --ui-dock-pri-edge: #064e4a; --ui-dock-pri-fg: #032624;
+  --ui-modal-top: #0e3a4a; --ui-modal-bot: #07222e; --ui-modal-edge: #031117; --ui-modal-fg: #e6fffb; --ui-modal-muted: #99f6e4;
+  --ui-well-bg: #144d61; --ui-well-fg: #e6fffb; --ui-well-hi: #0f766e;
+  --ui-banner-top: #14b8a6; --ui-banner-bot: #0f766e; --ui-banner-edge: #064440; --ui-banner-fg: #ffffff;
+  --ui-radius: 17px; --ui-cta-radius: 22px; --ui-dock-radius: 17px; --ui-modal-radius: 26px;
+}
+
+/* 2.8 BUBBLE POP — Starlight Pearl-Violet & Iridescent Sky */
+.bp-root {
+  --ui-cta-top: #c084fc; --ui-cta-mid: #9333ea; --ui-cta-bot: #7e22ce; --ui-cta-edge: #461078; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #372878; --ui-sec-bot: #221852; --ui-sec-edge: #110b2e; --ui-sec-fg: #f3e8ff; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.45);
+  --ui-accent-top: #38bdf8; --ui-accent-bot: #0284c7; --ui-accent-edge: #07466e; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #352773; --ui-hud-bot: #20164d; --ui-hud-edge: #100a2b; --ui-hud-fg: #e0f2fe;
+  --ui-dock-top: #382a7a; --ui-dock-bot: #231854; --ui-dock-edge: #110b2e; --ui-dock-fg: #f3e8ff;
+  --ui-dock-pri-top: #38bdf8; --ui-dock-pri-bot: #0284c7; --ui-dock-pri-edge: #07466e; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #2c2063; --ui-modal-bot: #1a1240; --ui-modal-edge: #0c0724; --ui-modal-fg: #f5f3ff; --ui-modal-muted: #c4b5fd;
+  --ui-well-bg: #3b2c80; --ui-well-fg: #f5f3ff; --ui-well-hi: #0284c7;
+  --ui-banner-top: #8b5cf6; --ui-banner-bot: #6d28d9; --ui-banner-edge: #3d1482; --ui-banner-fg: #ffffff;
+  --ui-radius: 22px; --ui-cta-radius: 999px; --ui-dock-radius: 999px; --ui-modal-radius: 30px;
+}
+
+/* 2.9 FRUIT MERGE — Sunburst Orchard Tangerine & Leaf Green */
+.fm-root {
+  --ui-cta-top: #ff9f43; --ui-cta-mid: #f97316; --ui-cta-bot: #c2410c; --ui-cta-edge: #732305; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #fffaf0; --ui-sec-bot: #fae2bf; --ui-sec-edge: #b37d44; --ui-sec-fg: #431407;
+  --ui-accent-top: #4ade80; --ui-accent-bot: #16a34a; --ui-accent-edge: #0e5929; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #fff9ec; --ui-hud-bot: #f7deb8; --ui-hud-edge: #ad7840; --ui-hud-fg: #431407;
+  --ui-dock-top: #fff9ec; --ui-dock-bot: #f7deb8; --ui-dock-edge: #ad7840; --ui-dock-fg: #431407;
+  --ui-dock-pri-top: #fb923c; --ui-dock-pri-bot: #ea580c; --ui-dock-pri-edge: #822b04; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fffbf2; --ui-modal-bot: #fae6c5; --ui-modal-edge: #b07c43; --ui-modal-fg: #431407; --ui-modal-muted: #7c2d12;
+  --ui-well-bg: #f3d5a5; --ui-well-fg: #431407; --ui-well-hi: #dcfce7;
+  --ui-banner-top: #f97316; --ui-banner-bot: #c2410c; --ui-banner-edge: #732305; --ui-banner-fg: #ffffff;
+  --ui-radius: 18px; --ui-cta-radius: 22px; --ui-dock-radius: 18px; --ui-modal-radius: 26px;
+}
+
+/* 2.10 FLOW CONNECT — Precision Carbon Midnight & Laser Mint */
+.fc-root {
+  --ui-cta-top: #34f5b2; --ui-cta-mid: #10b981; --ui-cta-bot: #047857; --ui-cta-edge: #024230; --ui-cta-fg: #02261c; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  --ui-sec-top: #26334a; --ui-sec-bot: #141c2e; --ui-sec-edge: #080d17; --ui-sec-fg: #e2e8f0; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.5);
+  --ui-accent-top: #10b981; --ui-accent-bot: #059669; --ui-accent-edge: #034d37; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #1f2b40; --ui-hud-bot: #101829; --ui-hud-edge: #070b14; --ui-hud-fg: #6ee7b7;
+  --ui-dock-top: #212e45; --ui-dock-bot: #121a2b; --ui-dock-edge: #070b14; --ui-dock-fg: #e2e8f0;
+  --ui-dock-pri-top: #10b981; --ui-dock-pri-bot: #047857; --ui-dock-pri-edge: #024230; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #192338; --ui-modal-bot: #0e1424; --ui-modal-edge: #05080f; --ui-modal-fg: #f1f5f9; --ui-modal-muted: #94a3b8;
+  --ui-well-bg: #24314a; --ui-well-fg: #f1f5f9; --ui-well-hi: #065f46;
+  --ui-banner-top: #10b981; --ui-banner-bot: #047857; --ui-banner-edge: #024230; --ui-banner-fg: #ffffff;
+  --ui-radius: 11px; --ui-cta-radius: 13px; --ui-dock-radius: 11px; --ui-modal-radius: 18px;
+}
+
+/* 2.11 WORD SWIPE — Cozy Botanical Forest Sage & Honey Oak */
+.ws2-root {
+  --ui-cta-top: #fbbf24; --ui-cta-mid: #d97706; --ui-cta-bot: #b45309; --ui-cta-edge: #662d04; --ui-cta-fg: #ffffff;
+  --ui-sec-top: #fefcf3; --ui-sec-bot: #efe4c2; --ui-sec-edge: #917d4f; --ui-sec-fg: #14532d;
+  --ui-accent-top: #22c55e; --ui-accent-bot: #15803d; --ui-accent-edge: #0c4a24; --ui-accent-fg: #ffffff; --ui-accent-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+  --ui-hud-top: #fefcf2; --ui-hud-bot: #efe3c0; --ui-hud-edge: #8c784a; --ui-hud-fg: #14532d;
+  --ui-dock-top: #fefcf2; --ui-dock-bot: #efe3c0; --ui-dock-edge: #8c784a; --ui-dock-fg: #14532d;
+  --ui-dock-pri-top: #16a34a; --ui-dock-pri-bot: #15803d; --ui-dock-pri-edge: #0b4723; --ui-dock-pri-fg: #ffffff;
+  --ui-modal-top: #fefdf5; --ui-modal-bot: #f2e8c9; --ui-modal-edge: #8f7b4c; --ui-modal-fg: #14532d; --ui-modal-muted: #3f6212;
+  --ui-well-bg: #e6d9b3; --ui-well-fg: #14532d; --ui-well-hi: #fef08a;
+  --ui-banner-top: #15803d; --ui-banner-bot: #166534; --ui-banner-edge: #0b3b1e; --ui-banner-fg: #ffffff;
+  --ui-radius: 16px; --ui-cta-radius: 20px; --ui-dock-radius: 16px; --ui-modal-radius: 24px;
+}
+
+/* 2.12 MERGE 2048 — Royal Obsidian Espresso & Molten Bullion Gold */
+.m2-root {
+  --ui-cta-top: #fde047; --ui-cta-mid: #eab308; --ui-cta-bot: #ca8a04; --ui-cta-edge: #713f12; --ui-cta-fg: #1c1917; --ui-cta-tshadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  --ui-sec-top: #38322e; --ui-sec-bot: #211d1b; --ui-sec-edge: #0f0d0c; --ui-sec-fg: #fef3c7; --ui-sec-tshadow: 0 1.5px 0 rgba(0, 0, 0, 0.5);
+  --ui-accent-top: #facc15; --ui-accent-bot: #ca8a04; --ui-accent-edge: #713f12; --ui-accent-fg: #1c1917;
+  --ui-hud-top: #332d29; --ui-hud-bot: #1f1b19; --ui-hud-edge: #0d0b0a; --ui-hud-fg: #fde68a;
+  --ui-dock-top: #36302c; --ui-dock-bot: #211d1b; --ui-dock-edge: #0f0d0c; --ui-dock-fg: #fef3c7;
+  --ui-dock-pri-top: #facc15; --ui-dock-pri-bot: #ca8a04; --ui-dock-pri-edge: #713f12; --ui-dock-pri-fg: #1c1917;
+  --ui-modal-top: #2b2522; --ui-modal-bot: #181412; --ui-modal-edge: #0a0807; --ui-modal-fg: #fef9c3; --ui-modal-muted: #d6c5a3;
+  --ui-well-bg: #3b332e; --ui-well-fg: #fef9c3; --ui-well-hi: #854d0e;
+  --ui-banner-top: #eab308; --ui-banner-bot: #a16207; --ui-banner-edge: #5c3603; --ui-banner-fg: #1c1917;
+  --ui-radius: 13px; --ui-cta-radius: 16px; --ui-dock-radius: 13px; --ui-modal-radius: 22px;
+}
+
+/* ==========================================================================
+   3. SHARED BORDERLESS SCULPTED 3D COMPONENTS (Driven by Per-Game Tokens!)
+   ========================================================================== */
+
+/* Primary Play CTAs & Primary Modal Actions */
 :is(
   .bb-play-cta, .br-play-cta, .bp-play-cta, .cc-play-cta, .fc-play-cta,
   .fm-play-cta, .m2-play-cta, .pj-play-cta, .st-play-cta, .tm-play-cta,
@@ -125,18 +410,18 @@
   position: relative;
   border: none !important;
   outline: none !important;
-  border-radius: 20px !important;
-  background: linear-gradient(180deg, #8df23c 0%, #58cc16 48%, #3ba409 100%) !important;
-  color: #ffffff !important;
+  border-radius: var(--ui-cta-radius) !important;
+  background: linear-gradient(180deg, var(--ui-cta-top) 0%, var(--ui-cta-mid) 50%, var(--ui-cta-bot) 100%) !important;
+  color: var(--ui-cta-fg) !important;
   font-family: var(--pg-font-display, 'Fredoka', system-ui, sans-serif) !important;
   font-weight: 800 !important;
   letter-spacing: 0.02em;
-  text-shadow: 0 2.5px 0 #1c5c04, 0 4px 8px rgba(0, 0, 0, 0.28) !important;
+  text-shadow: var(--ui-cta-tshadow) !important;
   box-shadow:
-    0 6px 0 #1f6404,
-    0 12px 24px rgba(10, 32, 6, 0.36),
-    inset 0 3px 1px rgba(255, 255, 255, 0.65),
-    inset 0 -3px 0 rgba(20, 80, 0, 0.22) !important;
+    0 6px 0 var(--ui-cta-edge),
+    0 12px 24px rgba(0, 0, 0, 0.34),
+    inset 0 2.5px 1px rgba(255, 255, 255, 0.56),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.16) !important;
   transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.12s ease !important;
 }
 
@@ -150,70 +435,19 @@
 ):active {
   transform: translateY(4px) !important;
   box-shadow:
-    0 2px 0 #1f6404,
-    0 5px 10px rgba(10, 32, 6, 0.3),
-    inset 0 2px 1px rgba(255, 255, 255, 0.5) !important;
+    0 2px 0 var(--ui-cta-edge),
+    0 5px 10px rgba(0, 0, 0, 0.28),
+    inset 0 2px 1px rgba(255, 255, 255, 0.42) !important;
 }
 
-/* --------------------------------------------------------------------------
-   3. HUB BACK BUTTON & TOP ICON BUTTONS — Carved Ivory-Pearl Supercell Tiles
-   -------------------------------------------------------------------------- */
+/* Hub Back Button, Top Icon Buttons & Home Secondary Tiles */
 :is(
   .bb-hub-btn, .br-hub-btn, .bp-hub-btn, .cc-hub-btn, .fc-hub-btn,
   .fm-hub-btn, .m2-hub-btn, .pj-hub-btn, .st-hub-btn, .tm-hub-btn,
-  .ws-hub-btn, .ws2-hub-btn, .tm-pill-btn, .tm-stat-pill
-) {
-  border: none !important;
-  outline: none !important;
-  background: linear-gradient(180deg, #fffdf8 0%, #ece2cf 100%) !important;
-  color: #382515 !important;
-  font-weight: 900 !important;
-  text-shadow: 0 1px 0 #ffffff !important;
-  box-shadow:
-    0 4px 0 #9e8a6f,
-    0 8px 16px rgba(14, 10, 24, 0.28),
-    inset 0 2px 0 #ffffff !important;
-}
-
-:is(
-  .bb-hub-btn, .br-hub-btn, .bp-hub-btn, .cc-hub-btn, .fc-hub-btn,
-  .fm-hub-btn, .m2-hub-btn, .pj-hub-btn, .st-hub-btn, .tm-hub-btn,
-  .ws-hub-btn, .ws2-hub-btn, .tm-pill-btn
-):active {
-  transform: translateY(3px) !important;
-  box-shadow: 0 1px 0 #9e8a6f, inset 0 1px 0 #ffffff !important;
-}
-
-:is(
+  .ws-hub-btn, .ws2-hub-btn, .tm-pill-btn, .tm-stat-pill,
   .bb-icon-btn, .br-icon-btn, .bp-icon-btn, .cc-icon-btn, .fc-icon-btn,
   .fm-icon-btn, .m2-icon-btn, .pj-icon-btn, .st-icon-btn, .tm-icon-btn,
-  .ws-icon-btn, .ws2-icon-btn
-) {
-  border: none !important;
-  outline: none !important;
-  border-radius: 14px !important;
-  background: linear-gradient(180deg, #fffdf8 0%, #ebe1ce 100%) !important;
-  color: #382515 !important;
-  box-shadow:
-    0 4px 0 #9e8a6f,
-    0 8px 16px rgba(14, 10, 24, 0.26),
-    inset 0 2px 0 #ffffff !important;
-  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
-}
-
-:is(
-  .bb-icon-btn, .br-icon-btn, .bp-icon-btn, .cc-icon-btn, .fc-icon-btn,
-  .fm-icon-btn, .m2-icon-btn, .pj-icon-btn, .st-icon-btn, .tm-icon-btn,
-  .ws-icon-btn, .ws2-icon-btn
-):active {
-  transform: translateY(3px) !important;
-  box-shadow: 0 1px 0 #9e8a6f, inset 0 1px 0 #ffffff !important;
-}
-
-/* --------------------------------------------------------------------------
-   4. HOME SECONDARY BUTTONS & DIFFICULTY PILLS — Carved Ivory & Royal Gold
-   -------------------------------------------------------------------------- */
-:is(
+  .ws-icon-btn, .ws-circle-btn, .ws2-icon-btn,
   .br-sec-btn, .bp-sec-btn, .cc-secondary-btn, .fc-secondary-btn,
   .fm-secondary-btn, .m2-sec-btn, .pj-sec-btn, .st-sec-btn,
   .tm-secondary-btn, .ws2-sec-btn,
@@ -222,24 +456,30 @@
 ) {
   border: none !important;
   outline: none !important;
-  border-radius: 16px !important;
-  background: linear-gradient(180deg, #fffdf7 0%, #ede3cf 100%) !important;
-  color: #382515 !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-sec-top) 0%, var(--ui-sec-bot) 100%) !important;
+  color: var(--ui-sec-fg) !important;
   font-weight: 900 !important;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  text-shadow: var(--ui-sec-tshadow) !important;
   box-shadow:
-    0 5px 0 #9e8a6f,
-    0 10px 18px rgba(14, 10, 24, 0.26),
-    inset 0 2.5px 0 #ffffff !important;
+    0 4px 0 var(--ui-sec-edge),
+    0 8px 18px rgba(0, 0, 0, 0.26),
+    inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
   transition: transform 0.09s ease, box-shadow 0.09s ease !important;
 }
 
 :is(.bb-lobby-tile, .ws-lobby-tile, .tm-lobby-tile) :is(span, .bb-lobby-tile-label, .ws-lobby-tile-label) {
-  color: #382515 !important;
+  color: var(--ui-sec-fg) !important;
   text-shadow: none !important;
 }
 
 :is(
+  .bb-hub-btn, .br-hub-btn, .bp-hub-btn, .cc-hub-btn, .fc-hub-btn,
+  .fm-hub-btn, .m2-hub-btn, .pj-hub-btn, .st-hub-btn, .tm-hub-btn,
+  .ws-hub-btn, .ws2-hub-btn, .tm-pill-btn,
+  .bb-icon-btn, .br-icon-btn, .bp-icon-btn, .cc-icon-btn, .fc-icon-btn,
+  .fm-icon-btn, .m2-icon-btn, .pj-icon-btn, .st-icon-btn, .tm-icon-btn,
+  .ws-icon-btn, .ws-circle-btn, .ws2-icon-btn,
   .br-sec-btn, .bp-sec-btn, .cc-secondary-btn, .fc-secondary-btn,
   .fm-secondary-btn, .m2-sec-btn, .pj-sec-btn, .st-sec-btn,
   .tm-secondary-btn, .ws2-sec-btn,
@@ -247,40 +487,28 @@
   .bb-lobby-tile, .ws-lobby-tile, .tm-lobby-tile
 ):active {
   transform: translateY(3px) !important;
-  box-shadow: 0 2px 0 #9e8a6f, inset 0 1.5px 0 #ffffff !important;
+  box-shadow: 0 1px 0 var(--ui-sec-edge), inset 0 1.5px 0 rgba(255, 255, 255, 0.2) !important;
 }
 
-:is(
-  .bb-diff-pill, .br-diff-pill, .fm-diff-pill, .m2-diff-pill, .st-diff-pill
-) {
+/* Difficulty / Mode Pills */
+:is(.bb-diff-pill, .br-diff-pill, .fm-diff-pill, .m2-diff-pill, .st-diff-pill) {
   border: none !important;
   outline: none !important;
-  border-radius: 15px !important;
-  background: linear-gradient(180deg, #fdf8ee 0%, #e7dac2 100%) !important;
-  color: #3d2817 !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-sec-top) 0%, var(--ui-sec-bot) 100%) !important;
+  color: var(--ui-sec-fg) !important;
   font-weight: 900 !important;
-  box-shadow:
-    0 4px 0 #9c876a,
-    0 8px 16px rgba(14, 10, 24, 0.24),
-    inset 0 2px 0 #ffffff !important;
-  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+  box-shadow: 0 4px 0 var(--ui-sec-edge), inset 0 2px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
-:is(
-  .bb-diff-pill, .br-diff-pill, .fm-diff-pill, .m2-diff-pill, .st-diff-pill
-).is-active {
-  background: linear-gradient(180deg, #ffe352 0%, #ffaa0a 55%, #e57a00 100%) !important;
-  color: #3b1900 !important;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important;
-  box-shadow:
-    0 5px 0 #944800,
-    0 10px 20px rgba(148, 72, 0, 0.35),
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.72) !important;
+:is(.bb-diff-pill, .br-diff-pill, .fm-diff-pill, .m2-diff-pill, .st-diff-pill).is-active {
+  background: linear-gradient(180deg, var(--ui-accent-top) 0%, var(--ui-accent-bot) 100%) !important;
+  color: var(--ui-accent-fg) !important;
+  text-shadow: var(--ui-accent-tshadow) !important;
+  box-shadow: 0 4.5px 0 var(--ui-accent-edge), inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
 }
 
-/* --------------------------------------------------------------------------
-   5. SUBTITLES, KICKERS, PROGRESS CARDS & BADGES — Zero Cheap Outlines!
-   -------------------------------------------------------------------------- */
+/* Subtitles, Kicker Chips & Home Progress Bars */
 :is(
   .bb-logo-sub, .br-sub, .bp-sub, .cc-subtitle, .fc-subtitle,
   .fm-subtitle, .m2-sub, .pj-sub, .st-sub, .tm-sub, .ws-logo-sub, .ws2-sub
@@ -291,7 +519,7 @@
   box-shadow: none !important;
   color: #ffffff !important;
   font-weight: 800 !important;
-  text-shadow: 0 2px 0 rgba(24, 14, 8, 0.75), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.42) !important;
 }
 
 :is(
@@ -301,50 +529,45 @@
 ) {
   border: none !important;
   outline: none !important;
-  background: linear-gradient(180deg, #ffe04d 0%, #f59705 100%) !important;
-  color: #3b1900 !important;
+  background: linear-gradient(180deg, var(--ui-accent-top) 0%, var(--ui-accent-bot) 100%) !important;
+  color: var(--ui-accent-fg) !important;
   font-weight: 900 !important;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important;
-  box-shadow:
-    0 4px 0 #964b00,
-    0 8px 16px rgba(16, 8, 4, 0.28),
-    inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+  text-shadow: var(--ui-accent-tshadow) !important;
+  box-shadow: 0 3.5px 0 var(--ui-accent-edge), 0 8px 16px rgba(0, 0, 0, 0.25), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 :is(.br-edition-badge, .cc-edition-badge, .pj-edition-badge, .st-edition-badge, .pj-3d-badge, .st-3d-badge, .cc-hero-badge, .br-hero-badge, .pj-hero-badge, .st-hero-badge) {
   border: none !important;
-  box-shadow: 0 3.5px 0 rgba(14, 10, 24, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+  background: linear-gradient(180deg, var(--ui-accent-top) 0%, var(--ui-accent-bot) 100%) !important;
+  color: var(--ui-accent-fg) !important;
+  box-shadow: 0 3.5px 0 var(--ui-accent-edge), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
-:is(
-  .br-home-progress, .cc-home-progress, .pj-home-progress
-) {
+:is(.br-home-progress, .cc-home-progress, .pj-home-progress) {
   border: none !important;
-  background: linear-gradient(180deg, #fffdf7 0%, #ede2cc 100%) !important;
-  color: #382515 !important;
-  box-shadow:
-    0 5px 0 #9d886b,
-    0 10px 22px rgba(14, 10, 24, 0.26),
-    inset 0 2px 0 #ffffff !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-sec-top) 0%, var(--ui-sec-bot) 100%) !important;
+  color: var(--ui-sec-fg) !important;
+  box-shadow: 0 5px 0 var(--ui-sec-edge), 0 10px 22px rgba(0, 0, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.24) !important;
 }
 
-:is(
-  .br-home-progress, .cc-home-progress, .pj-home-progress
-) :is(span, strong, div, p) {
-  color: #382515 !important;
+:is(.br-home-progress, .cc-home-progress, .pj-home-progress) :is(span, strong, div, p) {
+  color: var(--ui-sec-fg) !important;
   text-shadow: none !important;
 }
 
-:is(
-  .br-home-progress, .cc-home-progress, .pj-home-progress
-) :is(.br-progress-track, .cc-progress-track, .pj-progress-track) {
+:is(.br-home-progress, .cc-home-progress, .pj-home-progress) :is(.br-progress-track, .cc-progress-track, .pj-progress-track) {
   border: none !important;
-  background: #d8cab0 !important;
-  box-shadow: inset 0 2px 4px rgba(56, 37, 21, 0.26) !important;
+  background: rgba(0, 0, 0, 0.22) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.26) !important;
+}
+
+:is(.br-progress-fill, .cc-progress-fill, .pj-progress-fill) {
+  background: linear-gradient(90deg, var(--ui-cta-top) 0%, var(--ui-cta-bot) 100%) !important;
 }
 
 /* --------------------------------------------------------------------------
-   6. GAMEPLAY HUD PILLS, GOALS BAR & BOTTOM DOCK — Sculpted Borderless 3D!
+   4. GAMEPLAY HUD PILLS, GOALS BAR & HARMONIZED 2-TONE BOTTOM DOCK!
    -------------------------------------------------------------------------- */
 :is(
   .cc-moves-pill, .cc-level-pill, .cc-score-pill,
@@ -354,20 +577,53 @@
 ) {
   border: none !important;
   outline: none !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-hud-top) 0%, var(--ui-hud-bot) 100%) !important;
+  color: var(--ui-hud-fg) !important;
   box-shadow:
-    0 4px 0 rgba(18, 12, 32, 0.45),
+    0 4px 0 var(--ui-hud-edge),
     0 8px 16px rgba(0, 0, 0, 0.22),
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.16) !important;
+    inset 0 2px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.14) !important;
+}
+
+:is(
+  .cc-moves-pill, .cc-level-pill, .cc-score-pill,
+  .br-stat, .bp-stat-box, .fc-level-pill, .fc-hud-center, .fm-score-box, .fm-next-box,
+  .m2-score-box, .pj-lvl-pill, .st-stat, .tm-level-pill, .tm-hud-pill, .tm-stat,
+  .ws-level-pill, .ws-currency-pill, .ws2-lvl-pill, .bb-score-box, .bb-score-center
+) :is(span, strong, small, div) {
+  color: var(--ui-hud-fg) !important;
+}
+
+/* Give Moves/Primary Stat Pill subtle signature accent differentiation! */
+:is(.cc-moves-pill, .cc-score-pill, .br-stat:first-child, .m2-score-box:first-child) {
+  background: linear-gradient(180deg, var(--ui-dock-pri-top) 0%, var(--ui-dock-pri-bot) 100%) !important;
+  color: var(--ui-dock-pri-fg) !important;
+  box-shadow: 0 4px 0 var(--ui-dock-pri-edge), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+:is(.cc-moves-pill, .cc-score-pill, .br-stat:first-child, .m2-score-box:first-child) :is(span, strong, small, div) {
+  color: var(--ui-dock-pri-fg) !important;
 }
 
 :is(.cc-goals-bar, .br-fever-bar, .fm-evo-bar) {
   border: none !important;
   outline: none !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-modal-top) 0%, var(--ui-modal-bot) 100%) !important;
+  color: var(--ui-modal-fg) !important;
   box-shadow:
-    0 5px 0 rgba(24, 16, 44, 0.32),
-    0 10px 20px rgba(0, 0, 0, 0.22),
-    inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+    0 5px 0 var(--ui-modal-edge),
+    0 10px 20px rgba(0, 0, 0, 0.24),
+    inset 0 2px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+.cc-goal-pill {
+  border: none !important;
+  background: var(--ui-well-bg) !important;
+  color: var(--ui-well-fg) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.16) !important;
 }
 
 .br-fever-track,
@@ -376,48 +632,39 @@
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.42) !important;
 }
 
-.fm-evo-bar {
-  background: linear-gradient(180deg, rgba(255, 253, 248, 0.94) 0%, rgba(241, 230, 206, 0.94) 100%) !important;
-}
-
-/* Borderless Clash Toasts across all games */
-:is(.cc-toast, .fm-toast, .fc-toast, .br-toast, .bp-toast, .pj-toast, .ws-toast, .bb-toast, .tm-toast, .ws2-toast) {
-  border: none !important;
-  background: linear-gradient(180deg, #3c2614 0%, #24160a 100%) !important;
-  color: #fff8e7 !important;
-  font-weight: 800 !important;
-  box-shadow: 0 5px 0 #140b04, 0 12px 24px rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.18) !important;
-}
-
-:is(.cc-goal-pill) {
-  border: none !important;
-  background: #ede4d2 !important;
-  color: #362212 !important;
-  box-shadow: inset 0 2px 4px rgba(56, 37, 21, 0.14), 0 1px 0 #ffffff !important;
-}
-
-.cc-root[data-dark='1'] .cc-goal-pill {
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28) !important;
-}
-
+/* Harmonized 2-Tone Bottom Gameplay Dock Buttons (Eliminates clashing rainbow colors!) */
 :is(
   .br-dock-btn, .bp-dock-btn, .cc-dock-btn, .fc-dock-btn, .fm-dock-btn,
   .m2-dock-btn, .pj-dock-btn, .tm-dock-btn, .ws-dock-btn, .ws2-dock-btn
 ) {
   border: none !important;
   outline: none !important;
-  border-radius: 18px !important;
-  color: #ffffff !important;
+  border-radius: var(--ui-dock-radius) !important;
+  background: linear-gradient(180deg, var(--ui-dock-top) 0%, var(--ui-dock-bot) 100%) !important;
+  color: var(--ui-dock-fg) !important;
   font-weight: 900 !important;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.36) !important;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.25) !important;
   box-shadow:
-    0 5px 0 rgba(16, 10, 32, 0.44),
+    0 5px 0 var(--ui-dock-edge),
     0 10px 18px rgba(0, 0, 0, 0.26),
-    inset 0 3px 1px rgba(255, 255, 255, 0.52),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.18) !important;
+    inset 0 2.5px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.14) !important;
   transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+}
+
+/* First / Hero action button in each game's dock gets the game's signature primary accent! */
+:is(
+  .cc-dock-hammer, .br-dock-btn:first-child, .bp-dock-btn:first-child,
+  .fc-dock-btn:first-child, .fm-dock-btn:first-child, .m2-dock-btn:first-child,
+  .pj-dock-btn:first-child, .tm-dock-btn:first-child, .ws-dock-btn:first-child, .ws2-dock-btn:first-child
+) {
+  background: linear-gradient(180deg, var(--ui-dock-pri-top) 0%, var(--ui-dock-pri-bot) 100%) !important;
+  color: var(--ui-dock-pri-fg) !important;
+  box-shadow:
+    0 5px 0 var(--ui-dock-pri-edge),
+    0 10px 18px rgba(0, 0, 0, 0.28),
+    inset 0 2.5px 1px rgba(255, 255, 255, 0.48),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.14) !important;
 }
 
 :is(
@@ -425,19 +672,23 @@
   .m2-dock-btn, .pj-dock-btn, .tm-dock-btn, .ws-dock-btn, .ws2-dock-btn
 ):active {
   transform: translateY(3px) !important;
-  box-shadow:
-    0 2px 0 rgba(16, 10, 32, 0.44),
-    inset 0 2px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: 0 2px 0 var(--ui-dock-edge), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
 }
 
-:is(
-  .cc-corner-badge, .fm-corner-badge, .br-badge, .pj-badge
-) {
+:is(.cc-corner-badge, .fm-corner-badge, .br-badge, .pj-badge) {
   border: none !important;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32), inset 0 1.5px 0 rgba(255, 255, 255, 0.55) !important;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32), inset 0 1.5px 0 rgba(255, 255, 255, 0.52) !important;
 }
 
-/* Remove harsh thin frame borders on preview/hero badges */
+:is(.cc-toast, .fm-toast, .fc-toast, .br-toast, .bp-toast, .pj-toast, .ws-toast, .bb-toast, .tm-toast, .ws2-toast) {
+  border: none !important;
+  background: linear-gradient(180deg, var(--ui-hud-top) 0%, var(--ui-hud-bot) 100%) !important;
+  color: var(--ui-hud-fg) !important;
+  font-weight: 800 !important;
+  box-shadow: 0 5px 0 var(--ui-hud-edge), 0 12px 24px rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Home Hero Showcase Medallions matching each game's theme! */
 :is(
   .cc-preview-canvas, .fm-logo-badge, .bp-logo-badge, .bp-logo,
   .fc-logo-badge, .m2-logo-badge, .m2-logo, .ws2-logo-badge, .ws2-logo,
@@ -445,94 +696,82 @@
 ) {
   border: none !important;
   outline: none !important;
+  background: linear-gradient(180deg, var(--ui-sec-top) 0%, var(--ui-sec-bot) 100%) !important;
   box-shadow:
-    0 6px 0 #9d886b,
-    0 14px 28px rgba(14, 10, 24, 0.32),
-    inset 0 2.5px 0 #ffffff !important;
+    0 6px 0 var(--ui-sec-edge),
+    0 14px 28px rgba(0, 0, 0, 0.34),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.28) !important;
 }
 
-/* Warm sunlit carved pearl backdrops for Fruit Merge, Tile Match & Word Swipe hero showcases */
-.fm-logo-badge,
-.tm-hero-tiles,
-.tm-root.tm-dark .tm-hero-tiles,
-.ws2-logo {
-  background: linear-gradient(180deg, #fffdf8 0%, #f1e5cd 100%) !important;
-}
-
-/* Merge 2048: sculpted 3D recessed stone board cells & borderless porcelain/jewel tiles */
+/* Merge 2048 & Word Swipe game-specific tactile board accents */
 .m2-cell {
   border: none !important;
-  background: linear-gradient(180deg, rgba(10, 14, 38, 0.62) 0%, rgba(28, 36, 78, 0.48) 100%) !important;
-  box-shadow: inset 0 4px 8px rgba(4, 6, 22, 0.48), 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  background: linear-gradient(180deg, rgba(16, 13, 12, 0.68) 0%, rgba(44, 37, 32, 0.56) 100%) !important;
+  box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(250, 204, 21, 0.12) !important;
 }
 
 .m2-tile {
   border: none !important;
 }
 
-/* Word Swipe: 3D sculpted porcelain wheel letter discs */
 .ws2-wheel-node {
   border: none !important;
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+  color: #ffffff !important;
   box-shadow:
-    0 5px 0 #1d4ed8,
-    0 10px 18px rgba(15, 23, 42, 0.28),
-    inset 0 3px 0 rgba(255, 255, 255, 0.9) !important;
+    0 5px 0 #0b4723,
+    0 10px 18px rgba(10, 32, 18, 0.32),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 .ws2-wheel-node.is-picked {
   transform: translate(-50%, -50%) scale(1.12) !important;
-  background: linear-gradient(180deg, #ffe24d 0%, #f59e0b 100%) !important;
-  color: #3b1900 !important;
+  background: linear-gradient(180deg, #fde047 0%, #d97706 100%) !important;
+  color: #2b1400 !important;
   box-shadow:
-    0 4px 0 #944800,
-    0 0 18px rgba(255, 200, 0, 0.65),
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.8) !important;
+    0 4px 0 #78350f,
+    0 0 18px rgba(250, 204, 21, 0.65),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.72) !important;
 }
 
-/* Word Swipe: borderless sunlit carved Clash parchment rack & wheel */
 .ws2-words,
 .ws2-wheel-wrap,
 .ws2-preview:not(:empty) {
   border: none !important;
-  background: linear-gradient(180deg, rgba(255, 252, 244, 0.94) 0%, rgba(238, 226, 200, 0.94) 100%) !important;
-  color: #362212 !important;
+  background: linear-gradient(180deg, rgba(254, 252, 242, 0.95) 0%, rgba(240, 229, 198, 0.95) 100%) !important;
+  color: #14532d !important;
   box-shadow:
-    0 8px 0 #947e5e,
-    0 18px 34px rgba(14, 10, 24, 0.3),
+    0 8px 0 #8a7548,
+    0 18px 34px rgba(10, 28, 16, 0.34),
     inset 0 3px 0 #ffffff !important;
 }
 
 .ws2-letter-slot:not(.is-found) {
   border: none !important;
-  background: #dfd0b3 !important;
-  box-shadow: inset 0 3px 5px rgba(56, 37, 21, 0.2), 0 1px 0 #ffffff !important;
+  background: #e3d6b1 !important;
+  box-shadow: inset 0 3px 5px rgba(20, 83, 45, 0.16), 0 1px 0 #ffffff !important;
 }
 
-/* Supercell Royal-Gold Revive / Bonus Action Buttons */
 :is(.bb-btn-revive, .st-btn-revive, .tm-btn-revive) {
   border: none !important;
   outline: none !important;
-  border-radius: 18px !important;
-  background: linear-gradient(180deg, #ffe24e 0%, #ffa808 55%, #e57a00 100%) !important;
-  color: #3b1900 !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-accent-top) 0%, var(--ui-accent-bot) 100%) !important;
+  color: var(--ui-accent-fg) !important;
   font-weight: 900 !important;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) !important;
-  box-shadow:
-    0 5px 0 #944800,
-    0 10px 20px rgba(148, 72, 0, 0.32),
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 5px 0 var(--ui-accent-edge), inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
 }
 
 /* --------------------------------------------------------------------------
-   7. CLASH OF CLANS CARVED PARCHMENT MODALS, MENUS & SCORE CARDS!!
+   5. BESPOKE PER-GAME MODALS, MENUS & VICTORY / SCORE CARDS!
    -------------------------------------------------------------------------- */
 :is(
   .bb-modal-backdrop, .bb-overlay, .br-modal-backdrop, .bp-modal-backdrop, .cc-modal-backdrop,
   .fc-modal-backdrop, .fm-modal-backdrop, .m2-modal-backdrop, .pj-modal-backdrop,
   .st-modal-backdrop, .tm-modal-backdrop, .tm-overlay, .ws-modal-backdrop, .ws2-modal-backdrop
 ) {
-  background: rgba(12, 10, 24, 0.68) !important;
-  backdrop-filter: blur(7px) !important;
+  background: rgba(8, 10, 22, 0.72) !important;
+  backdrop-filter: blur(8px) !important;
 }
 
 :is(
@@ -541,14 +780,14 @@
 ) {
   border: none !important;
   outline: none !important;
-  border-radius: 28px !important;
-  background: linear-gradient(180deg, #fcf7ec 0%, #efe3cb 100%) !important;
-  color: #362212 !important;
+  border-radius: var(--ui-modal-radius) !important;
+  background: linear-gradient(180deg, var(--ui-modal-top) 0%, var(--ui-modal-bot) 100%) !important;
+  color: var(--ui-modal-fg) !important;
   box-shadow:
-    0 9px 0 #8f7758,
-    0 26px 56px rgba(8, 6, 20, 0.58),
-    inset 0 3px 0 #ffffff,
-    inset 0 -3px 0 rgba(143, 119, 88, 0.25) !important;
+    0 9px 0 var(--ui-modal-edge),
+    0 26px 56px rgba(4, 6, 18, 0.62),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.16) !important;
   animation: clash-modal-pop 0.24s cubic-bezier(0.22, 1.38, 0.36, 1) both !important;
 }
 
@@ -563,25 +802,23 @@
   }
 }
 
-/* Modal titles & copy inside warm parchment cards */
 :is(
   .bb-modal-title, .bb-card-title, .br-modal-title, .bp-modal-title, .cc-modal-title,
   .fc-modal-title, .fm-modal-title, .m2-modal-title, .pj-modal-title,
   .st-modal-title, .tm-modal-title, .ws-modal-title, .ws2-modal-title
 ) {
-  color: #362212 !important;
-  text-shadow: 0 1px 0 #ffffff !important;
+  color: var(--ui-modal-fg) !important;
+  text-shadow: none !important;
 }
 
 :is(
   .bb-modal, .bb-card, .br-modal, .bp-modal, .cc-modal, .fc-modal, .fm-modal,
   .m2-modal, .pj-modal, .st-modal, .tm-modal, .tm-card, .ws-modal, .ws2-modal
 ) :is(p, li, label, h3, h4, .cc-slider-label, .fm-slider-label, .fc-slider-label, .br-slider-label, .pj-slider-label, .cc-theme-meta strong, .cc-theme-meta span, .fm-theme-meta strong, .fm-theme-meta span, .bb-theme-name, .tm-theme-name, .ws-theme-name) {
-  color: #422c18 !important;
+  color: var(--ui-modal-muted) !important;
   text-shadow: none !important;
 }
 
-/* Clash of Clans Glossy Red Square Close Button */
 :is(
   .bb-modal-close, .br-close, .bp-close, .cc-close-btn, .fc-close-btn,
   .fm-close-btn, .m2-close, .pj-close, .st-close, .tm-close-btn,
@@ -593,10 +830,9 @@
   color: #ffffff !important;
   font-weight: 900 !important;
   text-shadow: 0 1.5px 0 #7a0912 !important;
-  box-shadow: 0 3.5px 0 #7d0b14, inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 3.5px 0 #7d0b14, inset 0 2px 0 rgba(255, 255, 255, 0.48) !important;
 }
 
-/* Secondary / Cancel / Home buttons inside Modals — Supercell Sky Blue / Stone */
 :is(
   .bb-btn-secondary, .br-btn-sec, .bp-btn-sec, .cc-btn-secondary, .fc-btn-secondary,
   .fm-btn-secondary, .m2-btn-sec, .pj-btn-sec, .st-btn-sec, .tm-btn-secondary,
@@ -604,15 +840,12 @@
 ) {
   border: none !important;
   outline: none !important;
-  border-radius: 16px !important;
-  background: linear-gradient(180deg, #52c6ff 0%, #1682e8 100%) !important;
-  color: #ffffff !important;
+  border-radius: var(--ui-radius) !important;
+  background: linear-gradient(180deg, var(--ui-sec-top) 0%, var(--ui-sec-bot) 100%) !important;
+  color: var(--ui-sec-fg) !important;
   font-weight: 900 !important;
-  text-shadow: 0 2px 0 #0a498c !important;
-  box-shadow:
-    0 5px 0 #0a4e94,
-    0 8px 16px rgba(10, 78, 148, 0.25),
-    inset 0 2.5px 0 rgba(255, 255, 255, 0.52) !important;
+  text-shadow: var(--ui-sec-tshadow) !important;
+  box-shadow: 0 4.5px 0 var(--ui-sec-edge), inset 0 2px 0 rgba(255, 255, 255, 0.25) !important;
 }
 
 :is(
@@ -621,10 +854,10 @@
   .ws-btn-secondary, .ws2-btn-sec
 ):active {
   transform: translateY(3px) !important;
-  box-shadow: 0 2px 0 #0a4e94, inset 0 1.5px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow: 0 1.5px 0 var(--ui-sec-edge) !important;
 }
 
-/* Victory / Score Card Hero Banner Ribbons (Clash of Clans Battle Victory!) */
+/* Tailored Per-Game Victory / Score Card Hero Banners */
 :is(
   .cc-win-hero, .br-go-hero, .bp-go-hero, .bp-modal-hero, .fc-win-hero, .fm-go-hero,
   .m2-go-hero, .pj-win-hero, .pj-win-header, .st-go-hero, .st-score-showcase,
@@ -632,9 +865,9 @@
 ) {
   border: none !important;
   border-bottom: none !important;
-  background: linear-gradient(180deg, #3fb4ff 0%, #156de0 100%) !important;
-  color: #ffffff !important;
-  box-shadow: 0 5px 0 #0b4494, inset 0 3px 0 rgba(255, 255, 255, 0.45) !important;
+  background: linear-gradient(180deg, var(--ui-banner-top) 0%, var(--ui-banner-bot) 100%) !important;
+  color: var(--ui-banner-fg) !important;
+  box-shadow: 0 5px 0 var(--ui-banner-edge), inset 0 2.5px 0 rgba(255, 255, 255, 0.36) !important;
 }
 
 :is(
@@ -642,30 +875,21 @@
   .m2-go-hero, .pj-win-hero, .pj-win-header, .st-go-hero, .st-score-showcase,
   .tm-win-hero, .tm-res-hero, .bb-go-banner, .ws-win-hero, .ws2-win-hero
 ) :is(h2, h3, p, span, strong, div) {
-  color: #ffffff !important;
-  text-shadow: 0 2px 0 rgba(12, 34, 82, 0.48) !important;
+  color: var(--ui-banner-fg) !important;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.25) !important;
 }
 
-:is(
-  .cc-win-hero, .br-go-hero, .bp-go-hero, .bp-modal-hero.is-win, .fc-win-hero, .fm-go-hero,
-  .m2-go-hero, .pj-win-hero, .pj-win-header, .st-go-hero, .tm-win-hero, .tm-res-hero.is-win, .ws-win-hero, .ws2-win-hero
-).is-best,
-:is(.cc-win-hero, .bp-modal-hero.is-win, .fc-win-hero, .pj-win-hero, .pj-win-header, .tm-win-hero, .tm-res-hero.is-win, .ws-win-hero, .ws2-win-hero) {
-  background: linear-gradient(180deg, #ffd83d 0%, #f58c00 100%) !important;
-  box-shadow: 0 5px 0 #9c5000, inset 0 3px 0 rgba(255, 255, 255, 0.62) !important;
-}
-
-/* Recessed Stone/Tan Stat Wells inside Score Cards! */
+/* Recessed Stat Wells inside Score Cards */
 :is(
   .fm-over-card, .br-stat-tile, .bp-over-card, .cc-stat-card, .cc-stat-tile,
   .m2-over-card, .pj-stat-card, .pj-stat-tile, .st-over-card, .st-stat-tile,
   .tm-stat-card, .fc-stat-card, .fc-ws, .ws2-stat-card, .bb-score-grid .bb-score-box
 ) {
   border: none !important;
-  border-radius: 16px !important;
-  background: #e4d6bb !important;
-  color: #362212 !important;
-  box-shadow: inset 0 3px 6px rgba(68, 44, 16, 0.18), 0 1px 0 #ffffff !important;
+  border-radius: var(--ui-radius) !important;
+  background: var(--ui-well-bg) !important;
+  color: var(--ui-well-fg) !important;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.2) !important;
 }
 
 :is(
@@ -673,11 +897,8 @@
   .m2-over-card, .pj-stat-card, .pj-stat-tile, .st-over-card, .st-stat-tile,
   .tm-stat-card, .fc-stat-card, .fc-ws, .ws2-stat-card, .bb-score-grid .bb-score-box
 ).is-gold,
-:is(
-  .fm-over-card, .br-stat-tile, .bb-score-grid .bb-score-box
-).is-best {
-  background: linear-gradient(180deg, #fff1b8 0%, #f7d372 100%) !important;
-  box-shadow: inset 0 2px 4px rgba(138, 72, 0, 0.16), 0 1px 0 #ffffff !important;
+:is(.fm-over-card, .br-stat-tile, .bb-score-grid .bb-score-box).is-best {
+  background: var(--ui-well-hi) !important;
 }
 
 :is(
@@ -685,57 +906,45 @@
   .m2-over-card, .pj-stat-card, .pj-stat-tile, .st-over-card, .st-stat-tile,
   .tm-stat-card, .fc-stat-card, .fc-ws, .ws2-stat-card, .bb-score-grid .bb-score-box
 ) :is(span, strong, div) {
-  color: #362212 !important;
+  color: var(--ui-well-fg) !important;
   text-shadow: none !important;
 }
 
-/* Theme picker & Level grid buttons inside parchment modals */
+/* Theme Picker & Level Grid Tiles inside Modals */
 :is(
   .cc-theme-opt, .fm-theme-opt, .br-theme-opt, .bp-theme-opt, .fc-theme-opt,
   .m2-theme-opt, .pj-theme-opt, .st-theme-opt, .tm-theme-opt, .ws-theme-opt, .ws2-theme-opt,
-  .bb-theme-card, .tm-theme-card, .ws-theme-card, .ws-theme-preview-box, .bb-howto-item, .ws-howto-item
+  .bb-theme-card, .tm-theme-card, .ws-theme-card, .ws-theme-preview-box, .bb-howto-item, .ws-howto-item,
+  .cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell
 ) {
   border: none !important;
-  border-radius: 16px !important;
-  background: #e7dbc3 !important;
-  color: #362212 !important;
-  box-shadow: 0 3px 0 #b8a382, inset 0 1.5px 0 rgba(255, 255, 255, 0.72) !important;
+  border-radius: var(--ui-radius) !important;
+  background: var(--ui-well-bg) !important;
+  color: var(--ui-well-fg) !important;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25), inset 0 1.5px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
 :is(
   .cc-theme-opt, .fm-theme-opt, .br-theme-opt, .bp-theme-opt, .fc-theme-opt,
   .m2-theme-opt, .pj-theme-opt, .st-theme-opt, .tm-theme-opt, .ws-theme-opt, .ws2-theme-opt,
-  .bb-theme-card, .tm-theme-card, .ws-theme-card
-):is(.active, .is-active, .is-selected) {
-  background: linear-gradient(180deg, #ffe252 0%, #f79d0a 100%) !important;
-  color: #381800 !important;
-  box-shadow: 0 4px 0 #995000, inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+  .bb-theme-card, .tm-theme-card, .ws-theme-card,
+  .cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell
+):is(.active, .is-active, .is-selected, .cleared) {
+  background: linear-gradient(180deg, var(--ui-cta-top) 0%, var(--ui-cta-bot) 100%) !important;
+  color: var(--ui-cta-fg) !important;
+  text-shadow: var(--ui-cta-tshadow) !important;
+  box-shadow: 0 3.5px 0 var(--ui-cta-edge), inset 0 2px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
-:is(.cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell) {
-  border: none !important;
-  background: #e5d8bf !important;
-  color: #362212 !important;
-  box-shadow: 0 3px 0 #b49f7e, inset 0 1.5px 0 rgba(255, 255, 255, 0.7) !important;
-}
-
-:is(.cc-lvl-cell, .pj-lvl-cell, .bp-lvl-cell, .fc-lvl-cell, .tm-lvl-cell, .ws-lvl-cell, .ws2-lvl-cell):is(.cleared, .is-active) {
-  background: linear-gradient(180deg, #86ef3c 0%, #44b50c 100%) !important;
-  color: #ffffff !important;
-  text-shadow: 0 1.5px 0 #1f6404 !important;
-  box-shadow: 0 3px 0 #1f6404, inset 0 2px 0 rgba(255, 255, 255, 0.55) !important;
-}
-
-/* Remove thin neon outline around game board frames & canvases — replace with clean carved depth! */
+/* Clean Borderless Game Canvases */
 :is(.br-stage, .br-canvas, .bb-board-shell, .bb-canvas, .fc-board-frame, .m2-board, .bp-canvas, .fm-canvas) {
   border: none !important;
   outline: none !important;
   box-shadow:
-    0 10px 0 rgba(16, 12, 34, 0.34),
-    0 22px 44px rgba(8, 6, 20, 0.38) !important;
+    0 10px 0 rgba(8, 10, 24, 0.36),
+    0 22px 44px rgba(4, 6, 18, 0.42) !important;
 }
 
-/* Critter Crush uses custom non-square shaped boards — keep canvas container 100% borderless & transparent! */
 .cc-canvas {
   border: none !important;
   outline: none !important;
@@ -745,5 +954,5 @@
 
 .fc-board-frame {
   padding: 6px !important;
-  background: linear-gradient(180deg, #1b224b 0%, #0d102a 100%) !important;
+  background: linear-gradient(180deg, #1b2840 0%, #0b1120 100%) !important;
 }

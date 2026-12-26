@@ -28,9 +28,9 @@ const DIFFICULTIES: readonly DiffSpec[] = [
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swatches: string[] }[] = [
-  { id: 'warm-cream', name: 'Royal Vault', palette: 'sunny', bgImage: 'models/merge-2048/bg.jpg', swatches: ['#ffd400', '#00c6ff', '#a33bff'] },
-  { id: 'pastel-pop', name: 'Sugar Kingdom', palette: 'pastel', bgImage: 'models/critter-crush/bg_candy.jpg', swatches: ['#ff2ba6', '#ffd400', '#a33bff'] },
-  { id: 'neon-dark', name: 'Cosmic Prism', palette: 'neon', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#00d8ff', '#a33bff', '#ff2ba6'] },
+  { id: 'warm-cream', name: 'Golden Vault', palette: 'sunny', bgImage: 'models/merge-2048/bg.jpg', swatches: ['#eab308', '#78350f', '#1c1917'] },
+  { id: 'pastel-pop', name: 'Rose Bullion', palette: 'pastel', bgImage: '', swatches: ['#f472b6', '#fbbf24', '#3b0764'] },
+  { id: 'neon-dark', name: 'Obsidian Mint', palette: 'neon', bgImage: '', swatches: ['#22d3ee', '#eab308', '#090d1f'] },
 ];
 
 interface TileMoveAnim {
@@ -108,7 +108,7 @@ export class Merge2048Engine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'sunny';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'funky');
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'vault');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'm2-root';

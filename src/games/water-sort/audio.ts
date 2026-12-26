@@ -49,20 +49,20 @@ export class WaterSortAudio {
   private readonly getSfxVolume: () => number;
   private readonly getBgmVolume: () => number;
 
-  // Warm aesthetic sunset/spa progression: Fmaj7 -> Em7 -> Dm9 -> Cmaj9
+  // 92 BPM Aquatic Crystal Glass-Harp & Liquid Marimba (Ab Lydian: Abmaj7#11 -> Bb/Ab -> Gm7 -> Cm9)
   private static readonly BGM_CHORDS: readonly (readonly number[])[] = [
-    [174.61, 220.0, 261.63, 329.63], // Fmaj7 (F3 A3 C4 E4)
-    [164.81, 196.0, 246.94, 293.66], // Em7   (E3 G3 B3 D4)
-    [146.83, 220.0, 261.63, 329.63], // Dm9   (D3 A3 C4 E4)
-    [130.81, 196.0, 246.94, 293.66], // Cmaj9 (C3 G3 B3 D4)
+    [207.65, 261.63, 311.13, 392.0], // Abmaj7
+    [207.65, 233.08, 293.66, 349.23], // Bb/Ab Lydian lift
+    [196.0, 233.08, 293.66, 349.23], // Gm7
+    [130.81, 196.0, 233.08, 293.66], // Cm9
   ];
 
-  // Gentle Rhodes/felt-piano top melody (8 steps per chord = 32-step loop)
+  // Shimmering crystal glass-harp & water-droplet top melody (32-step loop)
   private static readonly BGM_MELODY: readonly (number | null)[] = [
-    523.25, null, 659.25, null, 587.33, null, 440.0, null,
-    493.88, null, 587.33, null, 493.88, null, 392.0, null,
-    523.25, null, 440.0, null, 587.33, null, 523.25, null,
-    493.88, null, 440.0, null, 392.0, null, null, null,
+    622.25, null, 783.99, null, 698.46, null, 830.61, null,
+    783.99, null, 698.46, 587.33, null, 622.25, null, null,
+    587.33, null, 698.46, null, 783.99, null, 622.25, null,
+    523.25, null, 587.33, null, 622.25, null, null, null,
   ];
 
   constructor(
@@ -167,7 +167,7 @@ export class WaterSortAudio {
 
   private ensureBgmLoop(): void {
     if (this.disposed || this.bgmTimerId !== null) return;
-    const stepMs = 315; // Sparkling rhythmic alchemy Rhodes & harp pulse
+    const stepMs = 326; // 92 BPM Aquatic Crystal Glass-Harp & Liquid Alchemy Pulse
     this.bgmTimerId = window.setInterval(() => {
       if (this.disposed || !this.canPlayBgm()) return;
       const ctx = this.ctx;

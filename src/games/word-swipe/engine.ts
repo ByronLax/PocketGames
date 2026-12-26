@@ -12,9 +12,9 @@ type ModalMode = 'none' | 'levels' | 'themes' | 'settings' | 'how' | 'win';
 const STORAGE_KEY = 'pocketgames.word-swipe.v1';
 
 const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swatches: string[] }[] = [
-  { id: 'meadow', name: 'Rainbow Valley', palette: 'sunny', bgImage: 'models/critter-crush/bg_farm.jpg', swatches: ['#00e676', '#ffd400', '#00c6ff'] },
-  { id: 'sunset', name: 'Tropical Sunset', palette: 'pastel', bgImage: 'models/fruit-merge/bg.jpg', swatches: ['#ff2ba6', '#ff8800', '#ffd400'] },
-  { id: 'starlight', name: 'Starlight Galaxy', palette: 'neon', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#00d8ff', '#a33bff', '#ff2ba6'] },
+  { id: 'meadow', name: 'Storybook Glen', palette: 'sunny', bgImage: 'models/word-swipe/bg.jpg', swatches: ['#166534', '#d97706', '#fef3c7'] },
+  { id: 'sunset', name: 'Autumn Library', palette: 'pastel', bgImage: '', swatches: ['#9a3412', '#f59e0b', '#fef3c7'] },
+  { id: 'starlight', name: 'Midnight Study', palette: 'neon', bgImage: '', swatches: ['#1e3a5f', '#eab308', '#e0f2fe'] },
 ];
 
 interface SaveData {
@@ -67,7 +67,7 @@ export class WordSwipeEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'sunny';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'dreamy');
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'storybook');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'ws2-root';

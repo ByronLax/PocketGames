@@ -137,9 +137,9 @@ interface SaveData {
 const STORAGE_KEY = 'pocketgames.fruit-merge.v1';
 
 const THEMES: { id: ThemeId; name: string; bgImage: string; swatches: string[] }[] = [
-  { id: 'sunny-picnic', name: 'Tropical Paradise', bgImage: 'models/fruit-merge/bg.jpg', swatches: ['#ffd400', '#ff6d00', '#00e676'] },
-  { id: 'berry-cream', name: 'Candy Orchard', bgImage: 'models/critter-crush/bg_candy.jpg', swatches: ['#ff2ba6', '#a33bff', '#ffd400'] },
-  { id: 'midnight-neon', name: 'Cosmic Juice', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#a33bff', '#ff2454', '#00d8ff'] },
+  { id: 'sunny-picnic', name: 'Sunburst Orchard', bgImage: 'models/fruit-merge/bg.jpg', swatches: ['#ea580c', '#16a34a', '#fef3c7'] },
+  { id: 'berry-cream', name: 'Berry Harvest', bgImage: '', swatches: ['#db2777', '#f59e0b', '#fdf2f8'] },
+  { id: 'midnight-neon', name: 'Twilight Citrus', bgImage: '', swatches: ['#d97706', '#059669', '#1c1917'] },
 ];
 
 const SVG_BACK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`;

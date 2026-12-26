@@ -23,9 +23,9 @@ interface SaveData {
 const STORAGE_KEY = 'pocketgames.flow-connect.v1';
 
 const THEMES: { id: ThemeId; name: string; bgImage: string; swatches: string[] }[] = [
-  { id: 'neon-arcade', name: 'Neon Conduit', bgImage: 'models/flow-connect/bg.jpg', swatches: ['#00d8ff', '#ff2ba6', '#ffd900'] },
-  { id: 'pastel-candy', name: 'Candy Prism', bgImage: 'models/critter-crush/bg_candy.jpg', swatches: ['#ff2ba6', '#a33bff', '#00d8ff'] },
-  { id: 'mint-meadow', name: 'Aqua Reef', bgImage: 'models/critter-crush/bg_ocean.jpg', swatches: ['#00f5d4', '#00c6ff', '#ffd900'] },
+  { id: 'neon-arcade', name: 'Circuit Midnight', bgImage: 'models/flow-connect/bg.jpg', swatches: ['#10b981', '#06b6d4', '#0f172a'] },
+  { id: 'pastel-candy', name: 'Laser Magenta', bgImage: '', swatches: ['#ec4899', '#8b5cf6', '#1e1b4b'] },
+  { id: 'mint-meadow', name: 'Cyber Mint', bgImage: '', swatches: ['#14b8a6', '#22d3ee', '#042f2e'] },
 ];
 
 interface FlowRing {

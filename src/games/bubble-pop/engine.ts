@@ -43,9 +43,9 @@ const COLORS: BubbleColorSpec[] = [
 ];
 
 const THEMES: { id: ThemeId; name: string; palette: string; bgImage: string; swatches: string[] }[] = [
-  { id: 'sky-pop', name: 'Fairy Lagoon', palette: 'pastel', bgImage: 'models/bubble-pop/bg.jpg', swatches: ['#00e5ff', '#ff2ba6', '#ffd400'] },
-  { id: 'ocean-bubble', name: 'Coral Reef', palette: 'ocean', bgImage: 'models/critter-crush/bg_ocean.jpg', swatches: ['#00c6ff', '#00f5d4', '#ffd400'] },
-  { id: 'star-night', name: 'Cosmic Galaxy', palette: 'neon', bgImage: 'models/critter-crush/bg_cosmic.jpg', swatches: ['#a33bff', '#ff2ba6', '#00e5ff'] },
+  { id: 'sky-pop', name: 'Fairy Lagoon', palette: 'pastel', bgImage: 'models/bubble-pop/bg.jpg', swatches: ['#8b5cf6', '#38bdf8', '#f0abfc'] },
+  { id: 'ocean-bubble', name: 'Pearl Reef', palette: 'ocean', bgImage: '', swatches: ['#0ea5e9', '#2dd4bf', '#bae6fd'] },
+  { id: 'star-night', name: 'Nebula Pearl', palette: 'neon', bgImage: '', swatches: ['#7c3aed', '#ec4899', '#38bdf8'] },
 ];
 
 interface Shot {
@@ -176,7 +176,7 @@ export class BubblePopEngine {
     this.sdk = sdk;
     this.save = this.loadSave();
     const pal = THEMES.find((t) => t.id === this.save.theme)?.palette ?? 'pastel';
-    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'bouncy');
+    this.audio = new ArcadeAudio(this.save.muted, this.save.sfxVolume, this.save.bgmVolume, pal, 'lagoon');
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'bp-root';

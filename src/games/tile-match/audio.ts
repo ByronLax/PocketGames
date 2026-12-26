@@ -36,18 +36,18 @@ export class TileMatchAudio {
   private readonly getSfxVolume: () => number;
   private readonly getBgmVolume: () => number;
 
-  // Cozy Zen marimba & warm pad progression: Cmaj7 -> Am7 -> Fmaj7 -> G6
+  // 84 BPM Zen Japanese Pentatonic Koto, Shakuhachi Flute & Bamboo Chimes (D Major Pentatonic)
   private static readonly CHORDS: readonly (readonly number[])[] = [
-    [130.81, 196.0, 246.94, 329.63],
-    [110.0, 164.81, 220.0, 261.63],
-    [174.61, 220.0, 261.63, 329.63],
-    [196.0, 246.94, 293.66, 329.63],
+    [146.83, 220.0, 293.66, 369.99], // D5/add9
+    [123.47, 185.0, 246.94, 329.63], // Bm11
+    [196.0, 246.94, 293.66, 369.99], // Gmaj7
+    [220.0, 293.66, 329.63, 440.0],  // Asus4
   ];
   private static readonly MELODY: readonly (number | null)[] = [
-    523.25, null, 659.25, null, 783.99, null, 659.25, null,
-    523.25, null, 440.0, null, 523.25, null, null, null,
-    587.33, null, 523.25, null, 440.0, null, 523.25, null,
-    587.33, null, 493.88, null, 392.0, null, null, null,
+    587.33, null, 739.99, 659.25, null, 587.33, 493.88, null,
+    440.0, null, 493.88, null, 587.33, null, null, null,
+    739.99, null, 880.0, 739.99, 659.25, null, 587.33, null,
+    493.88, null, 440.0, null, 587.33, null, null, null,
   ];
 
   constructor(
@@ -153,10 +153,11 @@ export class TileMatchAudio {
       }
       const mel = TileMatchAudio.MELODY[idx];
       if (mel !== null) {
-        this.playBgmTone(ctx, mel * pitchShift, 0.65, 0, 0.14, 0.014);
-        this.playBgmTone(ctx, mel * pitchShift * 2, 0.2, 0, 0.045, 0.008);
+        // Plucked Japanese koto transient + airy shakuhachi harmonic tail
+        this.playBgmTone(ctx, mel * pitchShift, 0.72, 0, 0.145, 0.006);
+        this.playBgmTone(ctx, mel * pitchShift * 2, 0.24, 0, 0.055, 0.003);
       }
-    }, 295);
+    }, 356);
   }
 
   private playBgmTone(

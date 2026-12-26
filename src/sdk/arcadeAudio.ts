@@ -1,4 +1,14 @@
-export type BgmStyle = 'bouncy' | 'lofi' | 'synthwave' | 'dreamy' | 'funky' | 'zen' | 'clash';
+export type BgmStyle =
+  | 'bouncy'
+  | 'lofi'
+  | 'synthwave'
+  | 'dreamy'
+  | 'funky'
+  | 'zen'
+  | 'clash'
+  | 'lagoon'
+  | 'vault'
+  | 'storybook';
 
 export interface BgmPalette {
   chords: number[][];
@@ -50,13 +60,16 @@ export const COZY_PALETTES: Record<string, BgmPalette> = {
 };
 
 const STYLE_INTERVAL_MS: Record<BgmStyle, number> = {
-  bouncy: 254,    // 118 BPM joyful acoustic marimba + hand drums
-  lofi: 300,      // 100 BPM warm tavern Rhodes + plucked bass & snare
-  synthwave: 234, // 128 BPM heroic arcade brass-synth march
-  dreamy: 295,    // 102 BPM sparkling fantasy harp & celesta waltz
-  funky: 266,     // 113 BPM lively village bass & plucked chords
-  zen: 330,       // 91 BPM cozy storybook lute, flute & shaker
-  clash: 262,     // 114 BPM Supercell-inspired village lute, pizzicato & bongo march!
+  bouncy: 254,     // 118 BPM joyful acoustic marimba + hand drums
+  lofi: 300,       // 100 BPM warm tavern Rhodes + plucked bass & snare
+  synthwave: 234,  // 128 BPM heroic arcade brass-synth march
+  dreamy: 295,     // 102 BPM sparkling fantasy harp & celesta waltz
+  funky: 266,      // 113 BPM lively village bass & plucked chords
+  zen: 330,        // 91 BPM cozy storybook lute, flute & shaker
+  clash: 262,      // 114 BPM Supercell-inspired village lute, pizzicato & bongo march
+  lagoon: 250,     // 120 BPM Bubble Pop: sparkling fairy celesta, pizzicato & pop percussion (B major)
+  vault: 306,      // 98 BPM Merge 2048: neo-soul golden vibraphone, upright bass & brush snare (Bb minor)
+  storybook: 340,  // 88 BPM Word Swipe: cozy Celtic acoustic guitar, ocarina & soft bodhran (E Dorian)
 };
 
 export class ArcadeAudio {
@@ -399,8 +412,75 @@ export class ArcadeAudio {
         if (sub === 0 || sub === 4) this.kick(ctx, this.bgmGain, now, 0.19);
         if (sub === 2 || sub === 6) this.playWoodblock(ctx, this.bgmGain, now, 760, 0.085);
         if (sub === 5) this.playPluck(ctx, flt, pal.arp[bar % pal.arp.length], now, 0.24, 0.115, true);
+      } else if (this.style === 'lagoon') {
+        // BUBBLE POP: 120 BPM Fairy Lagoon Celesta, Pizzicato Strings & Pop Percussion (B - G#m - E - F#)
+        const chords = [
+          [246.94, 311.13, 369.99, 493.88], // Bmaj7
+          [207.65, 246.94, 311.13, 369.99], // G#m7
+          [164.81, 207.65, 246.94, 311.13], // Emaj7
+          [185.0, 233.08, 277.18, 369.99],  // F#6
+        ];
+        const celesta = [739.99, null, 987.77, 932.33, 739.99, null, 622.25, null];
+        const ch = chords[bar % chords.length];
+        if (sub === 0 || sub === 4) {
+          this.playPluck(ctx, flt, ch[0] * 0.5, now, 0.24, 0.2, false);
+          this.kick(ctx, this.bgmGain, now, 0.16);
+        }
+        if (sub === 2 || sub === 6) {
+          this.playWoodblock(ctx, this.bgmGain, now, sub === 2 ? 960 : 1180, 0.085);
+          this.playPluck(ctx, flt, ch[2], now, 0.18, 0.08, true);
+        }
+        const cn = celesta[sub];
+        if (cn) {
+          this.playVoice(ctx, flt, cn * (bar % 2 === 1 ? 0.891 : 1), 'sine', now, 0.004, 0.36, 0.125, true);
+          this.playVoice(ctx, flt, cn * 2 * (bar % 2 === 1 ? 0.891 : 1), 'sine', now, 0.002, 0.16, 0.045, false);
+        }
+        if (sub % 2 === 1) this.noise(ctx, this.bgmGain, now, 0.022, 0.024, 'highpass', 8800);
+      } else if (this.style === 'vault') {
+        // MERGE 2048: 98 BPM Golden Vault Neo-Soul Vibraphone, Deep Upright Bass & Brush Snare (Bb minor)
+        const chords = [
+          [116.54, 174.61, 207.65, 261.63], // Bbm9
+          [185.0, 233.08, 277.18, 349.23],  // Gbmaj7
+          [138.59, 207.65, 261.63, 311.13], // Dbmaj9
+          [174.61, 220.0, 261.63, 311.13],  // F7
+        ];
+        const vibe = [523.25, null, 622.25, null, 698.46, 622.25, null, 466.16];
+        const ch = chords[bar % chords.length];
+        if (sub === 0) {
+          ch.forEach((f, i) => this.playVoice(ctx, flt, f, 'sine', now + i * 0.032, 0.05, 1.9, i === 0 ? 0.19 : 0.095, true));
+        }
+        if (sub === 0 || sub === 3 || sub === 5) {
+          this.playPluck(ctx, flt, ch[0] * 0.5, now, 0.45, 0.23, false);
+        }
+        if (sub === 0 || sub === 5) this.kick(ctx, this.bgmGain, now, 0.17);
+        if (sub === 2 || sub === 6) this.noise(ctx, this.bgmGain, now, 0.09, 0.06, 'bandpass', 2400);
+        const vn = vibe[sub];
+        if (vn) {
+          this.playVoice(ctx, flt, vn, 'sine', now, 0.008, 0.65, 0.115, true);
+          this.playVoice(ctx, flt, vn * 3, 'sine', now, 0.004, 0.18, 0.025, false);
+        }
+      } else if (this.style === 'storybook') {
+        // WORD SWIPE: 88 BPM Cozy Celtic Acoustic Guitar, Warm Ocarina & Soft Bodhran (E Dorian)
+        const chords = [
+          [164.81, 196.0, 246.94, 329.63],  // Em7
+          [196.0, 246.94, 293.66, 392.0],   // G6
+          [146.83, 220.0, 293.66, 369.99],  // Dadd9
+          [220.0, 277.18, 329.63, 440.0],   // A6
+        ];
+        const ocarina = [659.25, null, 587.33, 493.88, null, 587.33, 659.25, null];
+        const ch = chords[bar % chords.length];
+        // Gentle fingerpicked Celtic acoustic guitar arpeggio
+        const gNote = ch[sub % ch.length] * (sub >= 4 ? 2 : 1);
+        this.playPluck(ctx, flt, gNote, now, 0.52, 0.095, true);
+        if (sub === 0 || sub === 5) this.kick(ctx, this.bgmGain, now, 0.13);
+        const fn = ocarina[sub];
+        if (fn && (bar % 2 === 0 || sub < 4)) {
+          // Warm breathy ocarina flute voice
+          this.playVoice(ctx, flt, fn, 'sine', now, 0.055, 0.58, 0.105, true);
+          this.noise(ctx, flt, now, 0.12, 0.014, 'bandpass', 2600);
+        }
       } else {
-        // Word Swipe ('zen'): 91 BPM sparkling storybook acoustic harp, flute & soft shaker!
+        // Word Swipe fallback ('zen'): 91 BPM sparkling storybook acoustic harp, flute & soft shaker!
         if (sub === 0) {
           chord.slice(0, 3).forEach((f, i) => {
             this.playVoice(ctx, flt, f, 'sine', now + i * 0.045, 0.07, 2.0, i === 0 ? 0.18 : 0.09, true);
