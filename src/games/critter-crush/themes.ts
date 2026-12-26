@@ -3,31 +3,49 @@ import { publicAssetUrl } from '../../sdk/assetUrl';
 export type CrushThemeId = 'farm' | 'pets' | 'candy' | 'ocean' | 'space' | 'gems';
 export type PowerUpType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';
 
-// Preloaded Blender 5.3 Cycles-rendered borderless 3D sculpted animal head sprites!
+// Preloaded Blender 5.3 Cycles-rendered borderless 3D sculpted sprites across 4 themes (24 models)!
 const CRITTER_SPRITE_FILES = ['fox', 'bunny', 'chick', 'frog', 'piggy', 'owl'] as const;
-const critterSprites: (HTMLImageElement | null)[] = [null, null, null, null, null, null];
+const SPRITE_CACHE: Record<string, (HTMLImageElement | null)[]> = {
+  farm: [null, null, null, null, null, null],
+  ocean: [null, null, null, null, null, null],
+  space: [null, null, null, null, null, null],
+  gems: [null, null, null, null, null, null],
+};
 const spriteLoadCallbacks = new Set<() => void>();
-let spritesStarted = false;
+const startedThemes = new Set<string>();
 
-export function preloadCritterSprites(onLoad?: () => void): void {
+export function preloadCritterSprites(onLoad?: () => void, themeId?: CrushThemeId): void {
   if (onLoad) spriteLoadCallbacks.add(onLoad);
-  if (spritesStarted || typeof Image === 'undefined') return;
-  spritesStarted = true;
-  CRITTER_SPRITE_FILES.forEach((name, idx) => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      critterSprites[idx] = img;
-      spriteLoadCallbacks.forEach((cb) => cb());
-    };
-    img.src = publicAssetUrl(`models/critter-crush/critters/${name}.png`);
-  });
+  if (typeof Image === 'undefined') return;
+  const targets: CrushThemeId[] = themeId ? [themeId, 'farm'] : ['farm', 'ocean', 'space', 'gems'];
+  for (const tid of targets) {
+    if (!SPRITE_CACHE[tid] || startedThemes.has(tid)) continue;
+    startedThemes.add(tid);
+    for (let idx = 0; idx < 6; idx++) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        SPRITE_CACHE[tid][idx] = img;
+        spriteLoadCallbacks.forEach((cb) => cb());
+      };
+      img.src =
+        tid === 'farm'
+          ? publicAssetUrl(`models/critter-crush/critters/${CRITTER_SPRITE_FILES[idx]}.png`)
+          : publicAssetUrl(`models/critter-crush/${tid}/${idx}.png`);
+    }
+  }
+}
+
+function getThemeSprite(themeId: CrushThemeId, typeId: number): HTMLImageElement | null {
+  const arr = SPRITE_CACHE[themeId];
+  if (!arr) return null;
+  if (!startedThemes.has(themeId)) preloadCritterSprites(undefined, themeId);
+  const img = arr[typeId % 6];
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
 }
 
 function getCritterSprite(typeId: number): HTMLImageElement | null {
-  if (!spritesStarted) preloadCritterSprites();
-  const img = critterSprites[typeId % critterSprites.length];
-  return img && img.complete && img.naturalWidth > 0 ? img : null;
+  return getThemeSprite('farm', typeId);
 }
 
 export interface PieceVisualSpec {
@@ -124,11 +142,11 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     isDark: false,
     bgGradient: 'linear-gradient(180deg, #0095ff 0%, #38c6ff 36%, #ffe14d 68%, #1fd655 100%)',
     bgImage: 'models/critter-crush/bg_farm.jpg',
-    boardFrame: '#f59e0b',
-    boardFrameLight: '#fff5b8',
-    boardBg: 'rgba(255, 250, 238, 0.62)',
-    cellA: 'rgba(255, 253, 246, 0.88)',
-    cellB: 'rgba(224, 244, 255, 0.84)',
+    boardFrame: '#4c76b8',
+    boardFrameLight: '#b9e3ff',
+    boardBg: 'rgba(18, 42, 86, 0.52)',
+    cellA: 'rgba(30, 68, 128, 0.56)',
+    cellB: 'rgba(20, 48, 96, 0.66)',
     accent: '#ff2ba6',
     accent2: '#ff9500',
     swatches: ['#ff2442', '#00aeff', '#ffd400', '#00e064'],
@@ -148,11 +166,11 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     isDark: false,
     bgGradient: 'linear-gradient(180deg, #ff3b9a 0%, #b842ff 50%, #26b0ff 100%)',
     bgImage: 'models/critter-crush/bg_candy.jpg',
-    boardFrame: '#ff4da6',
+    boardFrame: '#c0268d',
     boardFrameLight: '#ffd6ec',
-    boardBg: 'rgba(255, 240, 250, 0.62)',
-    cellA: 'rgba(255, 250, 254, 0.88)',
-    cellB: 'rgba(244, 224, 255, 0.82)',
+    boardBg: 'rgba(54, 16, 86, 0.54)',
+    cellA: 'rgba(84, 30, 128, 0.56)',
+    cellB: 'rgba(58, 18, 94, 0.66)',
     accent: '#ff2ba6',
     accent2: '#ffbe0b',
     swatches: ['#ff2442', '#00aeff', '#ffd400', '#a33bff'],
@@ -172,11 +190,11 @@ export const CRUSH_THEMES: CrushThemeDef[] = [
     isDark: false,
     bgGradient: 'linear-gradient(180deg, #ff4fa8 0%, #a855f7 48%, #22b8ff 100%)',
     bgImage: 'models/critter-crush/bg_candy.jpg',
-    boardFrame: '#ec4899',
-    boardFrameLight: '#fbcfe8',
-    boardBg: 'rgba(250, 244, 255, 0.62)',
-    cellA: 'rgba(255, 252, 255, 0.88)',
-    cellB: 'rgba(232, 242, 255, 0.82)',
+    boardFrame: '#7c3aed',
+    boardFrameLight: '#e9d5ff',
+    boardBg: 'rgba(34, 18, 76, 0.54)',
+    cellA: 'rgba(60, 34, 118, 0.56)',
+    cellB: 'rgba(42, 22, 88, 0.66)',
     accent: '#ec4899',
     accent2: '#8b5cf6',
     swatches: ['#ff2442', '#00aeff', '#00e064', '#ff2ba6'],
@@ -784,8 +802,17 @@ export function drawCrushPiece(
     drawRocketBackdrop(ctx, r, power, timeSec);
   }
 
-  // Distinct sculpted 3D character / candy / gem art per theme
-  if (themeId === 'farm') {
+  // Distinct sculpted 3D character / planet / sea creature / gem art per theme!
+  const sprite3D = getThemeSprite(themeId, typeId);
+  if (sprite3D) {
+    const sSize = r * (themeId === 'gems' ? 2.02 : 2.18);
+    ctx.save();
+    ctx.shadowColor = 'rgba(8, 12, 30, 0.42)';
+    ctx.shadowBlur = Math.max(4, r * 0.24);
+    ctx.shadowOffsetY = Math.max(2, r * 0.12);
+    ctx.drawImage(sprite3D, -sSize * 0.5, -sSize * 0.5, sSize, sSize);
+    ctx.restore();
+  } else if (themeId === 'farm') {
     drawCritterKingdom(ctx, typeId, spec, r, isBlinking, power, timeSec + phaseSeed);
   } else if (themeId === 'candy') {
     drawCandyPiece(ctx, typeId, spec, r, power, timeSec + phaseSeed);
@@ -816,42 +843,37 @@ function drawWrappedBombBackdrop(
   t: number,
 ): void {
   ctx.save();
-  const pulse = 1.15 + Math.sin(t * 11) * 0.08;
-  const aura = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * pulse * 1.24);
-  aura.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-  aura.addColorStop(0.5, 'rgba(255, 212, 0, 0.85)');
-  aura.addColorStop(0.8, 'rgba(255, 82, 0, 0.45)');
-  aura.addColorStop(1, 'rgba(255, 36, 66, 0)');
+  const pulse = 1.12 + Math.sin(t * 10) * 0.08;
+  const aura = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * pulse * 1.28);
+  aura.addColorStop(0, 'rgba(255, 255, 230, 0.96)');
+  aura.addColorStop(0.45, `${spec.color}cc`);
+  aura.addColorStop(0.75, 'rgba(255, 196, 0, 0.55)');
+  aura.addColorStop(1, 'rgba(255, 82, 0, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, 0, r * pulse * 1.24, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * pulse * 1.28, 0, Math.PI * 2);
   ctx.fill();
 
-  const wg = ctx.createLinearGradient(-r, -r, r, r);
-  wg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-  wg.addColorStop(0.5, spec.accent);
-  wg.addColorStop(1, 'rgba(255, 212, 0, 0.92)');
-  ctx.fillStyle = wg;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(2.2, r * 0.12);
+  // Spinning golden Clash starburst rays behind powered-up hero!
+  ctx.rotate(t * 2.6);
+  ctx.fillStyle = 'rgba(255, 238, 120, 0.55)';
   ctx.beginPath();
-  ctx.roundRect(-r * 1.06, -r * 0.98, r * 2.12, r * 1.96, r * 0.42);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8;
+    const rad = i % 2 === 0 ? r * 1.18 : r * 0.72;
+    if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  ctx.closePath();
   ctx.fill();
-  ctx.stroke();
   ctx.restore();
 }
 
 function drawWrappedBombForeground(ctx: CanvasRenderingContext2D, r: number, t: number): void {
   ctx.save();
-  ctx.strokeStyle = '#fef08a';
-  ctx.lineWidth = Math.max(2, r * 0.1);
-  ctx.beginPath();
-  ctx.roundRect(-r * 1.02, -r * 0.94, r * 2.04, r * 1.88, r * 0.38);
-  ctx.stroke();
-
   for (let i = 0; i < 4; i++) {
     const a = t * 5.2 + (i * Math.PI) / 2;
-    const dist = r * 1.04;
+    const dist = r * 0.96;
     drawMiniStar(ctx, Math.cos(a) * dist, Math.sin(a) * dist, r * 0.28, i % 2 === 0 ? '#ffffff' : '#fde047');
   }
   ctx.restore();
@@ -878,35 +900,36 @@ function drawRocketForeground(ctx: CanvasRenderingContext2D, r: number, power: '
   ctx.save();
   if (power === 'col') ctx.rotate(Math.PI / 2);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
-  ctx.fillRect(-r * 0.72, -r * 0.52, r * 1.44, r * 0.14);
-  ctx.fillRect(-r * 0.72, r * 0.38, r * 1.44, r * 0.14);
-
-  const kick = Math.sin(t * 15) * r * 0.08;
+  // Clean borderless directional chevron arrows flanking the OUTSIDE of the 3D hero (never covering its face!)
+  const kick = Math.sin(t * 15) * r * 0.1;
   const col = power === 'row' ? '#ffea00' : '#00e5ff';
-  const dark = power === 'row' ? '#b45309' : '#0049cc';
+  const dark = power === 'row' ? '#92400e' : '#0369a1';
   for (const dir of [-1, 1]) {
-    const px = dir * (r * 0.94 + kick);
+    const px = dir * (r * 0.96 + kick);
+    ctx.save();
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 10;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(px + dir * r * 0.34, 0);
-    ctx.lineTo(px - dir * r * 0.16, -r * 0.32);
-    ctx.lineTo(px - dir * r * 0.04, 0);
-    ctx.lineTo(px - dir * r * 0.16, r * 0.32);
+    ctx.moveTo(px + dir * r * 0.36, 0);
+    ctx.lineTo(px - dir * r * 0.14, -r * 0.34);
+    ctx.lineTo(px - dir * r * 0.02, 0);
+    ctx.lineTo(px - dir * r * 0.14, r * 0.34);
     ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = col;
     ctx.strokeStyle = dark;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(px + dir * r * 0.28, 0);
-    ctx.lineTo(px - dir * r * 0.14, -r * 0.26);
-    ctx.lineTo(px - dir * r * 0.02, 0);
-    ctx.lineTo(px - dir * r * 0.14, r * 0.26);
+    ctx.lineTo(px - dir * r * 0.11, -r * 0.25);
+    ctx.lineTo(px, 0);
+    ctx.lineTo(px - dir * r * 0.11, r * 0.25);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }

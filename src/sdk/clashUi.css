@@ -727,12 +727,20 @@
 }
 
 /* Remove thin neon outline around game board frames & canvases — replace with clean carved depth! */
-:is(.cc-canvas, .br-stage, .br-canvas, .bb-board-shell, .bb-canvas, .fc-board-frame, .m2-board, .bp-canvas, .fm-canvas) {
+:is(.br-stage, .br-canvas, .bb-board-shell, .bb-canvas, .fc-board-frame, .m2-board, .bp-canvas, .fm-canvas) {
   border: none !important;
   outline: none !important;
   box-shadow:
     0 10px 0 rgba(16, 12, 34, 0.34),
     0 22px 44px rgba(8, 6, 20, 0.38) !important;
+}
+
+/* Critter Crush uses custom non-square shaped boards — keep canvas container 100% borderless & transparent! */
+.cc-canvas {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .fc-board-frame {
