@@ -31,7 +31,7 @@
 }
 
 .ws2-root::after {
-  background: radial-gradient(circle at 50% 42%, rgba(12, 8, 42, 0.06) 0%, rgba(8, 5, 32, 0.44) 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.04) 0%, rgba(16, 86, 48, 0.12) 100%);
 }
 
 :where(.ws2-root button) {

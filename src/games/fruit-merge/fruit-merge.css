@@ -584,7 +584,7 @@
 }
 
 .fm-root::after {
-  background: radial-gradient(circle at 50% 42%, rgba(12, 8, 36, 0.06) 0%, rgba(10, 6, 30, 0.36) 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.02) 0%, rgba(180, 90, 20, 0.10) 100%);
 }
 
 /* Sunburst Tropical Paradise Vibrant UI Overhaul */

@@ -61,109 +61,187 @@
 }
 
 /* --------------------------------------------------------------------------
-   1. POCKETGAMES HUB LOBBY (Refined Frosted Obsidian & Luminous Accent)
+   1. POCKETGAMES HUB LOBBY (Cheerful Sunlit Sky & Candy Kids Arcade!)
    -------------------------------------------------------------------------- */
+html,
+body,
+#root,
+.pg-site,
+.pg-app-shell {
+  background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 26%, #d4f3ff 64%, #fff9e6 100%) !important;
+  color: #14264f !important;
+}
+
+.pg-navbar {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(20px) saturate(155%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 8px 24px -8px rgba(14, 74, 140, 0.16) !important;
+}
+
+.pg-navbar .pg-title,
+.pg-title,
+.pg-section-title,
+.pg-daily-title,
+.pg-card-title,
+.pg-hero-heading,
+.pg-hero-stat strong,
+.pg-stat-val,
+.pg-hero-preview-card strong,
+.pg-hero-preview-card h3 {
+  color: #132550 !important;
+  text-shadow: none !important;
+}
+
+.pg-subtitle,
+.pg-hero-desc,
+.pg-card-desc,
+.pg-card-hint,
+.pg-nav-link,
+.pg-stat-label,
+.pg-hero-stat span,
+.pg-section-sub,
+.pg-footer p,
+.pg-footer a {
+  color: #3b5380 !important;
+}
+
+/* Water Sort live moves & star rating caption over sunlit turquoise water */
+.ws-moves-sub {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  text-shadow: 0 1px 4px rgba(6, 48, 72, 0.72) !important;
+}
+
+.pg-nav-link:hover {
+  background: rgba(14, 165, 233, 0.12) !important;
+  color: #0369a1 !important;
+}
+
+.pg-hero-heading span {
+  background: linear-gradient(90deg, #0284c7 0%, #ec4899 52%, #f59e0b 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
 .pg-hero,
 .pg-daily-strip,
 .pg-feature-card,
 .pg-hero-preview-card,
 .pg-overlay-card,
 .pg-info-card {
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  background: linear-gradient(160deg, rgba(28, 39, 68, 0.86) 0%, rgba(15, 22, 42, 0.92) 100%) !important;
-  backdrop-filter: blur(20px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 250, 255, 0.82) 100%) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  color: #14264f !important;
   box-shadow:
-    0 20px 44px -12px rgba(0, 0, 0, 0.56),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    0 18px 40px -12px rgba(14, 74, 140, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
 }
 
 .pg-hero-pill,
 .pg-streak-pill {
-  border: 1px solid rgba(255, 235, 140, 0.45) !important;
-  background: linear-gradient(150deg, #ffe055 0%, #f59705 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  background: linear-gradient(150deg, #ffe047 0%, #f59705 100%) !important;
   color: #2b1400 !important;
   font-weight: 900 !important;
   text-shadow: none !important;
-  box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
 }
 
 .pg-quest-chip,
 .pg-feature-tag,
 .pg-best-badge {
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  background: rgba(30, 44, 78, 0.68) !important;
+  border: 1px solid rgba(14, 165, 233, 0.22) !important;
+  background: rgba(240, 249, 255, 0.84) !important;
   backdrop-filter: blur(12px) !important;
-  color: #e2ecff !important;
-  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  color: #163161 !important;
+  box-shadow: 0 4px 12px -4px rgba(14, 74, 140, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+.pg-quest-chip:hover {
+  background: rgba(224, 242, 254, 0.95) !important;
+  border-color: rgba(14, 165, 233, 0.48) !important;
 }
 
 .pg-icon-btn,
 .pg-cta-secondary,
 .pg-pill {
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(34, 49, 86, 0.66) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.84) !important;
   backdrop-filter: blur(16px) !important;
-  color: #f1f5f9 !important;
+  color: #14264f !important;
   font-weight: 800 !important;
-  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 8px 18px -6px rgba(14, 74, 140, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
   transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 .pg-pill.is-active {
-  border-color: rgba(255, 235, 150, 0.5) !important;
-  background: linear-gradient(150deg, #ffe047 0%, #ea8a00 100%) !important;
+  border-color: rgba(255, 255, 255, 0.65) !important;
+  background: linear-gradient(150deg, #ffe047 0%, #f59e0b 100%) !important;
   color: #2b1400 !important;
-  box-shadow: 0 10px 24px -6px rgba(245, 158, 11, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+  box-shadow: 0 10px 22px -6px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
 }
 
 .pg-cta-primary,
 .pg-nav-play-btn,
 .pg-play-cta {
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
-  background: linear-gradient(155deg, #5ef06c 0%, #22c55e 52%, #15803d 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  background: linear-gradient(155deg, #4ade80 0%, #16a34a 52%, #15803d 100%) !important;
   color: #ffffff !important;
   font-weight: 900 !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28) !important;
-  box-shadow: 0 12px 26px -6px rgba(34, 197, 94, 0.5), inset 0 1.5px 0 rgba(255, 255, 255, 0.48) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22) !important;
+  box-shadow: 0 12px 26px -6px rgba(22, 163, 74, 0.46), inset 0 1.5px 0 rgba(255, 255, 255, 0.56) !important;
   transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease !important;
 }
 
 .pg-search-input {
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  background: rgba(15, 23, 44, 0.72) !important;
+  border: 1px solid rgba(14, 165, 233, 0.26) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #14264f !important;
   backdrop-filter: blur(12px) !important;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32) !important;
+  box-shadow: 0 6px 16px -6px rgba(14, 74, 140, 0.14), inset 0 1px 2px rgba(14, 74, 140, 0.08) !important;
 }
 
 .pg-card,
 .pg-app-card,
 .pg-game-card {
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: #14264f !important;
+  box-shadow: 0 14px 32px -10px rgba(14, 74, 140, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.95) !important;
 }
 
 .pg-genre-tag {
-  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
   background: linear-gradient(150deg, #38bdf8 0%, #0284c7 100%) !important;
   color: #ffffff !important;
   font-weight: 800 !important;
-  box-shadow: 0 6px 14px -4px rgba(2, 132, 199, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 6px 14px -4px rgba(2, 132, 199, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+.pg-footer,
+.pg-app-tabbar {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.9) !important;
+  color: #3b5380 !important;
 }
 
 /* ==========================================================================
-   2. TWELVE BESPOKE PER-GAME MATERIAL THEMES (Frosted Glass + Satin Ceramic)
+   2. TWELVE BESPOKE PER-GAME MATERIAL THEMES (Bright Joyful Kid Palettes!)
    ========================================================================== */
 
-/* 2.1 PARKING JAM — Sunlit Asphalt Glass & Taxi Gold */
+/* 2.1 PARKING JAM — Sunlit Toy-Town White-Pearl & Taxi Gold */
 .pj-root {
-  --ui-cta-top: #ffd644; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-glow: rgba(245, 158, 11, 0.52); --ui-cta-fg: #261200;
-  --ui-glass-bg: rgba(24, 34, 52, 0.72); --ui-glass-bg-hover: rgba(34, 48, 72, 0.84); --ui-glass-rim: rgba(255, 255, 255, 0.2); --ui-glass-fg: #f8fafc; --ui-glass-muted: #cbd5e1;
+  --ui-cta-top: #ffd644; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-glow: rgba(245, 158, 11, 0.50); --ui-cta-fg: #261200;
+  --ui-glass-bg: rgba(255, 255, 255, 0.84); --ui-glass-bg-hover: rgba(255, 255, 255, 0.95); --ui-glass-rim: rgba(255, 255, 255, 0.90); --ui-glass-fg: #14264f; --ui-glass-muted: #475569;
   --ui-accent-top: #fde047; --ui-accent-bot: #eab308; --ui-accent-glow: rgba(234, 179, 8, 0.45); --ui-accent-fg: #261200;
-  --ui-hud-bg: rgba(20, 29, 46, 0.72); --ui-hud-rim: rgba(255, 255, 255, 0.2); --ui-hud-fg: #fef9c3;
-  --ui-dock-bg: rgba(20, 29, 46, 0.72); --ui-dock-rim: rgba(255, 255, 255, 0.18); --ui-dock-fg: #f8fafc;
-  --ui-dock-pri-top: #fcd34d; --ui-dock-pri-bot: #d97706; --ui-dock-pri-glow: rgba(245, 158, 11, 0.46); --ui-dock-pri-fg: #261200;
-  --ui-modal-bg: rgba(255, 253, 246, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.8); --ui-modal-fg: #1e293b; --ui-modal-muted: #475569;
-  --ui-well-bg: rgba(30, 41, 59, 0.08); --ui-well-fg: #1e293b; --ui-well-hi: rgba(251, 191, 36, 0.28);
+  --ui-hud-bg: rgba(255, 255, 255, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #14264f;
+  --ui-dock-bg: rgba(255, 255, 255, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #14264f;
+  --ui-dock-pri-top: #fcd34d; --ui-dock-pri-bot: #f59e0b; --ui-dock-pri-glow: rgba(245, 158, 11, 0.46); --ui-dock-pri-fg: #261200;
+  --ui-modal-bg: rgba(255, 253, 246, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #14264f; --ui-modal-muted: #475569;
+  --ui-well-bg: rgba(14, 74, 140, 0.08); --ui-well-fg: #14264f; --ui-well-hi: rgba(251, 191, 36, 0.28);
   --ui-banner-top: #fbbf24; --ui-banner-bot: #d97706; --ui-banner-fg: #261200;
   --ui-radius: 15px; --ui-cta-radius: 18px; --ui-dock-radius: 15px; --ui-modal-radius: 26px;
 }
@@ -171,215 +249,215 @@
 /* 2.2 STACK TOWER — Twilight Frosted Marble & Coral Rose */
 .st-root {
   --ui-cta-top: #ff7a9c; --ui-cta-mid: #f43f5e; --ui-cta-bot: #be123c; --ui-cta-glow: rgba(244, 63, 94, 0.5); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(255, 255, 255, 0.76); --ui-glass-bg-hover: rgba(255, 255, 255, 0.90); --ui-glass-rim: rgba(255, 255, 255, 0.78); --ui-glass-fg: #241f5e; --ui-glass-muted: #524b8a;
+  --ui-glass-bg: rgba(255, 255, 255, 0.82); --ui-glass-bg-hover: rgba(255, 255, 255, 0.94); --ui-glass-rim: rgba(255, 255, 255, 0.88); --ui-glass-fg: #241f5e; --ui-glass-muted: #524b8a;
   --ui-accent-top: #818cf8; --ui-accent-bot: #4f46e5; --ui-accent-glow: rgba(79, 70, 229, 0.45); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(255, 255, 255, 0.74); --ui-hud-rim: rgba(255, 255, 255, 0.78); --ui-hud-fg: #241f5e;
-  --ui-dock-bg: rgba(67, 56, 202, 0.72); --ui-dock-rim: rgba(255, 255, 255, 0.28); --ui-dock-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 255, 255, 0.82); --ui-hud-rim: rgba(255, 255, 255, 0.88); --ui-hud-fg: #241f5e;
+  --ui-dock-bg: rgba(255, 255, 255, 0.82); --ui-dock-rim: rgba(255, 255, 255, 0.88); --ui-dock-fg: #241f5e;
   --ui-dock-pri-top: #fb7185; --ui-dock-pri-bot: #e11d48; --ui-dock-pri-glow: rgba(244, 63, 94, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(252, 250, 255, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.85); --ui-modal-fg: #1e1b4b; --ui-modal-muted: #4c4682;
+  --ui-modal-bg: rgba(252, 250, 255, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.90); --ui-modal-fg: #1e1b4b; --ui-modal-muted: #4c4682;
   --ui-well-bg: rgba(79, 70, 229, 0.09); --ui-well-fg: #1e1b4b; --ui-well-hi: rgba(244, 63, 94, 0.18);
   --ui-banner-top: #6366f1; --ui-banner-bot: #4338ca; --ui-banner-fg: #ffffff;
   --ui-radius: 18px; --ui-cta-radius: 24px; --ui-dock-radius: 18px; --ui-modal-radius: 28px;
 }
 
-/* 2.3 CRITTER CRUSH — Dynamic Theme-Matched Frosted Ceramic & Jewel Palettes */
+/* 2.3 CRITTER CRUSH — Sunny Storybook Cream-Pearl & Meadow Emerald */
 .cc-root {
   --ui-cta-top: #4ee882; --ui-cta-mid: #16a34a; --ui-cta-bot: #15803d; --ui-cta-glow: rgba(22, 163, 74, 0.48); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(255, 253, 244, 0.80); --ui-glass-bg-hover: rgba(255, 253, 244, 0.92); --ui-glass-rim: rgba(255, 255, 255, 0.78); --ui-glass-fg: #1a381c; --ui-glass-muted: #3f6140;
-  --ui-accent-top: #ffd644; --ui-accent-bot: #ea8a00; --ui-accent-glow: rgba(245, 158, 11, 0.46); --ui-accent-fg: #331600;
-  --ui-hud-bg: rgba(16, 78, 38, 0.74); --ui-hud-rim: rgba(255, 255, 255, 0.28); --ui-hud-fg: #ffffff;
-  --ui-dock-bg: rgba(16, 86, 44, 0.74); --ui-dock-rim: rgba(255, 255, 255, 0.26); --ui-dock-fg: #ffffff;
-  --ui-dock-pri-top: #ffc233; --ui-dock-pri-bot: #ea7800; --ui-dock-pri-glow: rgba(234, 120, 0, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(254, 253, 245, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.82); --ui-modal-fg: #18361a; --ui-modal-muted: #405e41;
-  --ui-well-bg: rgba(22, 101, 52, 0.10); --ui-well-fg: #18361a; --ui-well-hi: rgba(250, 204, 21, 0.28);
+  --ui-glass-bg: rgba(255, 254, 246, 0.86); --ui-glass-bg-hover: rgba(255, 254, 246, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #144d26; --ui-glass-muted: #3b6944;
+  --ui-accent-top: #ffd644; --ui-accent-bot: #f59e0b; --ui-accent-glow: rgba(245, 158, 11, 0.46); --ui-accent-fg: #331600;
+  --ui-hud-bg: rgba(255, 254, 246, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #144d26;
+  --ui-dock-bg: rgba(255, 254, 246, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #144d26;
+  --ui-dock-pri-top: #ffc233; --ui-dock-pri-bot: #f57c00; --ui-dock-pri-glow: rgba(245, 124, 0, 0.48); --ui-dock-pri-fg: #ffffff;
+  --ui-modal-bg: rgba(254, 253, 245, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.90); --ui-modal-fg: #144d26; --ui-modal-muted: #3b6944;
+  --ui-well-bg: rgba(22, 101, 52, 0.09); --ui-well-fg: #144d26; --ui-well-hi: rgba(250, 204, 21, 0.28);
   --ui-banner-top: #22c55e; --ui-banner-bot: #15803d; --ui-banner-fg: #ffffff;
   --ui-radius: 18px; --ui-cta-radius: 22px; --ui-dock-radius: 18px; --ui-modal-radius: 28px;
 }
 
 .cc-root[data-theme='ocean'] {
   --ui-cta-top: #38e8ff; --ui-cta-mid: #0ea5e9; --ui-cta-bot: #0369a1; --ui-cta-glow: rgba(14, 165, 233, 0.5); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(9, 44, 78, 0.68); --ui-glass-bg-hover: rgba(14, 62, 106, 0.82); --ui-glass-rim: rgba(125, 234, 255, 0.28); --ui-glass-fg: #e6fbff; --ui-glass-muted: #9ddcf5;
+  --ui-glass-bg: rgba(240, 252, 255, 0.86); --ui-glass-bg-hover: rgba(240, 252, 255, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #0c4a6e; --ui-glass-muted: #0369a1;
   --ui-accent-top: #fb7185; --ui-accent-bot: #e11d48; --ui-accent-glow: rgba(225, 29, 72, 0.45); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(8, 42, 76, 0.72); --ui-hud-rim: rgba(125, 234, 255, 0.26); --ui-hud-fg: #e6fbff;
-  --ui-dock-bg: rgba(8, 46, 82, 0.70); --ui-dock-rim: rgba(125, 234, 255, 0.26); --ui-dock-fg: #e6fbff;
+  --ui-hud-bg: rgba(240, 252, 255, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #0c4a6e;
+  --ui-dock-bg: rgba(240, 252, 255, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #0c4a6e;
   --ui-dock-pri-top: #22d3ee; --ui-dock-pri-bot: #0284c7; --ui-dock-pri-glow: rgba(34, 211, 238, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(9, 36, 66, 0.88); --ui-modal-rim: rgba(125, 234, 255, 0.24); --ui-modal-fg: #e6fbff; --ui-modal-muted: #93d5f2;
-  --ui-well-bg: rgba(255, 255, 255, 0.10); --ui-well-fg: #e6fbff; --ui-well-hi: rgba(14, 165, 233, 0.34);
-  --ui-banner-top: #06b6d4; --ui-banner-bot: #0369a1; --ui-banner-fg: #ffffff;
+  --ui-modal-bg: rgba(244, 252, 255, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #0c4a6e; --ui-modal-muted: #0369a1;
+  --ui-well-bg: rgba(14, 165, 233, 0.10); --ui-well-fg: #0c4a6e; --ui-well-hi: rgba(14, 165, 233, 0.24);
+  --ui-banner-top: #06b6d4; --ui-banner-bot: #0284c7; --ui-banner-fg: #ffffff;
 }
 
 .cc-root[data-theme='space'] {
   --ui-cta-top: #60a5fa; --ui-cta-mid: #3b82f6; --ui-cta-bot: #1d4ed8; --ui-cta-glow: rgba(59, 130, 246, 0.52); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(26, 20, 68, 0.70); --ui-glass-bg-hover: rgba(40, 30, 96, 0.82); --ui-glass-rim: rgba(165, 180, 252, 0.26); --ui-glass-fg: #eef2ff; --ui-glass-muted: #a5b4fc;
+  --ui-glass-bg: rgba(34, 26, 92, 0.72); --ui-glass-bg-hover: rgba(48, 36, 118, 0.84); --ui-glass-rim: rgba(165, 180, 252, 0.30); --ui-glass-fg: #eef2ff; --ui-glass-muted: #a5b4fc;
   --ui-accent-top: #c084fc; --ui-accent-bot: #9333ea; --ui-accent-glow: rgba(147, 51, 234, 0.48); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(24, 18, 66, 0.72); --ui-hud-rim: rgba(165, 180, 252, 0.24); --ui-hud-fg: #eef2ff;
-  --ui-dock-bg: rgba(28, 22, 74, 0.72); --ui-dock-rim: rgba(165, 180, 252, 0.24); --ui-dock-fg: #eef2ff;
+  --ui-hud-bg: rgba(32, 24, 88, 0.74); --ui-hud-rim: rgba(165, 180, 252, 0.28); --ui-hud-fg: #eef2ff;
+  --ui-dock-bg: rgba(32, 24, 88, 0.74); --ui-dock-rim: rgba(165, 180, 252, 0.28); --ui-dock-fg: #eef2ff;
   --ui-dock-pri-top: #38bdf8; --ui-dock-pri-bot: #2563eb; --ui-dock-pri-glow: rgba(56, 189, 248, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(22, 16, 58, 0.88); --ui-modal-rim: rgba(165, 180, 252, 0.24); --ui-modal-fg: #eef2ff; --ui-modal-muted: #a5b4fc;
-  --ui-well-bg: rgba(255, 255, 255, 0.09); --ui-well-fg: #eef2ff; --ui-well-hi: rgba(139, 92, 246, 0.34);
+  --ui-modal-bg: rgba(28, 20, 76, 0.90); --ui-modal-rim: rgba(165, 180, 252, 0.28); --ui-modal-fg: #eef2ff; --ui-modal-muted: #a5b4fc;
+  --ui-well-bg: rgba(255, 255, 255, 0.10); --ui-well-fg: #eef2ff; --ui-well-hi: rgba(139, 92, 246, 0.34);
   --ui-banner-top: #6366f1; --ui-banner-bot: #4338ca; --ui-banner-fg: #ffffff;
 }
 
 .cc-root[data-theme='gems'] {
   --ui-cta-top: #fde047; --ui-cta-mid: #eab308; --ui-cta-bot: #ca8a04; --ui-cta-glow: rgba(234, 179, 8, 0.52); --ui-cta-fg: #261200;
-  --ui-glass-bg: rgba(44, 15, 74, 0.72); --ui-glass-bg-hover: rgba(62, 22, 102, 0.84); --ui-glass-rim: rgba(253, 224, 71, 0.28); --ui-glass-fg: #fef9c3; --ui-glass-muted: #e9d5ff;
+  --ui-glass-bg: rgba(66, 24, 110, 0.74); --ui-glass-bg-hover: rgba(84, 32, 136, 0.86); --ui-glass-rim: rgba(253, 224, 71, 0.32); --ui-glass-fg: #fef9c3; --ui-glass-muted: #e9d5ff;
   --ui-accent-top: #facc15; --ui-accent-bot: #ca8a04; --ui-accent-glow: rgba(234, 179, 8, 0.45); --ui-accent-fg: #261200;
-  --ui-hud-bg: rgba(44, 15, 74, 0.74); --ui-hud-rim: rgba(253, 224, 71, 0.28); --ui-hud-fg: #fef9c3;
-  --ui-dock-bg: rgba(44, 15, 74, 0.74); --ui-dock-rim: rgba(253, 224, 71, 0.26); --ui-dock-fg: #fef9c3;
+  --ui-hud-bg: rgba(66, 24, 110, 0.76); --ui-hud-rim: rgba(253, 224, 71, 0.30); --ui-hud-fg: #fef9c3;
+  --ui-dock-bg: rgba(66, 24, 110, 0.76); --ui-dock-rim: rgba(253, 224, 71, 0.30); --ui-dock-fg: #fef9c3;
   --ui-dock-pri-top: #facc15; --ui-dock-pri-bot: #ca8a04; --ui-dock-pri-glow: rgba(234, 179, 8, 0.48); --ui-dock-pri-fg: #261200;
-  --ui-modal-bg: rgba(38, 12, 64, 0.90); --ui-modal-rim: rgba(253, 224, 71, 0.26); --ui-modal-fg: #fef9c3; --ui-modal-muted: #d8b4fe;
-  --ui-well-bg: rgba(255, 255, 255, 0.09); --ui-well-fg: #fef9c3; --ui-well-hi: rgba(202, 138, 4, 0.34);
+  --ui-modal-bg: rgba(54, 18, 92, 0.90); --ui-modal-rim: rgba(253, 224, 71, 0.28); --ui-modal-fg: #fef9c3; --ui-modal-muted: #d8b4fe;
+  --ui-well-bg: rgba(255, 255, 255, 0.10); --ui-well-fg: #fef9c3; --ui-well-hi: rgba(202, 138, 4, 0.34);
   --ui-banner-top: #eab308; --ui-banner-bot: #b45309; --ui-banner-fg: #261200;
 }
 
 .cc-root[data-theme='candy'] {
   --ui-cta-top: #ff6cb8; --ui-cta-mid: #ec4899; --ui-cta-bot: #be185d; --ui-cta-glow: rgba(236, 72, 153, 0.5); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(255, 245, 250, 0.80); --ui-glass-bg-hover: rgba(255, 245, 250, 0.92); --ui-glass-rim: rgba(255, 255, 255, 0.8); --ui-glass-fg: #5c1138; --ui-glass-muted: #831843;
+  --ui-glass-bg: rgba(255, 246, 251, 0.86); --ui-glass-bg-hover: rgba(255, 246, 251, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #701a4e; --ui-glass-muted: #9d174d;
   --ui-accent-top: #2dd4bf; --ui-accent-bot: #0d9488; --ui-accent-glow: rgba(13, 148, 136, 0.45); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(157, 23, 77, 0.74); --ui-hud-rim: rgba(255, 255, 255, 0.3); --ui-hud-fg: #ffffff;
-  --ui-dock-bg: rgba(157, 23, 77, 0.74); --ui-dock-rim: rgba(255, 255, 255, 0.28); --ui-dock-fg: #ffffff;
-  --ui-dock-pri-top: #2dd4bf; --ui-dock-pri-bot: #0d9488; --ui-dock-pri-glow: rgba(20, 184, 166, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(255, 248, 252, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.85); --ui-modal-fg: #500724; --ui-modal-muted: #831843;
+  --ui-hud-bg: rgba(255, 246, 251, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #701a4e;
+  --ui-dock-bg: rgba(255, 246, 251, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #701a4e;
+  --ui-dock-pri-top: #ff5ca8; --ui-dock-pri-bot: #db2777; --ui-dock-pri-glow: rgba(219, 39, 119, 0.48); --ui-dock-pri-fg: #ffffff;
+  --ui-modal-bg: rgba(255, 248, 252, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #500724; --ui-modal-muted: #831843;
   --ui-well-bg: rgba(219, 39, 119, 0.10); --ui-well-fg: #500724; --ui-well-hi: rgba(45, 212, 191, 0.24);
   --ui-banner-top: #ec4899; --ui-banner-bot: #be185d; --ui-banner-fg: #ffffff;
 }
 
 .cc-root[data-theme='pets'] {
   --ui-cta-top: #c084fc; --ui-cta-mid: #9333ea; --ui-cta-bot: #6b21a8; --ui-cta-glow: rgba(147, 51, 234, 0.5); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(252, 247, 255, 0.80); --ui-glass-bg-hover: rgba(252, 247, 255, 0.92); --ui-glass-rim: rgba(255, 255, 255, 0.82); --ui-glass-fg: #3b0764; --ui-glass-muted: #6b21a8;
+  --ui-glass-bg: rgba(252, 248, 255, 0.86); --ui-glass-bg-hover: rgba(252, 248, 255, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #4c1d95; --ui-glass-muted: #6b21a8;
   --ui-accent-top: #f472b6; --ui-accent-bot: #db2777; --ui-accent-glow: rgba(219, 39, 119, 0.46); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(88, 28, 135, 0.74); --ui-hud-rim: rgba(255, 255, 255, 0.28); --ui-hud-fg: #ffffff;
-  --ui-dock-bg: rgba(88, 28, 135, 0.74); --ui-dock-rim: rgba(255, 255, 255, 0.28); --ui-dock-fg: #ffffff;
+  --ui-hud-bg: rgba(252, 248, 255, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #4c1d95;
+  --ui-dock-bg: rgba(252, 248, 255, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #4c1d95;
   --ui-dock-pri-top: #f472b6; --ui-dock-pri-bot: #db2777; --ui-dock-pri-glow: rgba(219, 39, 119, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(252, 248, 255, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.85); --ui-modal-fg: #3b0764; --ui-modal-muted: #6b21a8;
+  --ui-modal-bg: rgba(252, 248, 255, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #3b0764; --ui-modal-muted: #6b21a8;
   --ui-well-bg: rgba(147, 51, 234, 0.10); --ui-well-fg: #3b0764; --ui-well-hi: rgba(244, 114, 182, 0.24);
   --ui-banner-top: #a855f7; --ui-banner-bot: #7e22ce; --ui-banner-fg: #ffffff;
 }
 
-/* 2.4 BRICK BREAKER — Cyber Smoked Obsidian, Electric Cyan & Plasma Magenta */
+/* 2.4 BRICK BREAKER — Vibrant Electric Cyber Indigo, Neon Cyan & Plasma Pink (Dark needed for glowing lasers!) */
 .br-root {
   --ui-cta-top: #45f4ff; --ui-cta-mid: #06b6d4; --ui-cta-bot: #0284c7; --ui-cta-glow: rgba(6, 182, 212, 0.55); --ui-cta-fg: #031c26;
-  --ui-glass-bg: rgba(15, 20, 48, 0.68); --ui-glass-bg-hover: rgba(24, 32, 72, 0.82); --ui-glass-rim: rgba(56, 232, 255, 0.28); --ui-glass-fg: #d9fcff; --ui-glass-muted: #93c5fd;
-  --ui-accent-top: #fb4d99; --ui-accent-bot: #db2777; --ui-accent-glow: rgba(236, 72, 153, 0.5); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(14, 19, 46, 0.72); --ui-hud-rim: rgba(56, 232, 255, 0.26); --ui-hud-fg: #67e8f9;
-  --ui-dock-bg: rgba(15, 20, 48, 0.72); --ui-dock-rim: rgba(56, 232, 255, 0.24); --ui-dock-fg: #cffafe;
-  --ui-dock-pri-top: #f43f8e; --ui-dock-pri-bot: #be185d; --ui-dock-pri-glow: rgba(244, 63, 142, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(13, 17, 42, 0.90); --ui-modal-rim: rgba(56, 232, 255, 0.24); --ui-modal-fg: #e0f7ff; --ui-modal-muted: #93c5fd;
-  --ui-well-bg: rgba(255, 255, 255, 0.08); --ui-well-fg: #e0f7ff; --ui-well-hi: rgba(219, 39, 119, 0.34);
-  --ui-banner-top: #06b6d4; --ui-banner-bot: #0369a1; --ui-banner-fg: #ffffff;
+  --ui-glass-bg: rgba(28, 30, 88, 0.72); --ui-glass-bg-hover: rgba(40, 44, 116, 0.84); --ui-glass-rim: rgba(56, 232, 255, 0.34); --ui-glass-fg: #e0fcff; --ui-glass-muted: #a5d8ff;
+  --ui-accent-top: #fb4d99; --ui-accent-bot: #db2777; --ui-accent-glow: rgba(236, 72, 153, 0.52); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(26, 28, 86, 0.74); --ui-hud-rim: rgba(56, 232, 255, 0.32); --ui-hud-fg: #7df2ff;
+  --ui-dock-bg: rgba(26, 28, 86, 0.74); --ui-dock-rim: rgba(56, 232, 255, 0.30); --ui-dock-fg: #d9fcff;
+  --ui-dock-pri-top: #f43f8e; --ui-dock-pri-bot: #be185d; --ui-dock-pri-glow: rgba(244, 63, 142, 0.50); --ui-dock-pri-fg: #ffffff;
+  --ui-modal-bg: rgba(24, 26, 78, 0.90); --ui-modal-rim: rgba(56, 232, 255, 0.30); --ui-modal-fg: #e8fcff; --ui-modal-muted: #a5d8ff;
+  --ui-well-bg: rgba(255, 255, 255, 0.10); --ui-well-fg: #e8fcff; --ui-well-hi: rgba(219, 39, 119, 0.34);
+  --ui-banner-top: #06b6d4; --ui-banner-bot: #0284c7; --ui-banner-fg: #ffffff;
   --ui-radius: 12px; --ui-cta-radius: 14px; --ui-dock-radius: 12px; --ui-modal-radius: 20px;
 }
 
-/* 2.5 BLOCK BLAST — Royal Sapphire Frosted Glass & Bullion Amber */
+/* 2.5 BLOCK BLAST — Sunlit Sky-Pearl Glass & Sunny Bullion Amber */
 .bb-root {
   --ui-cta-top: #ffd644; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-glow: rgba(245, 158, 11, 0.52); --ui-cta-fg: #261200;
-  --ui-glass-bg: rgba(22, 37, 88, 0.70); --ui-glass-bg-hover: rgba(32, 54, 122, 0.82); --ui-glass-rim: rgba(191, 219, 254, 0.24); --ui-glass-fg: #eff6ff; --ui-glass-muted: #bfdbfe;
-  --ui-accent-top: #fbbf24; --ui-accent-bot: #d97706; --ui-accent-glow: rgba(245, 158, 11, 0.48); --ui-accent-fg: #261200;
-  --ui-hud-bg: rgba(22, 37, 88, 0.72); --ui-hud-rim: rgba(253, 224, 71, 0.26); --ui-hud-fg: #fef3c7;
-  --ui-dock-bg: rgba(22, 37, 88, 0.72); --ui-dock-rim: rgba(191, 219, 254, 0.22); --ui-dock-fg: #eff6ff;
-  --ui-dock-pri-top: #fbbf24; --ui-dock-pri-bot: #d97706; --ui-dock-pri-glow: rgba(245, 158, 11, 0.48); --ui-dock-pri-fg: #261200;
-  --ui-modal-bg: rgba(18, 30, 74, 0.90); --ui-modal-rim: rgba(191, 219, 254, 0.22); --ui-modal-fg: #f8fafc; --ui-modal-muted: #bfdbfe;
-  --ui-well-bg: rgba(255, 255, 255, 0.09); --ui-well-fg: #f8fafc; --ui-well-hi: rgba(217, 119, 6, 0.34);
-  --ui-banner-top: #2563eb; --ui-banner-bot: #1d4ed8; --ui-banner-fg: #ffffff;
+  --ui-glass-bg: rgba(255, 255, 255, 0.84); --ui-glass-bg-hover: rgba(255, 255, 255, 0.95); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #153375; --ui-glass-muted: #3b5fa3;
+  --ui-accent-top: #38bdf8; --ui-accent-bot: #0284c7; --ui-accent-glow: rgba(2, 132, 199, 0.44); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 255, 255, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #153375;
+  --ui-dock-bg: rgba(255, 255, 255, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #153375;
+  --ui-dock-pri-top: #fbbf24; --ui-dock-pri-bot: #f59e0b; --ui-dock-pri-glow: rgba(245, 158, 11, 0.48); --ui-dock-pri-fg: #261200;
+  --ui-modal-bg: rgba(252, 254, 255, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.94); --ui-modal-fg: #153375; --ui-modal-muted: #3b5fa3;
+  --ui-well-bg: rgba(14, 165, 233, 0.10); --ui-well-fg: #153375; --ui-well-hi: rgba(251, 191, 36, 0.28);
+  --ui-banner-top: #38bdf8; --ui-banner-bot: #2563eb; --ui-banner-fg: #ffffff;
   --ui-radius: 14px; --ui-cta-radius: 18px; --ui-dock-radius: 14px; --ui-modal-radius: 24px;
 }
 
-/* 2.6 TILE MATCH — Zen Translucent Porcelain & Jade Emerald */
+/* 2.6 TILE MATCH — Sunlit Sakura Porcelain & Spring Jade */
 .tm-root {
-  --ui-cta-top: #34d399; --ui-cta-mid: #059669; --ui-cta-bot: #047857; --ui-cta-glow: rgba(16, 185, 129, 0.48); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(254, 252, 245, 0.80); --ui-glass-bg-hover: rgba(254, 252, 245, 0.92); --ui-glass-rim: rgba(255, 255, 255, 0.82); --ui-glass-fg: #1b3629; --ui-glass-muted: #4b6154;
-  --ui-accent-top: #10b981; --ui-accent-bot: #047857; --ui-accent-glow: rgba(16, 185, 129, 0.44); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(254, 252, 245, 0.80); --ui-hud-rim: rgba(255, 255, 255, 0.82); --ui-hud-fg: #1b3629;
-  --ui-dock-bg: rgba(254, 252, 245, 0.80); --ui-dock-rim: rgba(255, 255, 255, 0.82); --ui-dock-fg: #1b3629;
+  --ui-cta-top: #34d399; --ui-cta-mid: #10b981; --ui-cta-bot: #059669; --ui-cta-glow: rgba(16, 185, 129, 0.48); --ui-cta-fg: #ffffff;
+  --ui-glass-bg: rgba(255, 253, 248, 0.86); --ui-glass-bg-hover: rgba(255, 253, 248, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #184431; --ui-glass-muted: #3c6953;
+  --ui-accent-top: #ff70b8; --ui-accent-bot: #ec4899; --ui-accent-glow: rgba(236, 72, 153, 0.42); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 253, 248, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #184431;
+  --ui-dock-bg: rgba(255, 253, 248, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #184431;
   --ui-dock-pri-top: #10b981; --ui-dock-pri-bot: #047857; --ui-dock-pri-glow: rgba(16, 185, 129, 0.46); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(254, 252, 246, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.86); --ui-modal-fg: #1b3629; --ui-modal-muted: #4b6154;
-  --ui-well-bg: rgba(6, 78, 59, 0.08); --ui-well-fg: #1b3629; --ui-well-hi: rgba(16, 185, 129, 0.18);
-  --ui-banner-top: #10b981; --ui-banner-bot: #047857; --ui-banner-fg: #ffffff;
+  --ui-modal-bg: rgba(255, 254, 250, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.94); --ui-modal-fg: #184431; --ui-modal-muted: #3c6953;
+  --ui-well-bg: rgba(16, 185, 129, 0.10); --ui-well-fg: #184431; --ui-well-hi: rgba(244, 114, 182, 0.22);
+  --ui-banner-top: #10b981; --ui-banner-bot: #059669; --ui-banner-fg: #ffffff;
   --ui-radius: 15px; --ui-cta-radius: 18px; --ui-dock-radius: 15px; --ui-modal-radius: 24px;
 }
 
-/* 2.7 WATER SORT — Crystal Alchemist Frosted Teal & Luminous Aqua */
+/* 2.7 WATER SORT — Sunlit Tropical Pearl-Aqua & Sparkling Turquoise */
 .ws-root {
-  --ui-cta-top: #45f0df; --ui-cta-mid: #14b8a6; --ui-cta-bot: #0f766e; --ui-cta-glow: rgba(20, 184, 166, 0.52); --ui-cta-fg: #032624;
-  --ui-glass-bg: rgba(8, 44, 58, 0.68); --ui-glass-bg-hover: rgba(14, 64, 82, 0.82); --ui-glass-rim: rgba(94, 234, 212, 0.28); --ui-glass-fg: #d2fbf3; --ui-glass-muted: #99f6e4;
-  --ui-accent-top: #2dd4bf; --ui-accent-bot: #0d9488; --ui-accent-glow: rgba(20, 184, 166, 0.46); --ui-accent-fg: #032624;
-  --ui-hud-bg: rgba(8, 44, 58, 0.72); --ui-hud-rim: rgba(94, 234, 212, 0.28); --ui-hud-fg: #99f6e4;
-  --ui-dock-bg: rgba(8, 44, 58, 0.72); --ui-dock-rim: rgba(94, 234, 212, 0.26); --ui-dock-fg: #ccfbf1;
-  --ui-dock-pri-top: #2dd4bf; --ui-dock-pri-bot: #0d9488; --ui-dock-pri-glow: rgba(45, 212, 191, 0.48); --ui-dock-pri-fg: #032624;
-  --ui-modal-bg: rgba(7, 36, 48, 0.90); --ui-modal-rim: rgba(94, 234, 212, 0.24); --ui-modal-fg: #e6fffb; --ui-modal-muted: #99f6e4;
-  --ui-well-bg: rgba(255, 255, 255, 0.09); --ui-well-fg: #e6fffb; --ui-well-hi: rgba(20, 184, 166, 0.32);
-  --ui-banner-top: #14b8a6; --ui-banner-bot: #0f766e; --ui-banner-fg: #ffffff;
+  --ui-cta-top: #38e8ff; --ui-cta-mid: #06b6d4; --ui-cta-bot: #0284c7; --ui-cta-glow: rgba(6, 182, 212, 0.50); --ui-cta-fg: #ffffff;
+  --ui-glass-bg: rgba(255, 255, 255, 0.84); --ui-glass-bg-hover: rgba(255, 255, 255, 0.95); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #0c4a5e; --ui-glass-muted: #0e7490;
+  --ui-accent-top: #ff7a59; --ui-accent-bot: #f97316; --ui-accent-glow: rgba(249, 115, 22, 0.44); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 255, 255, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #0c4a5e;
+  --ui-dock-bg: rgba(255, 255, 255, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #0c4a5e;
+  --ui-dock-pri-top: #22d3ee; --ui-dock-pri-bot: #0284c7; --ui-dock-pri-glow: rgba(6, 182, 212, 0.48); --ui-dock-pri-fg: #ffffff;
+  --ui-modal-bg: rgba(246, 254, 255, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.94); --ui-modal-fg: #0c4a5e; --ui-modal-muted: #0e7490;
+  --ui-well-bg: rgba(6, 182, 212, 0.10); --ui-well-fg: #0c4a5e; --ui-well-hi: rgba(249, 115, 22, 0.20);
+  --ui-banner-top: #06b6d4; --ui-banner-bot: #0284c7; --ui-banner-fg: #ffffff;
   --ui-radius: 17px; --ui-cta-radius: 22px; --ui-dock-radius: 17px; --ui-modal-radius: 26px;
 }
 
-/* 2.8 BUBBLE POP — Starlight Translucent Violet & Iridescent Sky */
+/* 2.8 BUBBLE POP — Sunlit Fairy Sky-Pearl, Berry Pink & Azure */
 .bp-root {
-  --ui-cta-top: #c084fc; --ui-cta-mid: #9333ea; --ui-cta-bot: #7e22ce; --ui-cta-glow: rgba(168, 85, 247, 0.54); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(34, 24, 82, 0.68); --ui-glass-bg-hover: rgba(48, 34, 110, 0.82); --ui-glass-rim: rgba(216, 180, 254, 0.26); --ui-glass-fg: #f5f3ff; --ui-glass-muted: #c4b5fd;
-  --ui-accent-top: #38bdf8; --ui-accent-bot: #0284c7; --ui-accent-glow: rgba(56, 189, 248, 0.48); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(32, 22, 78, 0.72); --ui-hud-rim: rgba(196, 181, 253, 0.26); --ui-hud-fg: #e0f2fe;
-  --ui-dock-bg: rgba(32, 22, 78, 0.72); --ui-dock-rim: rgba(196, 181, 253, 0.24); --ui-dock-fg: #f3e8ff;
+  --ui-cta-top: #ff6cb8; --ui-cta-mid: #ec4899; --ui-cta-bot: #db2777; --ui-cta-glow: rgba(236, 72, 153, 0.50); --ui-cta-fg: #ffffff;
+  --ui-glass-bg: rgba(255, 255, 255, 0.84); --ui-glass-bg-hover: rgba(255, 255, 255, 0.95); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #3b1670; --ui-glass-muted: #6d28d9;
+  --ui-accent-top: #38bdf8; --ui-accent-bot: #0284c7; --ui-accent-glow: rgba(56, 189, 248, 0.46); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 255, 255, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #3b1670;
+  --ui-dock-bg: rgba(255, 255, 255, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #3b1670;
   --ui-dock-pri-top: #38bdf8; --ui-dock-pri-bot: #0284c7; --ui-dock-pri-glow: rgba(56, 189, 248, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(28, 18, 66, 0.90); --ui-modal-rim: rgba(216, 180, 254, 0.24); --ui-modal-fg: #f5f3ff; --ui-modal-muted: #c4b5fd;
-  --ui-well-bg: rgba(255, 255, 255, 0.09); --ui-well-fg: #f5f3ff; --ui-well-hi: rgba(56, 189, 248, 0.30);
-  --ui-banner-top: #8b5cf6; --ui-banner-bot: #6d28d9; --ui-banner-fg: #ffffff;
+  --ui-modal-bg: rgba(253, 250, 255, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.94); --ui-modal-fg: #3b1670; --ui-modal-muted: #6d28d9;
+  --ui-well-bg: rgba(139, 92, 246, 0.10); --ui-well-fg: #3b1670; --ui-well-hi: rgba(236, 72, 153, 0.20);
+  --ui-banner-top: #a855f7; --ui-banner-bot: #7e22ce; --ui-banner-fg: #ffffff;
   --ui-radius: 20px; --ui-cta-radius: 999px; --ui-dock-radius: 999px; --ui-modal-radius: 28px;
 }
 
 /* 2.9 FRUIT MERGE — Sunburst Orchard Cream & Juicy Tangerine */
 .fm-root {
-  --ui-cta-top: #ffa64d; --ui-cta-mid: #f97316; --ui-cta-bot: #c2410c; --ui-cta-glow: rgba(249, 115, 22, 0.5); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(255, 250, 240, 0.80); --ui-glass-bg-hover: rgba(255, 250, 240, 0.92); --ui-glass-rim: rgba(255, 255, 255, 0.82); --ui-glass-fg: #431407; --ui-glass-muted: #7c2d12;
+  --ui-cta-top: #ffa64d; --ui-cta-mid: #f97316; --ui-cta-bot: #ea580c; --ui-cta-glow: rgba(249, 115, 22, 0.5); --ui-cta-fg: #ffffff;
+  --ui-glass-bg: rgba(255, 251, 242, 0.86); --ui-glass-bg-hover: rgba(255, 251, 242, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #431407; --ui-glass-muted: #7c2d12;
   --ui-accent-top: #4ade80; --ui-accent-bot: #16a34a; --ui-accent-glow: rgba(22, 163, 74, 0.44); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(255, 250, 240, 0.80); --ui-hud-rim: rgba(255, 255, 255, 0.82); --ui-hud-fg: #431407;
-  --ui-dock-bg: rgba(255, 250, 240, 0.80); --ui-dock-rim: rgba(255, 255, 255, 0.82); --ui-dock-fg: #431407;
+  --ui-hud-bg: rgba(255, 251, 242, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #431407;
+  --ui-dock-bg: rgba(255, 251, 242, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #431407;
   --ui-dock-pri-top: #fb923c; --ui-dock-pri-bot: #ea580c; --ui-dock-pri-glow: rgba(234, 88, 12, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(255, 251, 242, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.86); --ui-modal-fg: #431407; --ui-modal-muted: #7c2d12;
+  --ui-modal-bg: rgba(255, 251, 242, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #431407; --ui-modal-muted: #7c2d12;
   --ui-well-bg: rgba(154, 52, 18, 0.08); --ui-well-fg: #431407; --ui-well-hi: rgba(34, 197, 94, 0.20);
   --ui-banner-top: #f97316; --ui-banner-bot: #c2410c; --ui-banner-fg: #ffffff;
   --ui-radius: 18px; --ui-cta-radius: 22px; --ui-dock-radius: 18px; --ui-modal-radius: 26px;
 }
 
-/* 2.10 FLOW CONNECT — Precision Carbon Glass & Laser Mint */
+/* 2.10 FLOW CONNECT — Vibrant Electric Cobalt Glass & Laser Mint (Dark needed for glowing neon pipes!) */
 .fc-root {
   --ui-cta-top: #34f5b2; --ui-cta-mid: #10b981; --ui-cta-bot: #047857; --ui-cta-glow: rgba(16, 185, 129, 0.52); --ui-cta-fg: #02261c;
-  --ui-glass-bg: rgba(17, 25, 42, 0.72); --ui-glass-bg-hover: rgba(28, 40, 66, 0.84); --ui-glass-rim: rgba(110, 231, 183, 0.22); --ui-glass-fg: #e2e8f0; --ui-glass-muted: #94a3b8;
-  --ui-accent-top: #10b981; --ui-accent-bot: #059669; --ui-accent-glow: rgba(16, 185, 129, 0.44); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(15, 23, 38, 0.74); --ui-hud-rim: rgba(110, 231, 183, 0.24); --ui-hud-fg: #6ee7b7;
-  --ui-dock-bg: rgba(15, 23, 38, 0.74); --ui-dock-rim: rgba(148, 163, 184, 0.2); --ui-dock-fg: #e2e8f0;
+  --ui-glass-bg: rgba(24, 36, 82, 0.74); --ui-glass-bg-hover: rgba(36, 52, 110, 0.86); --ui-glass-rim: rgba(110, 231, 183, 0.30); --ui-glass-fg: #ecfdf5; --ui-glass-muted: #a7f3d0;
+  --ui-accent-top: #10b981; --ui-accent-bot: #059669; --ui-accent-glow: rgba(16, 185, 129, 0.46); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(22, 34, 78, 0.76); --ui-hud-rim: rgba(110, 231, 183, 0.30); --ui-hud-fg: #86efac;
+  --ui-dock-bg: rgba(22, 34, 78, 0.76); --ui-dock-rim: rgba(148, 197, 255, 0.26); --ui-dock-fg: #ecfdf5;
   --ui-dock-pri-top: #10b981; --ui-dock-pri-bot: #047857; --ui-dock-pri-glow: rgba(16, 185, 129, 0.48); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(15, 22, 36, 0.90); --ui-modal-rim: rgba(110, 231, 183, 0.22); --ui-modal-fg: #f1f5f9; --ui-modal-muted: #94a3b8;
-  --ui-well-bg: rgba(255, 255, 255, 0.08); --ui-well-fg: #f1f5f9; --ui-well-hi: rgba(16, 185, 129, 0.28);
+  --ui-modal-bg: rgba(20, 30, 70, 0.90); --ui-modal-rim: rgba(110, 231, 183, 0.28); --ui-modal-fg: #f0fdf4; --ui-modal-muted: #a7f3d0;
+  --ui-well-bg: rgba(255, 255, 255, 0.10); --ui-well-fg: #f0fdf4; --ui-well-hi: rgba(16, 185, 129, 0.30);
   --ui-banner-top: #10b981; --ui-banner-bot: #047857; --ui-banner-fg: #ffffff;
   --ui-radius: 12px; --ui-cta-radius: 14px; --ui-dock-radius: 12px; --ui-modal-radius: 20px;
 }
 
-/* 2.11 WORD SWIPE — Botanical Frosted Parchment & Forest Sage */
+/* 2.11 WORD SWIPE — Sunlit Meadow Parchment & Joyful Leaf Green */
 .ws2-root {
-  --ui-cta-top: #fbbf24; --ui-cta-mid: #d97706; --ui-cta-bot: #b45309; --ui-cta-glow: rgba(217, 119, 6, 0.48); --ui-cta-fg: #ffffff;
-  --ui-glass-bg: rgba(254, 252, 240, 0.80); --ui-glass-bg-hover: rgba(254, 252, 240, 0.92); --ui-glass-rim: rgba(255, 255, 255, 0.82); --ui-glass-fg: #14532d; --ui-glass-muted: #3f6212;
-  --ui-accent-top: #22c55e; --ui-accent-bot: #15803d; --ui-accent-glow: rgba(21, 128, 61, 0.44); --ui-accent-fg: #ffffff;
-  --ui-hud-bg: rgba(254, 252, 240, 0.80); --ui-hud-rim: rgba(255, 255, 255, 0.82); --ui-hud-fg: #14532d;
-  --ui-dock-bg: rgba(254, 252, 240, 0.80); --ui-dock-rim: rgba(255, 255, 255, 0.82); --ui-dock-fg: #14532d;
-  --ui-dock-pri-top: #16a34a; --ui-dock-pri-bot: #15803d; --ui-dock-pri-glow: rgba(22, 163, 74, 0.46); --ui-dock-pri-fg: #ffffff;
-  --ui-modal-bg: rgba(254, 253, 244, 0.92); --ui-modal-rim: rgba(255, 255, 255, 0.85); --ui-modal-fg: #14532d; --ui-modal-muted: #3f6212;
-  --ui-well-bg: rgba(20, 83, 45, 0.09); --ui-well-fg: #14532d; --ui-well-hi: rgba(250, 204, 21, 0.28);
-  --ui-banner-top: #15803d; --ui-banner-bot: #166534; --ui-banner-fg: #ffffff;
+  --ui-cta-top: #fbbf24; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-glow: rgba(245, 158, 11, 0.48); --ui-cta-fg: #2b1400;
+  --ui-glass-bg: rgba(255, 254, 245, 0.86); --ui-glass-bg-hover: rgba(255, 254, 245, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #14532d; --ui-glass-muted: #3f6212;
+  --ui-accent-top: #22c55e; --ui-accent-bot: #16a34a; --ui-accent-glow: rgba(22, 163, 74, 0.44); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 254, 245, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #14532d;
+  --ui-dock-bg: rgba(255, 254, 245, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #14532d;
+  --ui-dock-pri-top: #22c55e; --ui-dock-pri-bot: #16a34a; --ui-dock-pri-glow: rgba(22, 163, 74, 0.46); --ui-dock-pri-fg: #ffffff;
+  --ui-modal-bg: rgba(254, 253, 244, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #14532d; --ui-modal-muted: #3f6212;
+  --ui-well-bg: rgba(22, 163, 74, 0.10); --ui-well-fg: #14532d; --ui-well-hi: rgba(250, 204, 21, 0.28);
+  --ui-banner-top: #22c55e; --ui-banner-bot: #15803d; --ui-banner-fg: #ffffff;
   --ui-radius: 16px; --ui-cta-radius: 20px; --ui-dock-radius: 16px; --ui-modal-radius: 24px;
 }
 
-/* 2.12 MERGE 2048 — Smoked Obsidian & Molten Bullion Gold */
+/* 2.12 MERGE 2048 — Sunlit Honey Cream & Golden Castle */
 .m2-root {
-  --ui-cta-top: #fde047; --ui-cta-mid: #eab308; --ui-cta-bot: #ca8a04; --ui-cta-glow: rgba(234, 179, 8, 0.52); --ui-cta-fg: #1c1917;
-  --ui-glass-bg: rgba(30, 26, 24, 0.74); --ui-glass-bg-hover: rgba(46, 40, 36, 0.86); --ui-glass-rim: rgba(253, 224, 71, 0.24); --ui-glass-fg: #fef3c7; --ui-glass-muted: #d6c5a3;
-  --ui-accent-top: #facc15; --ui-accent-bot: #ca8a04; --ui-accent-glow: rgba(234, 179, 8, 0.46); --ui-accent-fg: #1c1917;
-  --ui-hud-bg: rgba(28, 24, 22, 0.74); --ui-hud-rim: rgba(253, 224, 71, 0.24); --ui-hud-fg: #fde68a;
-  --ui-dock-bg: rgba(28, 24, 22, 0.74); --ui-dock-rim: rgba(253, 224, 71, 0.22); --ui-dock-fg: #fef3c7;
-  --ui-dock-pri-top: #facc15; --ui-dock-pri-bot: #ca8a04; --ui-dock-pri-glow: rgba(234, 179, 8, 0.48); --ui-dock-pri-fg: #1c1917;
-  --ui-modal-bg: rgba(26, 22, 20, 0.90); --ui-modal-rim: rgba(253, 224, 71, 0.22); --ui-modal-fg: #fef9c3; --ui-modal-muted: #d6c5a3;
-  --ui-well-bg: rgba(255, 255, 255, 0.08); --ui-well-fg: #fef9c3; --ui-well-hi: rgba(202, 138, 4, 0.34);
-  --ui-banner-top: #eab308; --ui-banner-bot: #a16207; --ui-banner-fg: #1c1917;
-  --ui-radius: 13px; --ui-cta-radius: 16px; --ui-dock-radius: 13px; --ui-modal-radius: 22px;
+  --ui-cta-top: #fde047; --ui-cta-mid: #f59e0b; --ui-cta-bot: #d97706; --ui-cta-glow: rgba(245, 158, 11, 0.50); --ui-cta-fg: #2b1400;
+  --ui-glass-bg: rgba(255, 252, 242, 0.86); --ui-glass-bg-hover: rgba(255, 252, 242, 0.96); --ui-glass-rim: rgba(255, 255, 255, 0.92); --ui-glass-fg: #451a03; --ui-glass-muted: #92400e;
+  --ui-accent-top: #fbbf24; --ui-accent-bot: #ea580c; --ui-accent-glow: rgba(234, 88, 12, 0.44); --ui-accent-fg: #ffffff;
+  --ui-hud-bg: rgba(255, 252, 242, 0.86); --ui-hud-rim: rgba(255, 255, 255, 0.92); --ui-hud-fg: #451a03;
+  --ui-dock-bg: rgba(255, 252, 242, 0.86); --ui-dock-rim: rgba(255, 255, 255, 0.92); --ui-dock-fg: #451a03;
+  --ui-dock-pri-top: #fbbf24; --ui-dock-pri-bot: #f59e0b; --ui-dock-pri-glow: rgba(245, 158, 11, 0.48); --ui-dock-pri-fg: #2b1400;
+  --ui-modal-bg: rgba(255, 253, 246, 0.94); --ui-modal-rim: rgba(255, 255, 255, 0.92); --ui-modal-fg: #451a03; --ui-modal-muted: #92400e;
+  --ui-well-bg: rgba(217, 119, 6, 0.10); --ui-well-fg: #451a03; --ui-well-hi: rgba(251, 191, 36, 0.30);
+  --ui-banner-top: #f59e0b; --ui-banner-bot: #d97706; --ui-banner-fg: #ffffff;
+  --ui-radius: 14px; --ui-cta-radius: 18px; --ui-dock-radius: 14px; --ui-modal-radius: 24px;
 }
 
 /* ==========================================================================
@@ -422,13 +500,13 @@
   border-radius: 0 !important;
 }
 
-/* Merge 2048 grid scales comfortably up to 480px on widescreen */
+/* Merge 2048 grid scales comfortably up to 480px on widescreen — Bright Sunlit Cream-Pearl Glass! */
 .m2-board {
   max-width: min(92vw, 480px) !important;
-  border: 1px solid rgba(253, 224, 71, 0.18) !important;
-  background: rgba(20, 17, 15, 0.62) !important;
-  backdrop-filter: blur(18px) !important;
-  box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.88) !important;
+  background: rgba(255, 251, 238, 0.74) !important;
+  backdrop-filter: blur(18px) saturate(145%) !important;
+  box-shadow: 0 22px 48px -12px rgba(140, 72, 10, 0.26), inset 0 1.5px 0 rgba(255, 255, 255, 0.95) !important;
 }
 
 /* Remove ALL confining dark boxes around games that DO NOT need one! */
@@ -826,11 +904,11 @@
   box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* Merge 2048 sculpted dark recessed cells */
+/* Merge 2048 warm sunlit cream recessed tile slots */
 .m2-cell {
-  border: 1px solid rgba(255, 255, 255, 0.06) !important;
-  background: rgba(12, 10, 9, 0.48) !important;
-  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.38) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  background: rgba(254, 215, 140, 0.44) !important;
+  box-shadow: inset 0 2px 6px rgba(146, 64, 14, 0.14) !important;
 }
 
 .m2-tile {

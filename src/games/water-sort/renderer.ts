@@ -593,8 +593,8 @@ export function drawBackground(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
-  // Soft fluffy pastel clouds on light themes
-  if (theme.isLight && theme.scene !== 'strawberry') {
+  // Soft fluffy pastel clouds on light themes without a full illustrated backdrop
+  if (theme.isLight && !theme.bgImage && theme.scene !== 'strawberry') {
     ctx.save();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
     const clouds = [
