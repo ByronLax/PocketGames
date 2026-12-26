@@ -1,7 +1,7 @@
 import type { GameSdk } from '../../sdk/gameSdk';
 import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { isRealAdProviderActive } from '../../sdk/ads';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { BlockBlastAudio } from './audio';
 import './block-blast.css';
 import {
@@ -2448,13 +2448,22 @@ export class BlockBlastEngine {
             willClear ? 0.6 + clearPulse * 0.4 : 0
           );
         } else {
+          // 3D carved recessed stone socket (top inner shadow + bottom catchlight lip)
+          const rCell = Math.max(5, size * 0.2);
           ctx.beginPath();
-          ctx.roundRect(cx, cy, size, size, Math.max(5, size * 0.18));
+          ctx.roundRect(cx, cy, size, size, rCell);
           ctx.fillStyle = theme.cellEmpty;
           ctx.fill();
-          ctx.strokeStyle = theme.cellStroke;
-          ctx.lineWidth = 1;
-          ctx.stroke();
+
+          const sockGrad = ctx.createLinearGradient(cx, cy, cx, cy + size);
+          sockGrad.addColorStop(0, 'rgba(4, 6, 22, 0.36)');
+          sockGrad.addColorStop(0.28, 'rgba(4, 6, 22, 0)');
+          sockGrad.addColorStop(0.82, 'rgba(255, 255, 255, 0)');
+          sockGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+          ctx.fillStyle = sockGrad;
+          ctx.beginPath();
+          ctx.roundRect(cx, cy, size, size, rCell);
+          ctx.fill();
         }
       }
     }
@@ -2843,52 +2852,86 @@ export class BlockBlastEngine {
         ctx.stroke();
       }
     } else {
-      // Hyper-vibrant 3D Beveled Royal Jewel block
+      // Sculpted 4-Facet 3D Beveled Crystal Gem Cube (borderless Clash/Royal Match depth!)
+      const lip = Math.max(2.5, size * 0.09);
       const grad = ctx.createLinearGradient(x, y, x, y + size);
       grad.addColorStop(0, def.light);
       grad.addColorStop(0.22, def.base);
-      grad.addColorStop(0.76, def.base);
+      grad.addColorStop(0.74, def.base);
       grad.addColorStop(1, def.dark);
 
+      // 3D solid dark extruded bottom cushion
+      ctx.fillStyle = def.dark;
       ctx.beginPath();
-      ctx.roundRect(x, y, size, size, radius);
+      ctx.roundRect(x, y + lip * 0.55, size, size - lip * 0.2, radius);
+      ctx.fill();
+
+      // Main vibrant body face
+      ctx.beginPath();
+      ctx.roundRect(x, y, size, size - lip * 0.45, radius);
       ctx.fillStyle = grad;
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Inner crystal facet bevel
-      const inset = Math.max(3, size * 0.16);
-      const innerGrad = ctx.createLinearGradient(x + inset, y + inset, x + size - inset, y + size - inset);
-      innerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
-      innerGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
-      innerGrad.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
+      // Angled 4-side 3D bevel facets (top bright, left mid-light, right/bottom rich shade)
+      const inset = Math.max(3.5, size * 0.165);
+      const faceH = size - lip * 0.45;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, size, faceH, radius);
+      ctx.clip();
+
+      // Top bright bevel trapezoid
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x + size - inset, y + inset);
+      ctx.lineTo(x + inset, y + inset);
+      ctx.closePath();
+      ctx.fill();
+
+      // Left catchlight bevel
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + inset, y + inset);
+      ctx.lineTo(x + inset, y + faceH - inset);
+      ctx.lineTo(x, y + faceH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bottom deep shadow bevel
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(x, y + faceH);
+      ctx.lineTo(x + inset, y + faceH - inset);
+      ctx.lineTo(x + size - inset, y + faceH - inset);
+      ctx.lineTo(x + size, y + faceH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Raised center crystal plateau with soft specular shine
+      const plateauGrad = ctx.createLinearGradient(x + inset, y + inset, x + size - inset, y + faceH - inset);
+      plateauGrad.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+      plateauGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.06)');
+      plateauGrad.addColorStop(1, 'rgba(0, 0, 0, 0.12)');
+      ctx.fillStyle = plateauGrad;
       ctx.beginPath();
       ctx.roundRect(
         x + inset,
         y + inset,
         Math.max(2, size - inset * 2),
-        Math.max(2, size - inset * 2),
-        Math.max(2, radius * 0.5)
-      );
-      ctx.fillStyle = innerGrad;
-      ctx.fill();
-
-      // Liquid-glass top specular pill shine
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
-      ctx.beginPath();
-      ctx.roundRect(
-        x + inset,
-        y + Math.max(2, size * 0.08),
-        Math.max(2, size - inset * 2),
-        Math.max(2.5, size * 0.17),
-        Math.max(2, radius * 0.5)
+        Math.max(2, faceH - inset * 2),
+        Math.max(2.5, radius * 0.48)
       );
       ctx.fill();
 
-      // Tiny diamond sparkle dot in top-left corner
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      // Crisp glossy top-left diamond gleam
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
       ctx.beginPath();
-      ctx.arc(x + size * 0.24, y + size * 0.22, Math.max(1.2, size * 0.055), 0, Math.PI * 2);
+      ctx.ellipse(x + size * 0.3, y + size * 0.21, size * 0.14, size * 0.065, -0.35, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2898,14 +2941,6 @@ export class BlockBlastEngine {
       ctx.beginPath();
       ctx.arc(x + size / 2, y + size / 2 + 1, Math.max(2, size * 0.1), 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    if (style !== 'neon') {
-      ctx.strokeStyle = 'rgba(12, 6, 32, 0.42)';
-      ctx.lineWidth = Math.max(1.3, size * 0.04);
-      ctx.beginPath();
-      ctx.roundRect(x + 0.6, y + 0.6, size - 1.2, size - 1.2, radius);
-      ctx.stroke();
     }
 
     ctx.restore();

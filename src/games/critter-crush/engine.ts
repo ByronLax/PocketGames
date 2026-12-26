@@ -1,6 +1,6 @@
 import type { GameSdk } from '../../sdk/gameSdk';
 import { ClashVfxSystem } from '../../sdk/clashVfx';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { CritterCrushAudio } from './audio';
 import { generateCrushLevel, TOTAL_CRUSH_LEVELS } from './levels';
 import {
@@ -1929,16 +1929,21 @@ export class CritterCrushEngine {
       }
     }
 
-    // Idle hint shimmer ring
+    // Idle hint soft golden sun-glow aura (borderless Royal Match style!)
     if (this.hintPair) {
-      const pulse = 0.5 + 0.5 * Math.sin(this.timeSec * 8);
+      const pulse = 0.5 + 0.5 * Math.sin(this.timeSec * 6.5);
       ctx.save();
-      ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + pulse * 0.5})`;
-      ctx.lineWidth = 3;
       for (const h of this.hintPair) {
+        const hx = (h.c + 0.5) * cs;
+        const hy = (h.r + 0.5) * cs;
+        const hg = ctx.createRadialGradient(hx, hy, cs * 0.08, hx, hy, cs * (0.48 + pulse * 0.14));
+        hg.addColorStop(0, `rgba(255, 245, 160, ${0.42 + pulse * 0.36})`);
+        hg.addColorStop(0.6, `rgba(255, 196, 0, ${0.22 + pulse * 0.25})`);
+        hg.addColorStop(1, 'rgba(255, 196, 0, 0)');
+        ctx.fillStyle = hg;
         ctx.beginPath();
-        ctx.roundRect(h.c * cs + 3, h.r * cs + 3, cs - 6, cs - 6, 10);
-        ctx.stroke();
+        ctx.arc(hx, hy, cs * (0.48 + pulse * 0.14), 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }

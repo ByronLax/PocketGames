@@ -1,6 +1,6 @@
 import type { GameSdk } from '../../sdk/types';
 import { ClashVfxSystem } from '../../sdk/clashVfx';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { FruitMergeAudio } from './audio';
 import './fruit-merge.css';
 
@@ -1392,19 +1392,48 @@ export class FruitMergeEngine {
     ctx.stroke();
     ctx.restore();
 
-    // Aim guide & current fruit waiting to drop
+    // Aim guide, precision ghost landing ring & current fruit waiting to drop
     if (!this.gameOverTriggered && this.dropCooldown <= 0.12) {
       const spec = FRUITS[this.currentTier];
       const aimRad = this.fruitR(this.currentTier);
       const clampedAim = Math.max(this.jarLeft + aimRad + 2, Math.min(this.jarRight - aimRad - 2, this.aimX));
 
+      // Compute exact landing Y by checking highest resting body in the drop column
+      let landY = this.jarBottom - aimRad - 2;
+      for (const b of this.bodies) {
+        const dx = Math.abs(b.x - clampedAim);
+        const minDist = b.r + aimRad;
+        if (dx < minDist) {
+          const hitY = b.y - Math.sqrt(Math.max(0, minDist * minDist - dx * dx));
+          if (hitY < landY && hitY > this.jarTop - aimRad) {
+            landY = hitY;
+          }
+        }
+      }
+
       ctx.save();
-      ctx.setLineDash([4, 6]);
+      // Glowing pearl bead drop guide
+      const startY = this.jarTop - 6;
+      for (let py = startY; py < landY - aimRad * 0.7; py += 14) {
+        ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.36)' : 'rgba(92, 52, 22, 0.28)';
+        ctx.beginPath();
+        ctx.arc(clampedAim, py, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft translucent ghost landing silhouette ring
+      const pulseR = 1 + 0.045 * Math.sin(now * 0.008);
+      ctx.globalAlpha = 0.26;
+      ctx.fillStyle = spec.color;
       ctx.beginPath();
-      ctx.moveTo(clampedAim, this.jarTop - 16);
-      ctx.lineTo(clampedAim, this.jarBottom - 8);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(74,44,29,0.22)';
+      ctx.arc(clampedAim, landY, aimRad * 0.94 * pulseR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.62;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(clampedAim, landY, aimRad * 0.96 * pulseR, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 

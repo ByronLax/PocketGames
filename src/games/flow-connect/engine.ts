@@ -1,5 +1,5 @@
 import type { GameSdk } from '../../sdk/types';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { FlowConnectAudio } from './audio';
 import { generateFlowLevel, TOTAL_FLOW_LEVELS, type FlowLevel, type GridPos } from './levels';
@@ -1041,27 +1041,26 @@ export class FlowConnectEngine {
     ctx.fill();
 
     const pad = Math.max(2.5, cell * 0.06);
-    const tileR = Math.max(6, cell * 0.18);
+    const tileR = Math.max(7, cell * 0.2);
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         const tx = c * cell + pad;
         const ty = r * cell + pad;
         const ts = cell - pad * 2;
-        ctx.fillStyle = 'rgba(6, 8, 26, 0.78)';
+        // 3D recessed carved socket lip
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
         ctx.beginPath();
-        ctx.roundRect(tx, ty + 2, ts, ts, tileR);
+        ctx.roundRect(tx, ty + 1.5, ts, ts, tileR);
         ctx.fill();
 
         const tileGrad = ctx.createLinearGradient(tx, ty, tx, ty + ts);
-        tileGrad.addColorStop(0, 'rgba(34, 42, 88, 0.80)');
-        tileGrad.addColorStop(1, 'rgba(18, 22, 56, 0.84)');
+        tileGrad.addColorStop(0, 'rgba(11, 14, 38, 0.92)');
+        tileGrad.addColorStop(0.28, 'rgba(24, 30, 68, 0.88)');
+        tileGrad.addColorStop(1, 'rgba(30, 38, 82, 0.84)');
         ctx.fillStyle = tileGrad;
         ctx.beginPath();
         ctx.roundRect(tx, ty, ts, ts, tileR);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(120, 195, 255, 0.18)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
       }
     }
 
@@ -1141,61 +1140,76 @@ export class FlowConnectEngine {
           ctx.shadowBlur = 0;
         }
       }
+      // Active drag live energy comet orb at the moving pipe tip!
+      if (this.activePairId === pair.id && !this.isPairComplete(pair.id)) {
+        const tip = path[path.length - 1];
+        const tx = (tip.c + 0.5) * cell;
+        const ty = (tip.r + 0.5) * cell;
+        const pulse = 1 + 0.14 * Math.sin(this.animPhase * 11);
+        ctx.fillStyle = `${pair.color}55`;
+        ctx.beginPath();
+        ctx.arc(tx, ty, pipeW * 0.95 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(tx, ty, pipeW * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // 3D Domed Candy-Gem Endpoint Orbs!
-    const dotR = cell * 0.265;
+    // 3D Sculpted Metallic-Pedestal Crystal Energy Orbs (zero thin wire outlines!)
+    const dotR = cell * 0.275;
     for (const pair of this.level.pairs) {
       const connected = this.isPairComplete(pair.id);
       const breathe = connected ? 1 + 0.08 * Math.sin(this.animPhase * 4.5 + pair.id) : 1;
-      const ringR = cell * 0.335 * breathe;
+      const ringR = cell * 0.355 * breathe;
       for (const ep of [pair.start, pair.end]) {
         const cx = (ep.c + 0.5) * cell;
         const cy = (ep.r + 0.5) * cell;
 
         ctx.save();
-        // Outer halo ring
+        // Soft ambient energy aura
+        const aura = ctx.createRadialGradient(cx, cy, dotR * 0.5, cx, cy, ringR * 1.15);
+        aura.addColorStop(0, `${pair.color}${connected ? '66' : '34'}`);
+        aura.addColorStop(1, `${pair.color}00`);
+        ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-        ctx.fillStyle = `${pair.color}${connected ? '32' : '18'}`;
-        ctx.fill();
-        ctx.strokeStyle = `${pair.color}${connected ? 'dd' : '60'}`;
-        ctx.lineWidth = connected ? 2.2 : 1.5;
-        ctx.stroke();
-
-        // 3D contact shadow under gem orb
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-        ctx.beginPath();
-        ctx.arc(cx + 1, cy + 3, dotR * 0.98, 0, Math.PI * 2);
+        ctx.arc(cx, cy, ringR * 1.15, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3D Spherical Candy-Gem Gradient
+        // 3D Sculpted Metallic Pedestal Socket under orb
+        const pedGrad = ctx.createLinearGradient(cx, cy - dotR * 1.1, cx, cy + dotR * 1.2);
+        pedGrad.addColorStop(0, '#64748b');
+        pedGrad.addColorStop(0.5, '#1e293b');
+        pedGrad.addColorStop(1, '#090d1f');
+        ctx.fillStyle = pedGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 2.5, dotR * 1.14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3D Spherical Crystal Gem Gradient (borderless!)
         if (isDark) {
           ctx.shadowColor = pair.color;
-          ctx.shadowBlur = connected ? 16 : 10;
+          ctx.shadowBlur = connected ? 18 : 11;
         }
         const grad = ctx.createRadialGradient(
           cx - dotR * 0.34,
           cy - dotR * 0.36,
-          dotR * 0.08,
+          dotR * 0.06,
           cx,
           cy,
           dotR,
         );
         grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.26, pair.color);
-        grad.addColorStop(0.84, pair.color);
-        grad.addColorStop(1, 'rgba(15, 23, 42, 0.55)');
+        grad.addColorStop(0.24, pair.color);
+        grad.addColorStop(0.8, pair.color);
+        grad.addColorStop(1, 'rgba(8, 10, 28, 0.62)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
         ctx.fill();
-
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
 
         // Curved top-left specular candy glaze + pinpoint sparkle
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';

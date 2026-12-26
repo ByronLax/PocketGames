@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { GAMES } from '../games/registry';
 import { getDailyState } from '../sdk/dailyQuests';
+import { publicAssetUrl } from '../sdk/assetUrl';
 import {
   getBestScoreForGame,
   getGlobalMuted,
@@ -33,6 +34,166 @@ interface WebsiteHomeViewProps {
 }
 
 function GameCardArtwork({ game }: { game: GameRegistryEntry }) {
+  // Showcase genuine Blender 5.3 Cycles 3D studio artwork for 3D-upgraded games!
+  if (game.slug === 'parking-jam') {
+    return (
+      <div
+        className="pg-card-art"
+        style={{
+          background: 'linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #34d399 100%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <img
+          src={publicAssetUrl('models/parking-jam/hero.png')}
+          alt=""
+          style={{ height: '108%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.3))' }}
+        />
+      </div>
+    );
+  }
+  if (game.slug === 'stack-tower') {
+    return (
+      <div
+        className="pg-card-art"
+        style={{
+          background: 'linear-gradient(180deg, #38bdf8 0%, #818cf8 55%, #f472b6 100%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <img
+          src={publicAssetUrl('models/stack-tower/hero.png')}
+          alt=""
+          style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.28))' }}
+        />
+      </div>
+    );
+  }
+  if (game.slug === 'brick-breaker') {
+    return (
+      <div
+        className="pg-card-art"
+        style={{
+          background: `url('${publicAssetUrl('models/brick-breaker/bg_neon.jpg')}') center/cover`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <img
+          src={publicAssetUrl('models/brick-breaker/hero.png')}
+          alt=""
+          style={{ height: '104%', width: 'auto', objectFit: 'contain', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.5))' }}
+        />
+      </div>
+    );
+  }
+  if (game.slug === 'critter-crush') {
+    return (
+      <div
+        className="pg-card-art"
+        style={{
+          background: `url('${publicAssetUrl('models/critter-crush/bg_farm.jpg')}') center/cover`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          padding: '0 12px',
+          overflow: 'hidden',
+        }}
+      >
+        {['fox', 'bunny', 'chick', 'frog', 'piggy'].map((name, i) => (
+          <img
+            key={name}
+            src={publicAssetUrl(`models/critter-crush/critters/${name}.png`)}
+            alt=""
+            style={{
+              width: i === 2 ? 54 : 44,
+              height: i === 2 ? 54 : 44,
+              objectFit: 'contain',
+              transform: `translateY(${i % 2 === 0 ? -4 : 5}px)`,
+              filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.34))',
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (game.slug === 'fruit-merge') {
+    return (
+      <div
+        className="pg-card-art"
+        style={{
+          background: `url('${publicAssetUrl('models/fruit-merge/bg.jpg')}') center/cover`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+          padding: '0 10px',
+          overflow: 'hidden',
+        }}
+      >
+        {[1, 3, 7, 9, 2].map((id, i) => (
+          <img
+            key={id}
+            src={publicAssetUrl(`models/fruit-merge/fruits/${id}.png`)}
+            alt=""
+            style={{
+              width: i === 2 ? 56 : 44,
+              height: i === 2 ? 56 : 44,
+              objectFit: 'contain',
+              transform: `translateY(${i % 2 === 0 ? 4 : -4}px)`,
+              filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.32))',
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (game.slug === 'tile-match') {
+    return (
+      <div
+        className="pg-card-art"
+        style={{
+          background: `url('${publicAssetUrl('models/critter-crush/bg_farm.jpg')}') center/cover`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 10,
+          overflow: 'hidden',
+        }}
+      >
+        {[0, 8, 11].map((id, i) => (
+          <div
+            key={id}
+            style={{
+              width: 58,
+              height: 66,
+              borderRadius: 14,
+              background: 'linear-gradient(180deg, #ffffff 0%, #f1e5cd 100%)',
+              boxShadow: '0 6px 0 #9e8868, 0 12px 18px rgba(0,0,0,0.3)',
+              display: 'grid',
+              placeItems: 'center',
+              transform: `translateY(${i === 1 ? -5 : 4}px)`,
+            }}
+          >
+            <img
+              src={publicAssetUrl(`models/tile-match/icons/${id}.png`)}
+              alt=""
+              style={{ width: 46, height: 46, objectFit: 'contain', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.22))' }}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (game.slug === 'water-sort') {
     return (
       <svg viewBox="0 0 240 128" className="pg-card-art" aria-hidden="true">

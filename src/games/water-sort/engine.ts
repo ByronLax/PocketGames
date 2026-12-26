@@ -1,5 +1,6 @@
 import type { GameSdk } from '../../sdk/gameSdk';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { WaterSortAudio } from './audio';
 import { WS_ICONS } from './icons';
 import {
@@ -102,6 +103,7 @@ export class WaterSortEngine {
   private particles: Particle[] = [];
   private ripples: SplashRipple[] = [];
   private corkAnims = new Map<number, CorkAnim>();
+  private clashVfx = new ClashVfxSystem();
   private playState: PlayState = 'playing';
   private levelPage = 0;
   private addTubePending = false;
@@ -1835,12 +1837,9 @@ export class WaterSortEngine {
       this.corkAnims.set(anim.toIndex, { tubeIndex: anim.toIndex, progress: 0 });
       const r = this.tubeRects[anim.toIndex];
       if (r) {
-        this.spawnSparkles(
-          r.x + r.w / 2,
-          r.y + 8,
-          LIQUID_PALETTE[anim.color % LIQUID_PALETTE.length].light,
-          18
-        );
+        const solvedCol = LIQUID_PALETTE[anim.color % LIQUID_PALETTE.length].light;
+        this.spawnSparkles(r.x + r.w / 2, r.y + 8, solvedCol, 18);
+        this.clashVfx.spawnBlast(r.x + r.w / 2, r.y + 12, Math.max(42, r.w * 0.95), solvedCol, 'crystal');
       }
       if (!this.rewardedSolvedTubes.has(anim.toIndex)) {
         this.rewardedSolvedTubes.add(anim.toIndex);
@@ -2185,6 +2184,7 @@ export class WaterSortEngine {
         }
       }
 
+      this.clashVfx.update(sec);
       this.render();
     }
 
@@ -2214,6 +2214,13 @@ export class WaterSortEngine {
       colorblind: this.settings.colorblind,
       revealedFrom: this.revealedFrom,
     });
+
+    if (this.clashVfx.hasActive()) {
+      this.ctx.save();
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.clashVfx.draw(this.ctx);
+      this.ctx.restore();
+    }
 
     if (
       this.gpCursorIndex !== null &&

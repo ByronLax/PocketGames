@@ -1,4 +1,4 @@
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 
 export type CrushThemeId = 'farm' | 'pets' | 'candy' | 'ocean' | 'space' | 'gems';
 export type PowerUpType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';

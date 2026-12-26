@@ -1,8 +1,26 @@
 import type { GameSdk } from '../../sdk/gameSdk';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import { TileMatchAudio } from './audio';
 import { generateTileMatchLevel, TOTAL_TILE_MATCH_LEVELS } from './levels';
 import './tile-match.css';
+
+const TILE_ICON_SPRITES: (HTMLImageElement | null)[] = new Array(16).fill(null);
+let tileSpritesRequested = false;
+
+function preloadTileIcons(onLoad?: () => void): void {
+  if (tileSpritesRequested) return;
+  tileSpritesRequested = true;
+  for (let i = 0; i < 16; i++) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      TILE_ICON_SPRITES[i] = img;
+      onLoad?.();
+    };
+    img.src = publicAssetUrl(`models/tile-match/icons/${i}.png`);
+  }
+}
 
 type TmThemeId = 'zen-garden' | 'bakery-pastel' | 'sky-meadow' | 'midnight-zen';
 
@@ -174,6 +192,7 @@ export class TileMatchEngine {
   private particles: PopParticle[] = [];
   private rings: MatchRing[] = [];
   private popups: MatchPopup[] = [];
+  private clashVfx = new ClashVfxSystem();
   private combo = 0;
   private reviveUsed = false;
 
@@ -444,15 +463,18 @@ export class TileMatchEngine {
     const hero = document.createElement('div');
     hero.className = 'tm-hero';
     hero.innerHTML = `
-      <span class="tm-chip">Triple Tile Zen Puzzle</span>
+      <span class="tm-chip">Triple Tile 3D Puzzle</span>
       <h1 class="tm-title">TILE MATCH</h1>
-      <p class="tm-sub">Match 3 cozy tiles in your tray to clear layered stacks</p>
+      <p class="tm-sub">Match 3 glossy 3D porcelain tiles in your tray to clear layered stacks</p>
       <div class="tm-hero-tiles">
-        <div class="tm-hero-tile">🍓</div>
-        <div class="tm-hero-tile">🌸</div>
-        <div class="tm-hero-tile">🧁</div>
+        <div class="tm-hero-tile"><img src="${publicAssetUrl('models/tile-match/icons/0.png')}" alt="" style="width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.22));"/></div>
+        <div class="tm-hero-tile"><img src="${publicAssetUrl('models/tile-match/icons/8.png')}" alt="" style="width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.22));"/></div>
+        <div class="tm-hero-tile"><img src="${publicAssetUrl('models/tile-match/icons/11.png')}" alt="" style="width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.22));"/></div>
       </div>
     `;
+    preloadTileIcons(() => {
+      if (!this.destroyed && this.viewMode === 'play') this.render();
+    });
 
     const actions = document.createElement('div');
     actions.className = 'tm-home-actions';
@@ -858,6 +880,13 @@ export class TileMatchEngine {
         const drawH = drawW * 1.12;
         const midItem = removedItems[1] ?? removedItems[0];
         const midDef = TILE_TYPES[midItem.typeId % TILE_TYPES.length];
+        this.clashVfx.spawnBlast(
+          midItem.targetX + drawW / 2,
+          midItem.targetY + drawH / 2,
+          Math.max(44, drawW * 1.15),
+          midDef.rim,
+          this.combo >= 3 ? 'elixir' : 'fire',
+        );
         this.rings.push({
           x: midItem.targetX + drawW / 2,
           y: midItem.targetY + drawH / 2,
@@ -1371,6 +1400,7 @@ export class TileMatchEngine {
         this.popups[i].y -= 42 * sec;
         if (this.popups[i].life >= this.popups[i].maxLife) this.popups.splice(i, 1);
       }
+      this.clashVfx.update(sec);
       this.render();
     }
 
@@ -1514,6 +1544,8 @@ export class TileMatchEngine {
       ctx.restore();
     }
 
+    this.clashVfx.draw(ctx);
+
     // Floating Comic Match Callouts
     for (const pop of this.popups) {
       const t = pop.life / pop.maxLife;
@@ -1561,90 +1593,96 @@ export class TileMatchEngine {
     typeId: number,
     blocked: boolean
   ): void {
-    const def = TILE_TYPES[typeId % TILE_TYPES.length];
-    const r = Math.max(9, w * 0.24);
-    const depth = Math.max(6, Math.round(h * 0.11));
+    const idx = typeId % TILE_TYPES.length;
+    const def = TILE_TYPES[idx];
+    const r = Math.max(10, w * 0.25);
+    const depth = Math.max(7, Math.round(h * 0.125));
 
     ctx.save();
-    // 1. Soft 3D Ambient Ground Drop Shadow
-    ctx.fillStyle = blocked ? 'rgba(15, 23, 42, 0.18)' : 'rgba(15, 23, 42, 0.3)';
+    // 1. Soft 3D Ambient Occlusion Drop Shadow
+    ctx.fillStyle = blocked ? 'rgba(12, 16, 36, 0.2)' : 'rgba(12, 16, 36, 0.34)';
     ctx.beginPath();
-    ctx.roundRect(x + 1.5, y + depth + 2.5, w, h, r);
+    ctx.roundRect(x + 1.5, y + depth + 3, w, h, r);
     ctx.fill();
 
-    // 2. Thick 3D Extruded Candy-Ceramic Base Wall
+    // 2. Thick 3D Extruded Warm Porcelain / Tinted Mahjong Clay Base
     const wallGrad = ctx.createLinearGradient(x, y + h - 4, x, y + h + depth);
-    wallGrad.addColorStop(0, blocked ? '#94a3b8' : def.rim);
-    wallGrad.addColorStop(1, blocked ? '#64748b' : def.base);
+    wallGrad.addColorStop(0, blocked ? '#9890a6' : '#dfd2b8');
+    wallGrad.addColorStop(0.55, blocked ? '#736c82' : '#c2ae8b');
+    wallGrad.addColorStop(1, blocked ? '#544e63' : '#967f5c');
     ctx.fillStyle = wallGrad;
     ctx.beginPath();
     ctx.roundRect(x, y + depth, w, h, r);
     ctx.fill();
 
-    // 3. Glossy Sculpted Ivory/Candy Cushion Body
+    // 3. Sculpted Borderless Glossy Ivory Porcelain Cushion Face (zero harsh neon border!)
     const faceGrad = ctx.createLinearGradient(x, y, x, y + h);
-    faceGrad.addColorStop(0, blocked ? '#e2e8f0' : '#ffffff');
-    faceGrad.addColorStop(0.55, blocked ? '#cbd5e1' : def.tint);
-    faceGrad.addColorStop(1, blocked ? '#94a3b8' : '#ffffff');
+    faceGrad.addColorStop(0, blocked ? '#dcd8e2' : '#ffffff');
+    faceGrad.addColorStop(0.65, blocked ? '#c7c1d1' : '#fcf8ee');
+    faceGrad.addColorStop(1, blocked ? '#b0a9bd' : '#ede2cb');
     ctx.fillStyle = faceGrad;
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
     ctx.fill();
 
-    // Crisp colored candy border rim
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = blocked ? 'rgba(100,116,139,0.45)' : def.rim;
-    ctx.stroke();
-
-    // 4. Inner Recessed Glossy Medallion Well
+    // 4. Soft Color-Coded Inner Radial Cushion Glow (helps instant eye-scan without harsh rim!)
     const wellGrad = ctx.createRadialGradient(
-      x + w * 0.38,
-      y + h * 0.34,
-      w * 0.05,
+      x + w * 0.5,
+      y + h * 0.5,
+      w * 0.04,
       x + w * 0.5,
       y + h * 0.52,
-      w * 0.52
+      w * 0.48
     );
     wellGrad.addColorStop(0, '#ffffff');
-    wellGrad.addColorStop(0.7, def.tint);
-    wellGrad.addColorStop(1, def.rim + '44');
+    wellGrad.addColorStop(0.68, def.tint);
+    wellGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = wellGrad;
-    ctx.globalAlpha = blocked ? 0.45 : 0.95;
+    ctx.globalAlpha = blocked ? 0.38 : 0.78;
     ctx.beginPath();
-    ctx.roundRect(x + 4, y + 4, w - 8, h - 9, Math.max(6, r - 3));
+    ctx.roundRect(x + 3, y + 3, w - 6, h - 7, Math.max(7, r - 3));
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // 5. Curved Top-Left Candy Glaze Specular Highlight!
+    // 5. Crisp Top Specular Ceramic Glaze Catchlight
     if (!blocked) {
-      const glaze = ctx.createLinearGradient(x, y + 2, x, y + h * 0.42);
-      glaze.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      const glaze = ctx.createLinearGradient(x, y + 1.5, x, y + h * 0.38);
+      glaze.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
       glaze.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = glaze;
       ctx.beginPath();
-      ctx.roundRect(x + 5, y + 2.5, w - 10, h * 0.36, [r - 3, r - 3, r, r]);
+      ctx.roundRect(x + 4, y + 2, w - 8, h * 0.34, [r - 3, r - 3, r, r]);
       ctx.fill();
     }
 
-    // 6. Crisp Pop-Out Emblem with subtle 3D drop shadow
-    ctx.font = `${Math.round(w * 0.54)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.globalAlpha = blocked ? 0.36 : 1;
-    if (!blocked) {
-      ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 2;
+    // 6. Genuine Blender 5.3 Cycles 3D Model Icon (graceful fallback if still loading)
+    const sprite = TILE_ICON_SPRITES[idx];
+    ctx.globalAlpha = blocked ? 0.42 : 1;
+    if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+      const iconSize = Math.min(w, h) * 0.84;
+      const ix = x + (w - iconSize) / 2;
+      const iy = y + (h - iconSize) / 2;
+      if (!blocked) {
+        ctx.shadowColor = 'rgba(32, 20, 8, 0.24)';
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 3;
+      }
+      ctx.drawImage(sprite, ix, iy, iconSize, iconSize);
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+    } else {
+      ctx.font = `${Math.round(w * 0.54)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(def.icon, x + w / 2, y + h / 2 + 1.5);
     }
-    ctx.fillText(def.icon, x + w / 2, y + h / 2 + 1.5);
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
 
     // 7. Rich 3D Covered-Layer Dim Shade
     if (blocked) {
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.roundRect(x, y, w, h + depth, r);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.fillStyle = 'rgba(18, 16, 40, 0.34)';
       ctx.fill();
     }
     ctx.restore();

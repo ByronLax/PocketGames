@@ -1,6 +1,6 @@
 import type { GameSdk } from '../../sdk/gameSdk';
 import { ClashVfxSystem } from '../../sdk/clashVfx';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { BrickBreakerAudio } from './audio';
 import './brick-breaker.css';
 
@@ -2300,68 +2300,89 @@ export class BrickBreakerEngine {
       ctx.restore();
     }
 
-    // 6. Sculpted 3D Sci-Fi Plasma Rail Cannon Turret
+    // 6. Sculpted Borderless 3D Clash Armored Plasma Cannon Turret!
     ctx.save();
     const isHot = this.fireVolleyArmed || this.overdriveActive;
-    const baseGrad = ctx.createLinearGradient(this.launchX - 32, 0, this.launchX + 32, 0);
-    baseGrad.addColorStop(0, '#0f172a');
-    baseGrad.addColorStop(0.5, '#475569');
+    // Turret drop shadow
+    ctx.fillStyle = 'rgba(6, 4, 22, 0.55)';
+    ctx.beginPath();
+    ctx.roundRect(this.launchX - 33, this.h - 12, 66, 12, 6);
+    ctx.fill();
+
+    // Chunky sculpted armored base chassis
+    const baseGrad = ctx.createLinearGradient(this.launchX - 32, this.h - 17, this.launchX + 32, this.h - 3);
+    baseGrad.addColorStop(0, '#1e293b');
+    baseGrad.addColorStop(0.35, '#64748b');
+    baseGrad.addColorStop(0.55, '#cbd5e1');
     baseGrad.addColorStop(1, '#0f172a');
     ctx.fillStyle = baseGrad;
-    ctx.strokeStyle = isHot ? '#ffd400' : '#00e5ff';
-    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.roundRect(this.launchX - 30, this.h - 15, 60, 12, 6);
+    ctx.roundRect(this.launchX - 32, this.h - 16, 64, 13, 6.5);
     ctx.fill();
-    ctx.stroke();
 
-    // Rotating railgun barrel with recoil pistons & muzzle flash!
+    // Accent trim band across base (no harsh thin outline)
+    ctx.fillStyle = isHot ? '#ff9d00' : '#00d8ff';
+    ctx.beginPath();
+    ctx.roundRect(this.launchX - 24, this.h - 11.5, 48, 4, 2);
+    ctx.fill();
+
+    // Rotating 3D railgun barrel with metallic bands & recoil pistons!
     ctx.save();
     ctx.translate(this.launchX, turretY);
     ctx.rotate(this.aimAngle + Math.PI / 2);
     ctx.translate(0, this.turretKick * 6);
-    const barrelGrad = ctx.createLinearGradient(-10, 0, 10, 0);
-    barrelGrad.addColorStop(0, '#1e293b');
-    barrelGrad.addColorStop(0.5, '#f1f5f9');
-    barrelGrad.addColorStop(1, '#0f172a');
+    const barrelGrad = ctx.createLinearGradient(-11, 0, 11, 0);
+    barrelGrad.addColorStop(0, '#0f172a');
+    barrelGrad.addColorStop(0.3, '#64748b');
+    barrelGrad.addColorStop(0.52, '#f8fafc');
+    barrelGrad.addColorStop(0.8, '#334155');
+    barrelGrad.addColorStop(1, '#0b1124');
     ctx.fillStyle = barrelGrad;
     ctx.beginPath();
-    ctx.roundRect(-9.5, -24, 19, 24, 6);
+    ctx.roundRect(-10.5, -26, 21, 26, 7);
     ctx.fill();
-    ctx.fillStyle = isHot ? '#ff7b00' : '#00e5ff';
-    ctx.fillRect(-11, -21, 22, 4.5);
+    // Flared energy collar
+    ctx.fillStyle = isHot ? '#ff8800' : '#00d8ff';
+    ctx.beginPath();
+    ctx.roundRect(-12.5, -23.5, 25, 5.5, 3);
+    ctx.fill();
 
     if (this.muzzleFlash > 0.05) {
       ctx.globalAlpha = this.muzzleFlash;
       ctx.fillStyle = isHot ? '#ffd400' : '#ffffff';
       ctx.beginPath();
-      ctx.arc(0, -25, 11 * this.muzzleFlash, 0, Math.PI * 2);
+      ctx.arc(0, -27, 12 * this.muzzleFlash, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
     ctx.restore();
 
-    this.draw3DPlasmaBall(ctx, this.launchX, turretY, 8.5, isHot);
+    this.draw3DPlasmaBall(ctx, this.launchX, turretY, 9, isHot);
 
     if (this.toSpawn > 0 || !this.firing) {
       const rem = this.firing ? this.toSpawn : this.ballCount;
       const label = `×${rem}`;
       ctx.font = '900 12px Fredoka, Nunito, sans-serif';
-      const pillW = Math.max(30, ctx.measureText(label).width + 12);
-      const pillX = this.launchX + 34 + pillW > this.w - 6 ? this.launchX - 20 - pillW : this.launchX + 20;
-      const pillY = turretY - 15;
-      ctx.fillStyle = 'rgba(12, 6, 38, 0.9)';
-      ctx.strokeStyle = isHot ? '#ffd400' : '#00e5ff';
-      ctx.lineWidth = 1.6;
+      const pillW = Math.max(32, ctx.measureText(label).width + 14);
+      const pillX = this.launchX + 34 + pillW > this.w - 6 ? this.launchX - 22 - pillW : this.launchX + 22;
+      const pillY = turretY - 16;
+      // Sculpted borderless Clash ivory-gold count badge!
+      ctx.fillStyle = isHot ? '#b45309' : '#0c4a6e';
       ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, 18, 9);
+      ctx.roundRect(pillX, pillY + 2.5, pillW, 19, 9.5);
       ctx.fill();
-      ctx.stroke();
+      const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX, pillY + 19);
+      pillGrad.addColorStop(0, isHot ? '#ffe04d' : '#38bdf8');
+      pillGrad.addColorStop(1, isHot ? '#f59e0b' : '#0284c7');
+      ctx.fillStyle = pillGrad;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 19, 9.5);
+      ctx.fill();
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = isHot ? '#3b1900' : '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, pillX + pillW / 2, pillY + 9.5);
+      ctx.fillText(label, pillX + pillW / 2, pillY + 10);
     }
     ctx.restore();
 

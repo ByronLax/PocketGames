@@ -1,6 +1,7 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import type { GameSdk } from '../../sdk/gameSdk';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import './merge-2048.css';
 
 type ThemeId = 'warm-cream' | 'pastel-pop' | 'neon-dark';
@@ -91,6 +92,11 @@ export class Merge2048Engine {
   private swipeStart: { x: number; y: number } | null = null;
 
   private boardEl: HTMLElement | null = null;
+  private vfxCanvas: HTMLCanvasElement | null = null;
+  private vfxCtx: CanvasRenderingContext2D | null = null;
+  private vfxRaf: number | null = null;
+  private vfxLast = 0;
+  private clashVfx = new ClashVfxSystem();
   private scoreEl: HTMLElement | null = null;
   private bestEl: HTMLElement | null = null;
   private unsubAd: (() => void) | null = null;
@@ -346,6 +352,7 @@ export class Merge2048Engine {
             ? `✨ ${topMerged} MEGA! +${pts}`
             : `+${pts}${gained >= 32 ? ' ✨' : ''}`;
       this.spawnMergePopup(label, topMerged >= 128);
+      this.spawnMergedVfx(anims.filter((a) => a.merged));
       if (topMerged >= 64 && this.boardEl) {
         this.boardEl.classList.remove('is-shake');
         void this.boardEl.offsetWidth;
@@ -488,7 +495,10 @@ export class Merge2048Engine {
           </div>
         </div>
         <div class="m2-goal-row"><span class="m2-goal-chip" data-ref="goal">${diff.label} • Goal: ${diff.goal}</span></div>
-        <div class="m2-board-wrap"><div class="m2-board" data-size="${this.size}" data-ref="board"></div></div>
+        <div class="m2-board-wrap" style="position:relative;">
+          <div class="m2-board" data-size="${this.size}" data-ref="board"></div>
+          <canvas data-ref="vfx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:12;"></canvas>
+        </div>
         <div class="m2-dock">
           <button class="m2-dock-btn m2-dock-undo" data-act="undo" data-ref="undo" ${!this.prevGrid ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>↩ Undo</button>
           <button class="m2-dock-btn m2-dock-clear" data-act="clear">💥 Clear 2s/4s<span class="m2-badge ${this.freeSmash > 0 ? 'is-free' : 'is-ad'}">${this.freeSmash > 0 ? 'FREE' : 'AD'}</span></button>
@@ -497,6 +507,8 @@ export class Merge2048Engine {
       `;
       this.rootEl.appendChild(play);
       this.boardEl = play.querySelector('[data-ref="board"]');
+      this.vfxCanvas = play.querySelector<HTMLCanvasElement>('[data-ref="vfx"]');
+      this.vfxCtx = this.vfxCanvas?.getContext('2d') ?? null;
       this.scoreEl = play.querySelector('[data-ref="score"]');
       this.bestEl = play.querySelector('[data-ref="best"]');
 
@@ -606,7 +618,7 @@ export class Merge2048Engine {
     if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="m2-modal-head"><h2 class="m2-modal-title">Themes</h2><button class="m2-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="m2-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--m2-accent)' : '1.5px solid var(--m2-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
+        ${THEMES.map((t) => `<button class="m2-theme-opt${this.save.theme === t.id ? ' active' : ''}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;width:100%;font-weight:900;" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};box-shadow:0 2px 4px rgba(0,0,0,0.24);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -699,7 +711,65 @@ export class Merge2048Engine {
     this.rootEl.appendChild(bg);
   }
 
+  private spawnMergedVfx(merged: TileMoveAnim[]): void {
+    if (!this.vfxCanvas || !this.vfxCtx || !this.boardEl || merged.length === 0) return;
+    const wrap = this.boardEl.parentElement;
+    if (!wrap) return;
+    const wrapR = wrap.getBoundingClientRect();
+    const boardR = this.boardEl.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(10, Math.round(wrapR.width));
+    const h = Math.max(10, Math.round(wrapR.height));
+    if (this.vfxCanvas.width !== Math.round(w * dpr) || this.vfxCanvas.height !== Math.round(h * dpr)) {
+      this.vfxCanvas.width = Math.round(w * dpr);
+      this.vfxCanvas.height = Math.round(h * dpr);
+    }
+    const ox = boardR.left - wrapR.left;
+    const oy = boardR.top - wrapR.top;
+    const cellW = boardR.width / this.size;
+    const cellH = boardR.height / this.size;
+    for (const m of merged) {
+      const cx = ox + (m.c + 0.5) * cellW;
+      const cy = oy + (m.r + 0.5) * cellH;
+      const accent = m.val >= 256 ? '#ffd43b' : m.val >= 32 ? '#ff4788' : '#38bdf8';
+      if (m.val >= 32) {
+        this.clashVfx.spawnBlast(cx, cy, Math.max(36, cellW * 0.72), accent, m.val >= 256 ? 'fire' : 'elixir');
+      } else {
+        this.clashVfx.spawnHit(cx, cy, accent, 1.15);
+      }
+    }
+    this.ensureVfxLoop();
+  }
+
+  private ensureVfxLoop(): void {
+    if (this.vfxRaf !== null) return;
+    this.vfxLast = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.vfxLast) / 1000));
+      this.vfxLast = now;
+      this.clashVfx.update(dt);
+      if (this.vfxCanvas && this.vfxCtx) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = this.vfxCanvas.width / dpr;
+        const h = this.vfxCanvas.height / dpr;
+        this.vfxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.vfxCtx.clearRect(0, 0, w, h);
+        this.clashVfx.draw(this.vfxCtx);
+      }
+      if (this.clashVfx.hasActive()) {
+        this.vfxRaf = window.requestAnimationFrame(step);
+      } else {
+        this.vfxRaf = null;
+      }
+    };
+    this.vfxRaf = window.requestAnimationFrame(step);
+  }
+
   destroy(): void {
+    if (this.vfxRaf !== null) {
+      window.cancelAnimationFrame(this.vfxRaf);
+      this.vfxRaf = null;
+    }
     window.removeEventListener('keydown', this.onKey);
     this.rootEl.removeEventListener('pointerdown', this.onUnlock);
     this.unsubAd?.();

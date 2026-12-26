@@ -1,7 +1,7 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
 import { ClashVfxSystem } from '../../sdk/clashVfx';
 import type { GameSdk } from '../../sdk/gameSdk';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import {
   BUBBLE_COLS,
   BUBBLE_ROWS,
@@ -703,6 +703,19 @@ export class BubblePopEngine {
   private onDown = (e: PointerEvent): void => {
     if (this.modal !== 'none' || this.shot) return;
     this.audio.unlock();
+    if (this.canvas) {
+      const rect = this.canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const sx = this.w / 2;
+      const sy = this.h - 34;
+      const nx = sx + this.bubbleR * 2.95;
+      const ny = this.h - 25;
+      if (Math.hypot(px - sx, py - sy) <= this.bubbleR * 1.45 || Math.hypot(px - nx, py - ny) <= this.bubbleR * 1.35) {
+        this.swapShooter();
+        return;
+      }
+    }
     this.aiming = true;
     this.updateAimFromEvent(e);
   };
@@ -759,8 +772,15 @@ export class BubblePopEngine {
     };
     this.fireballArmed = false;
     this.cannonRecoil = 1;
+    this.clashVfx.spawnHit(
+      this.w / 2 + Math.cos(this.aimAngle) * (this.bubbleR + 12),
+      this.h - 34 + Math.sin(this.aimAngle) * (this.bubbleR + 12),
+      this.shot.fireball ? '#ff9500' : '#fff6d6',
+      0.85,
+    );
     this.shotsLeft -= 1;
     if (this.shotsEl) this.shotsEl.textContent = String(this.shotsLeft);
+    this.audio.whoosh(true);
     this.audio.tone(360, 620, 0.08, 'sine', 0.2);
     this.sdk.vibrate?.('light');
     this.currentColor = this.nextColor;
@@ -1216,18 +1236,50 @@ export class BubblePopEngine {
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // 4. Crisp Comic Outline + Glass Rim Contour
-    ctx.strokeStyle = spec.shade;
-    ctx.lineWidth = Math.max(1.4, r * 0.1);
+    // 4. Borderless 3D Crystal Internal Rim Glow & Subtle Inner Facet Emblem
+    const innerRim = ctx.createRadialGradient(x, y, r * 0.68, x, y, r);
+    innerRim.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    innerRim.addColorStop(0.84, 'rgba(255, 255, 255, 0.12)');
+    innerRim.addColorStop(1, 'rgba(255, 255, 255, 0.36)');
+    ctx.fillStyle = innerRim;
     ctx.beginPath();
-    ctx.arc(x, y, r - ctx.lineWidth * 0.45, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-    ctx.lineWidth = Math.max(1, r * 0.06);
+    // Subtle crystalline inner gem glint (aids instant color readability + 3D depth)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
     ctx.beginPath();
-    ctx.arc(x, y, r - Math.max(1.8, r * 0.14), 0, Math.PI * 2);
-    ctx.stroke();
+    const gr = r * 0.32;
+    const shapeKind = colorIdx % 5;
+    if (shapeKind === 0) {
+      ctx.moveTo(x, y - gr);
+      ctx.lineTo(x + gr * 0.85, y);
+      ctx.lineTo(x, y + gr);
+      ctx.lineTo(x - gr * 0.85, y);
+      ctx.closePath();
+    } else if (shapeKind === 1) {
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        ctx.lineTo(x + Math.cos(a) * gr, y + Math.sin(a) * gr);
+        ctx.lineTo(x + Math.cos(a + Math.PI / 4) * gr * 0.42, y + Math.sin(a + Math.PI / 4) * gr * 0.42);
+      }
+      ctx.closePath();
+    } else if (shapeKind === 2) {
+      ctx.moveTo(x, y - gr);
+      ctx.lineTo(x + gr * 0.9, y + gr * 0.72);
+      ctx.lineTo(x - gr * 0.9, y + gr * 0.72);
+      ctx.closePath();
+    } else if (shapeKind === 3) {
+      ctx.arc(x, y, gr * 0.62, 0, Math.PI * 2);
+    } else {
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3 - Math.PI / 6;
+        if (k === 0) ctx.moveTo(x + Math.cos(a) * gr * 0.85, y + Math.sin(a) * gr * 0.85);
+        else ctx.lineTo(x + Math.cos(a) * gr * 0.85, y + Math.sin(a) * gr * 0.85);
+      }
+      ctx.closePath();
+    }
+    ctx.fill();
 
     // 5. Primary Curved Glossy Window Highlight (top-left)
     ctx.save();
@@ -1494,61 +1546,98 @@ export class BubblePopEngine {
     // Clash of Clans Billowing Fireball & Cloud Pop Blasts!
     this.clashVfx.draw(ctx);
 
-    // 9. 3D Rotating Arcade Bubble Cannon with metallic nozzle & recoil kick
+    // 9. 3D Sculpted Clash Royal Brass & Iron Mortar Cannon (borderless, recoil + shadow!)
     const kick = this.cannonRecoil * 9;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(this.aimAngle + Math.PI / 2);
     ctx.translate(0, kick);
-    ctx.scale(1 + this.cannonRecoil * 0.1, 1 - this.cannonRecoil * 0.12);
+    ctx.scale(1 + this.cannonRecoil * 0.11, 1 - this.cannonRecoil * 0.13);
+
+    // Barrel shadow
+    ctx.fillStyle = 'rgba(10, 8, 24, 0.45)';
+    ctx.beginPath();
+    ctx.roundRect(-14, -this.bubbleR - 15, 28, this.bubbleR + 20, 9);
+    ctx.fill();
+
+    // Cylindrical cast-iron / sapphire 3D barrel
     const barrelGrad = ctx.createLinearGradient(-15, 0, 15, 0);
-    barrelGrad.addColorStop(0, '#1e293b');
-    barrelGrad.addColorStop(0.38, '#94a3b8');
-    barrelGrad.addColorStop(0.55, '#f8fafc');
+    barrelGrad.addColorStop(0, '#172038');
+    barrelGrad.addColorStop(0.28, '#475569');
+    barrelGrad.addColorStop(0.5, '#e2e8f0');
+    barrelGrad.addColorStop(0.75, '#334155');
     barrelGrad.addColorStop(1, '#0f172a');
     ctx.fillStyle = barrelGrad;
     ctx.beginPath();
-    ctx.roundRect(-13, -this.bubbleR - 16, 26, this.bubbleR + 16, 8);
+    ctx.roundRect(-13.5, -this.bubbleR - 18, 27, this.bubbleR + 18, 9);
     ctx.fill();
 
-    // Flared gold/cyan nozzle lip
-    ctx.fillStyle = this.fireballArmed ? '#f97316' : '#38bdf8';
+    // Sculpted Royal Gold muzzle collar & reinforcement band
+    const goldBand = ctx.createLinearGradient(-16, 0, 16, 0);
+    goldBand.addColorStop(0, '#994d00');
+    goldBand.addColorStop(0.35, '#ffdf54');
+    goldBand.addColorStop(0.6, '#fff4b8');
+    goldBand.addColorStop(1, '#8a4200');
+    ctx.fillStyle = this.fireballArmed ? '#ff5500' : goldBand;
     ctx.beginPath();
-    ctx.roundRect(-15, -this.bubbleR - 17, 30, 5.5, 3);
+    ctx.roundRect(-16, -this.bubbleR - 20, 32, 7.5, 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(-14.5, -this.bubbleR - 6, 29, 4.5, 2.5);
     ctx.fill();
     ctx.restore();
 
-    // 3D Cannon Pedestal Dome
+    // 3D Carved Stone & Gold Turret Pedestal (zero thin outline!)
     ctx.save();
-    const domeGrad = ctx.createRadialGradient(sx - 6, sy - 6, 3, sx, sy, this.bubbleR + 9);
-    domeGrad.addColorStop(0, 'rgba(71, 85, 105, 0.85)');
-    domeGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
-    ctx.fillStyle = domeGrad;
-    ctx.strokeStyle = this.fireballArmed ? 'rgba(249, 115, 22, 0.95)' : 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = 2.8;
+    ctx.fillStyle = 'rgba(8, 6, 22, 0.48)';
     ctx.beginPath();
-    ctx.arc(sx, sy, this.bubbleR + 7.5, 0, Math.PI * 2);
+    ctx.arc(sx, sy + 5, this.bubbleR + 10.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
+
+    const brassRim = ctx.createLinearGradient(sx, sy - this.bubbleR - 10, sx, sy + this.bubbleR + 10);
+    brassRim.addColorStop(0, this.fireballArmed ? '#ff9d2e' : '#ffe36e');
+    brassRim.addColorStop(0.55, this.fireballArmed ? '#ea580c' : '#d9820b');
+    brassRim.addColorStop(1, this.fireballArmed ? '#7c2d12' : '#7a4200');
+    ctx.fillStyle = brassRim;
+    ctx.beginPath();
+    ctx.arc(sx, sy, this.bubbleR + 9.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const domeGrad = ctx.createRadialGradient(sx - 5, sy - 6, 2, sx, sy, this.bubbleR + 6);
+    domeGrad.addColorStop(0, '#475569');
+    domeGrad.addColorStop(0.65, '#1e293b');
+    domeGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, this.bubbleR + 5.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     this.drawOrb(sx, sy, this.bubbleR + 1.2, this.currentColor, this.fireballArmed);
 
-    // 3D "NEXT" Ring Pedestal
+    // 3D Carved Ivory-Gold "NEXT" Pedestal (tap to swap!)
     const nx = sx + this.bubbleR * 2.95;
     const ny = this.h - 25;
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(8, 6, 22, 0.4)';
     ctx.beginPath();
-    ctx.arc(nx, ny, this.bubbleR * 0.96, 0, Math.PI * 2);
+    ctx.arc(nx, ny + 4, this.bubbleR * 1.02, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.font = '800 9px Nunito, sans-serif';
+    const nextPed = ctx.createLinearGradient(nx, ny - this.bubbleR, nx, ny + this.bubbleR);
+    nextPed.addColorStop(0, '#fffdf7');
+    nextPed.addColorStop(1, '#d9cbb0');
+    ctx.fillStyle = nextPed;
+    ctx.beginPath();
+    ctx.arc(nx, ny, this.bubbleR * 0.98, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(20, 14, 38, 0.72)';
+    ctx.beginPath();
+    ctx.arc(nx, ny, this.bubbleR * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff8dc';
+    ctx.font = '900 9px Nunito, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('NEXT', nx, ny - this.bubbleR * 1.18);
+    ctx.fillText('NEXT ⇄', nx, ny - this.bubbleR * 1.18);
     ctx.restore();
     this.drawOrb(nx, ny, this.bubbleR * 0.76, this.nextColor);
     ctx.restore();

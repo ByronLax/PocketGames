@@ -1,19 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { publicAssetUrl } from './assetUrl';
+
+export { publicAssetUrl };
 
 const loader = new GLTFLoader();
 const modelCache = new Map<string, Promise<THREE.Group>>();
-
-/**
- * Resolves a path under `public/` respecting Vite's BASE_URL.
- */
-export function publicAssetUrl(relativePath: string): string {
-  const base = import.meta.env.BASE_URL || '/';
-  const cleanBase = base.endsWith('/') ? base : `${base}/`;
-  const cleanRel = relativePath.startsWith('/') ? relativePath.slice(1) : relativePath;
-  return `${cleanBase}${cleanRel}`;
-}
 
 /**
  * Loads a `.glb` asset once and returns a fresh cloned Group for each caller.

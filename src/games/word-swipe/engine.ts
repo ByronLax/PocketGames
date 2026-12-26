@@ -1,6 +1,7 @@
 import { ArcadeAudio } from '../../sdk/arcadeAudio';
+import { ClashVfxSystem } from '../../sdk/clashVfx';
 import type { GameSdk } from '../../sdk/gameSdk';
-import { publicAssetUrl } from '../../sdk/threeUtils';
+import { publicAssetUrl } from '../../sdk/assetUrl';
 import { TOTAL_WORD_LEVELS, WORD_PUZZLES, type WordPuzzle } from './puzzles';
 import './word-swipe.css';
 
@@ -52,6 +53,11 @@ export class WordSwipeEngine {
   private shakePreview = false;
   private calloutText = '';
   private calloutTimer: number | null = null;
+  private clashVfx = new ClashVfxSystem();
+  private vfxCanvas: HTMLCanvasElement | null = null;
+  private vfxCtx: CanvasRenderingContext2D | null = null;
+  private vfxRaf: number | null = null;
+  private vfxLast = 0;
 
   private unsubAd: (() => void) | null = null;
   private unsubBack: (() => void) | null = null;
@@ -215,6 +221,7 @@ export class WordSwipeEngine {
       this.audio.fanfare();
       this.sdk.vibrate?.('medium');
       this.animateFlyingLetters(word, swipedIndices);
+      this.spawnWordCelebration(word.length >= 5);
       if (this.foundWords.size >= this.puzzle.words.length) {
         this.save.level += 1;
         if (this.save.level > this.save.unlockedLevel) {
@@ -539,7 +546,7 @@ export class WordSwipeEngine {
     } else if (this.modal === 'themes') {
       card.innerHTML = `
         <div class="ws2-modal-head"><h2 class="ws2-modal-title">Themes</h2><button class="ws2-close" data-close="1">✕</button></div>
-        ${THEMES.map((t) => `<button class="ws2-btn-sec" style="display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:${this.save.theme === t.id ? '2px solid var(--ws2-accent)' : '1.5px solid var(--ws2-border)'}" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};border:1.5px solid rgba(255,255,255,0.7);"></span>`).join('')}</span></button>`).join('')}
+        ${THEMES.map((t) => `<button class="ws2-theme-opt${this.save.theme === t.id ? ' active' : ''}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;width:100%;font-weight:900;" data-tid="${t.id}"><span>${t.name}</span><span style="display:inline-flex;gap:5px;">${t.swatches.map((s) => `<span style="width:16px;height:16px;border-radius:50%;background:${s};box-shadow:0 2px 4px rgba(0,0,0,0.24);"></span>`).join('')}</span></button>`).join('')}
       `;
       card.addEventListener('click', (e) => {
         const tid = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]')?.dataset.tid as ThemeId | undefined;
@@ -619,7 +626,53 @@ export class WordSwipeEngine {
     this.rootEl.appendChild(bg);
   }
 
+  private spawnWordCelebration(big: boolean): void {
+    if (!this.vfxCanvas || !this.vfxCanvas.isConnected) {
+      const c = document.createElement('canvas');
+      c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30;';
+      this.rootEl.appendChild(c);
+      this.vfxCanvas = c;
+      this.vfxCtx = c.getContext('2d');
+    }
+    const rect = this.rootEl.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(10, Math.round(rect.width));
+    const h = Math.max(10, Math.round(rect.height));
+    if (this.vfxCanvas.width !== Math.round(w * dpr) || this.vfxCanvas.height !== Math.round(h * dpr)) {
+      this.vfxCanvas.width = Math.round(w * dpr);
+      this.vfxCanvas.height = Math.round(h * dpr);
+    }
+    this.clashVfx.spawnBlast(w * 0.5, h * 0.3, big ? 74 : 52, '#ffd43b', big ? 'fire' : 'crystal');
+    if (big) {
+      this.clashVfx.spawnBlast(w * 0.28, h * 0.32, 46, '#ff54b8', 'elixir');
+      this.clashVfx.spawnBlast(w * 0.72, h * 0.32, 46, '#38bdf8', 'crystal');
+    }
+    if (this.vfxRaf !== null) return;
+    this.vfxLast = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.vfxLast) / 1000));
+      this.vfxLast = now;
+      this.clashVfx.update(dt);
+      if (this.vfxCanvas && this.vfxCtx) {
+        const d = Math.min(window.devicePixelRatio || 1, 2);
+        this.vfxCtx.setTransform(d, 0, 0, d, 0, 0);
+        this.vfxCtx.clearRect(0, 0, this.vfxCanvas.width / d, this.vfxCanvas.height / d);
+        this.clashVfx.draw(this.vfxCtx);
+      }
+      if (this.clashVfx.hasActive()) {
+        this.vfxRaf = window.requestAnimationFrame(step);
+      } else {
+        this.vfxRaf = null;
+      }
+    };
+    this.vfxRaf = window.requestAnimationFrame(step);
+  }
+
   destroy(): void {
+    if (this.vfxRaf !== null) {
+      window.cancelAnimationFrame(this.vfxRaf);
+      this.vfxRaf = null;
+    }
     if (this.calloutTimer !== null) window.clearTimeout(this.calloutTimer);
     if (this.rejectTimer !== null) window.clearTimeout(this.rejectTimer);
     window.removeEventListener('pointerup', this.onGlobalPointerUp);
